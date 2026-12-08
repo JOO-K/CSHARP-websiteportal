@@ -181,16 +181,33 @@
       });
     });
   }
-  function drawWings(sp) {
+  /* IDLE (12-07: "an idle animation for the wings"): while nothing's scrolling the wings breathe — the
+     whole wing lifts and settles about the shoulder on two slow overlapping waves — and a ripple runs
+     out along the feathers (each one turns a degree or two a beat after its neighbour), strongest in
+     the long flight feathers. It fades out as a feather flies off on the scroll. */
+  const IDLE_AMP = { p: 1.8, s: 1.4, s2: 1.4, t: 1.1, d: 1.0, pc: 0.8, gc: 0.7, mc: 0.6, lc: 0.4, al: 1.2 };
+  function drawWings(sp, now) {
     if (sp == null) sp = shownPGet();
+    const T = (now == null ? performance.now() : now) / 1000;
     const base = Math.max(0, Math.min(1, (sp - 0.02) / 0.78));
-    FL.forEach(p => {
+    const breathe = Math.sin(T * 0.9) * 2.2 + Math.sin(T * 0.37 + 1) * 1.1;   // degrees, about the shoulder
+    host.querySelectorAll('.mk-wing-g').forEach(g => g.setAttribute('transform', `rotate(${(breathe * (1 - base)).toFixed(2)}) scale(${(1 + 0.012 * Math.sin(T * 0.9 + 0.6)).toFixed(4)})`));
+    FL.forEach((p, i) => {
       const t = ease(Math.max(0, Math.min(1, base * 1.7 - p.k * 0.7))), arc = Math.sin(Math.PI * t), f = p.f;
       const x = f.x + (p.tx - f.x) * t + Math.sin(t * Math.PI * 3 + p.k * 9) * p.sway * arc;
       const y = f.y + (p.ty - f.y) * t + arc * p.lift;
-      const ang = f.a + (p.ta - f.a) * t + arc * p.spin * 0.5, sc = 1 + (p.ts - 1) * t;
+      const ripple = Math.sin(T * 1.6 - (+p.el.dataset.k) * 0.16) * (IDLE_AMP[f.cls] || 1) * (1 - t);
+      const ang = f.a + ripple + (p.ta - f.a) * t + arc * p.spin * 0.5, sc = 1 + (p.ts - 1) * t;
       p.el.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${ang.toFixed(1)}) scale(${sc.toFixed(3)}) translate(${(-f.L / 2 * t).toFixed(1)} 0)`);
     });
+  }
+
+  let idleRaf = 0;
+  function idleWings() {
+    cancelAnimationFrame(idleRaf);
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const tick = now => { if (document.documentElement.dataset.theme !== 'top' || !FL.length) { idleRaf = 0; return; } drawWings(null, now); idleRaf = requestAnimationFrame(tick); };
+    idleRaf = requestAnimationFrame(tick);
   }
 
   // paper bits drifting out of the edges: little triangles and slashes
@@ -714,7 +731,7 @@
     let cv = null, g = null, W = 0, H = 0, dpr = 1, state = 'idle', notes = [], chart = null, track = null, actx = null, buf = null, src = null, el = null, t0 = 0;
     let score = 0, combo = 0, maxCombo = 0, J, fx = [], down = [0, 0, 0, 0], held = [false, false, false, false], raf = 0, on = false;
     let power = 0, powerOn = false, powers = 0, shield = 0, wideUntil = 0, frenzyUntil = 0, holdsDone = 0, lastTs = 0, phraseHits = {};
-    const TRAVEL = 1.75, KEYS = ['arrowleft', 'arrowdown', 'arrowup', 'arrowright'], ALT = ['a', 's', 'w', 'd'], GLYPH = ['←', '↓', '↑', '→'];
+    const TRAVEL = 1.75, KEYS = ['arrowleft', 'arrowup', 'arrowdown', 'arrowright'], ALT = ['a', 'w', 's', 'd'], GLYPH = ['←', '↑', '↓', '→'];   // up and down swapped (12-07)
     const LC = ['#ff3df2', '#2ee9ff', '#2434ff', '#9b5cff'], PU = { S: 'SHIELD', W: 'WIDE', F: 'FRENZY' };
     function onsets(b) {
       const sr = b.sampleRate, d = b.getChannelData(0), hop = 512, n = Math.floor(d.length / hop), lo = new Float32Array(n), all = new Float32Array(n);
@@ -949,7 +966,7 @@
           g.font = '600 15px "DM Mono", ui-monospace, monospace'; g.fillText(chart ? 'tap to play' : 'loading the song…', W / 2, H * 0.26);
           g.font = '500 10.5px "DM Mono", ui-monospace, monospace'; g.fillStyle = 'rgba(12,18,51,.6)';
           if (track) g.fillText('♪ ' + track.title, W / 2, H * 0.26 + 20);
-          ['← ↓ ↑ →  or  A S W D', 'hold the long notes', '♥ notes charge HEART POWER', 'SPACE to activate · ×2', '◆ power-ups: shield / wide / frenzy'].forEach((l, i) => g.fillText(l, W / 2, H * 0.26 + 46 + i * 16));
+          ['← ↑ ↓ →  or  A W S D', 'hold the long notes', '♥ notes charge HEART POWER', 'SPACE to activate · ×2', '◆ power-ups: shield / wide / frenzy'].forEach((l, i) => g.fillText(l, W / 2, H * 0.26 + 46 + i * 16));
         }
       }
       g.textAlign = 'left';
@@ -1626,7 +1643,7 @@
     document.documentElement.dataset.theme = t;   // on <html>, so the page background itself can change
     host.innerHTML = t && ART[t] ? ART[t]() : '';
     host.className = t ? 'mk-on' : '';
-    if (t === 'top') { layoutWings(); drawWings(); }
+    if (t === 'top') { layoutWings(); drawWings(); idleWings(); }
     WATER[t === 'marias' ? 'start' : 'stop']();
     NINA[t === 'nina' ? 'start' : 'stop']();
     AERO[t === 'aero' ? 'start' : 'stop']();

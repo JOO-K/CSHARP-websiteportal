@@ -1472,3 +1472,41 @@ html.nj-light .hf-btn { background: rgba(12,18,51,.03); } html.nj-light .hf-btn:
 .dl-badge i { display: block; font-style: normal; font-size: 11px; opacity: .7; }
 .dl-badge b { display: block; font-size: 19px; font-weight: 700; letter-spacing: -.01em; line-height: 1.1; }
 .dl-note { margin-top: 18px !important; color: var(--ink3) !important; font-size: 14px !important; }
+
+/* ── theme: BURIAL · "SODIUM" (MOCK EP) — grimy, abstract: rain on dirty fogged glass, sodium smear, grey type; the title in Eric's Bookish ── */
+@font-face { font-family: 'Bookish'; src: url('fonts/bookish-2.otf?v=1') format('opentype'); font-display: swap; }
+html[data-theme="burial"] {
+  --bg: #080a0c; --panel: #0f1316; --panel2: #161b1f;
+  --ink: #c4ccd1; --ink2: rgba(196,204,209,.62); --ink3: rgba(196,204,209,.36); --line: rgba(196,204,209,.1);
+  --gold: #f39a3d; --disc-empty: rgba(196,204,209,.13); --deck: #05070a; --np-accent: #f39a3d;
+}
+html[data-theme="burial"] .tb-write, html[data-theme="burial"] .dk-go { color: #080a0c; }
+#mkt .bu-glass { position: fixed; z-index: -1; inset: 0; width: 100vw; height: 100vh; pointer-events: none; opacity: 0; transition: opacity 2.4s;
+  -webkit-mask: linear-gradient(90deg, #000 0, #000 calc(50% - 560px), transparent calc(50% - 450px), transparent calc(50% + 450px), #000 calc(50% + 560px), #000 100%);
+  mask: linear-gradient(90deg, #000 0, #000 calc(50% - 560px), transparent calc(50% - 450px), transparent calc(50% + 450px), #000 calc(50% + 560px), #000 100%); }
+#mkt.mk-in .bu-glass { opacity: 1; }
+#mkt .bu-l, #mkt .bu-r { z-index: 40; pointer-events: none; color: #c4ccd1; text-shadow: 0 1px 12px rgba(0,0,0,.85); }
+.bu-l > *, .bu-r > * { position: absolute; left: 12%; opacity: 0; transition: opacity 2s; }
+#mkt.mk-in .bu-l > *, #mkt.mk-in .bu-r > * { opacity: 1; }
+.bu-stack { bottom: 46px; top: auto; display: flex; flex-direction: column; align-items: flex-start; transition-delay: .3s; }   /* the whole left block sits low (12-07) */
+.bu-mark { width: clamp(62px, 6vw, 104px); height: auto; margin: 0 0 6px -6px; filter: drop-shadow(0 2px 14px rgba(0,0,0,.8)); }
+.bu-word { font: 500 clamp(20px, 1.8vw, 30px)/1 'Barlow Condensed', 'DM Sans', sans-serif; letter-spacing: .42em; color: #c4ccd1; }   /* the BURIAL wordmark, kept with the mark */
+.bu-title { margin: 6px 0 0; font: 400 clamp(56px, 5.8vw, 100px)/.95 'Bookish', 'Barlow Condensed', sans-serif; letter-spacing: .01em; color: #d9dfe3; }
+.bu-sub { margin-top: 12px; font: 500 12px/1 'Barlow Condensed', 'DM Sans', sans-serif; letter-spacing: .42em; color: rgba(196,204,209,.55); }
+.bu-sub b { font: 500 13px/1 'DM Mono', ui-monospace, monospace; letter-spacing: .2em; color: #f39a3d; font-weight: 500; }
+.bu-tracks { margin: 16px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px; font: 400 19px/1 'Bookish', 'Barlow Condensed', sans-serif; letter-spacing: .02em; color: rgba(217,223,227,.85); }   /* the song names in Bookish too */
+.bu-btn { margin-top: 18px; pointer-events: auto; height: 32px; padding: 0 16px; border: 1px solid rgba(196,204,209,.35); background: rgba(8,10,12,.45); backdrop-filter: blur(6px);
+  color: #c4ccd1; font: 500 12px/1 'Barlow Condensed', 'DM Sans', sans-serif; letter-spacing: .32em; cursor: pointer; transition: background .2s, border-color .2s, color .2s; }
+.bu-btn:hover, .bu-listen:hover { border-color: #f39a3d; color: #f39a3d; }
+.bu-hint { bottom: 40px; font: 300 12px/1 'Barlow Condensed', 'DM Sans', sans-serif; letter-spacing: .3em; text-transform: uppercase; color: rgba(196,204,209,.45); transition-delay: 1.6s; }
+.bu-mock { bottom: 14px; font: 500 9.5px/1 'Barlow Condensed', 'DM Sans', sans-serif; letter-spacing: .3em; color: rgba(196,204,209,.32); }
+.bu-r .bu-hint { bottom: 14px; }
+
+.bu-tracks i { font: 500 10px/1 'DM Mono', ui-monospace, monospace; font-style: normal; letter-spacing: .1em; color: #f39a3d; margin-right: 14px; opacity: .8; }
+.bu-listen { bottom: 44px; pointer-events: auto; display: flex; flex-direction: column; align-items: flex-start; gap: 5px; padding: 10px 16px; border: 1px solid rgba(196,204,209,.35); background: rgba(8,10,12,.45); backdrop-filter: blur(6px);
+  color: #c4ccd1; cursor: pointer; text-align: left; transition: opacity 2s 1.4s, border-color .2s, color .2s; }
+.bu-listen span { font: 500 13px/1 'Barlow Condensed', 'DM Sans', sans-serif; letter-spacing: .4em; }
+.bu-listen i { font: 300 12px/1 'Barlow Condensed', 'DM Sans', sans-serif; font-style: normal; letter-spacing: .14em; color: rgba(196,204,209,.55); }
+.bu-listen.on { border-color: #f39a3d; color: #f39a3d; }
+.bu-listen.on span::before { content: '■  '; }
+.bu-r .bu-hint { bottom: 14px; font-size: 10px; letter-spacing: .2em; text-transform: none; }

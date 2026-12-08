@@ -24,6 +24,7 @@
     { id: 'marias', name: 'The Marías', sub: 'Still water · mock', sw: ['#b5525c', '#ecd9d2', '#120a0c'] },
     { id: 'nina', name: 'Nina Jirachi', sub: 'Heartware · mock', sw: ['#6ef6ff', '#ff3df2', '#05060c'] },
     { id: 'aero', name: 'Aerosmith', sub: 'Night Train to Boston · mock', sw: ['#e2a634', '#d4572a', '#120d0a'] },
+    { id: 'burial', name: 'Burial', sub: 'Sodium · mock EP', sw: ['#f39a3d', '#c4ccd1', '#080a0c'] },
   ];
 
   /* ── THE WINGS (round 6, Eric 12-07: back to the paper style, but "the
@@ -244,6 +245,25 @@
     // if there's a body of water there, but you can only tell by the ripples
     // when a drop falls into it — isometric, ~20° perspective"). Just the
     // water for now: one canvas along the bottom (water.js below).
+    burial() {
+      const tracks = ['sodium', 'halogen', 'underpass hymn', 'nowhere light', 'static', 'antiday'];   // abstract, not literal (12-07: "the night bus is cheesy")
+      return `<canvas class="bu-glass" aria-hidden="true"></canvas>
+        <section class="mk-zone mk-zone--l bu-l" aria-label="Mock release: Burial, Sodium EP">
+          <div class="bu-stack">   <!-- anchored to the bottom of the side (12-07) -->
+            <img class="bu-mark" src="images/mk/burial-mark.png" alt="">   <!-- his brushstroke mark (Eric's download, demo use) -->
+            <span class="bu-word">BURIAL</span>
+            <h2 class="bu-title">sodium</h2>
+            <span class="bu-sub">EP · <b>01.13.27</b></span>
+            <ol class="bu-tracks">${tracks.map((t, i) => `<li><i>${String(i + 1).padStart(2, '0')}</i>${t}</li>`).join('')}</ol>
+            <button type="button" class="bu-btn" data-mk="presave-bu">PRE-SAVE</button>
+          </div>
+          <span class="bu-mock">MOCKUP · FICTIONAL RELEASE</span>
+        </section>
+        <section class="mk-zone mk-zone--r bu-r" aria-label="Listen">
+          <button type="button" class="bu-listen" aria-label="Listen"><span>LISTEN</span><i>…</i></button>
+          <span class="bu-hint">rain + crackle, under his real preview</span>
+        </section>`;
+    },
     aero() {
       // round 3: the sides are two full-height paper sheets (cloth sim, CLOTH below) with the real logo
       // and stencil titles printed on them; promo art behind; the lanyard + pass hang over the right one
@@ -1194,6 +1214,346 @@
     g.font = `400 ${Math.round(Math.min(W * 0.3, 140))}px "Saira Stencil One", sans-serif`; g.fillText('10.31', W / 2, H - 110);
     g.fillStyle = '#8a3a16'; g.font = '600 13px "DM Mono", monospace'; g.fillText("THE NIGHT TRAIN TOUR '27", W / 2, H - 80);
   }
+  /* ── BURIAL · "SODIUM" (MOCK EP) ──────────────────────────────────────────────
+     Eric 12-07: "my favourite artist, really niche — not traditional pop
+     animations; research his aesthetic and take the art direction".
+     From the research: rain-soaked South London streets, late-night drives,
+     the city's "grey menace", "a ghost touched your heart"; Untrue's cover is
+     his own pencil drawing of a lone hooded figure; Antidawn's "wintertime
+     city"; all-caps Agency FB. Direction: 3AM, THE NIGHT BUS HOME.
+       · each side is a BUS WINDOW in the rain (one WebGL shader, masked off
+         the reviews): blurred sodium-orange street lights (and the odd red /
+         white one) drift past behind the glass at three depths; raindrops
+         slide down it, leaving trails, and REFRACT the lights; the glass is
+         FOGGED — your cursor wipes it clear like a finger, and the fog creeps
+         back. On load "BURIAL" and "SODIUM" are already finger-written in the
+         condensation, slowly misting over.
+       · SCROLL is the ride home: the bus speeds up with the scroll, and down
+         the page the night turns to a grey ANTIDAWN — the lights go out.
+       · type: condensed caps (Barlow Condensed, after Agency FB), quiet, grey.
+       · LISTEN: his real top track's Deezer preview, with procedurally
+         generated rain + vinyl crackle under it (nothing plays until pressed).
+     MOCK: "SODIUM" is a made-up EP, labelled. */
+  const BURIAL = (function () {
+    let on = false, raf = 0, cv = null, gl = null, pr = null, U = {}, tex = null, mk = null, mg = null, S = 0, sp = 0, sv = 0, dawn = 0, t0 = 0, last = 0, V = 0;
+    const RIP = new Float32Array(16); let ripI = 0, nextRip = 4;   // 4 ripples: x, y, start, strength
+    /* RAIN (round 4, Eric: "the droplets should merge, and gravity takes them down like real"). A small
+       simulation on the side glass. Rain lands as small drops that STICK. A drop past ~4.5px is heavy
+       enough to RUN: gravity accelerates it (heavier = faster), the glass grabs it now and then (stick-
+       slip), and it wanders a little. A running drop that touches another SWALLOWS it (areas add: r =
+       √(r1² + r2²)) and grows, so it runs faster — water snowballing down a window. Runners shed tiny
+       beads behind them and wipe a clear streak through the fog. Each frame every drop is drawn as a
+       soft bump, additively, into the water map the shader reads. */
+    const SC = 0.5;                                   // water map at half resolution
+    let wm = null, wg = null, sprite = null, drops = [], wtex = null, spawnAcc = 0;
+    function makeSprite() {
+      const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
+      const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+      gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.55, 'rgba(255,255,255,.62)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return c;
+    }
+    const sideOK = x => { const s2 = (innerWidth - 940) / 2; return x < s2 || x > innerWidth - s2; };
+    function addDrop(x, y, r, merge) {
+      if (merge) for (const o of drops) {                                     // rain landing ON a drop joins it — that's how drops get heavy enough to run
+        if (Math.abs(o.x - x) < o.r + r && Math.abs(o.y - y) < o.r + r && Math.hypot(o.x - x, o.y - y) < (o.r + r) * 0.9) { o.r = Math.min(16, Math.sqrt(o.r * o.r + r * r)); o.life += 10; return; }
+      }
+      if (drops.length < 700) drops.push({ x, y, r, vy: 0, run: false, stick: 0, w: Math.random() * 6.3, shed: 0, life: 30 + Math.random() * 60 });
+    }
+    function rain(dt) {
+      const s2 = (innerWidth - 940) / 2; if (s2 < 60) return;
+      spawnAcc += dt * 70;                                                    // drops landing per second
+      while (spawnAcc >= 1) {
+        spawnAcc--;
+        const x = Math.random() < .5 ? Math.random() * s2 : innerWidth - Math.random() * s2, y = Math.random() * innerHeight;
+        addDrop(x, y, Math.random() < .08 ? 3 + Math.random() * 3.5 : 0.8 + Math.random() * 2.2, true);
+      }
+      // a coarse grid so drops only test their neighbours
+      const G = 28, grid = new Map(); drops.forEach((d, i) => { const k = (d.x / G | 0) + ',' + (d.y / G | 0); (grid.get(k) || grid.set(k, []).get(k)).push(i); });
+      const dead = new Uint8Array(drops.length);
+      drops.forEach((d, i) => {
+        if (dead[i]) return;
+        if (!d.run && d.r > 4.5 && Math.random() < dt * 1.5) d.run = true;   // heavy enough: it lets go
+        if (d.run) {
+          if (d.stick > 0) d.stick -= dt;
+          else {
+            d.vy += dt * (220 + d.r * 40);                                    // gravity; heavier falls harder
+            d.vy = Math.min(d.vy, 60 + d.r * 34);
+            if (Math.random() < dt * (1.4 - Math.min(1.2, d.r / 10))) { d.stick = 0.05 + Math.random() * 0.35; d.vy *= 0.15; }   // the glass grabs it
+          }
+          const dy = d.vy * dt; d.y += dy; d.x += Math.sin(d.y * 0.035 + d.w) * dy * 0.12;
+          // shed a bead now and then, and wipe a clear streak through the fog
+          d.shed += dy; if (d.shed > 10 + Math.random() * 14 && d.r > 3.2) { d.shed = 0; addDrop(d.x + (Math.random() - .5) * d.r * .4, d.y - d.r * 1.3, d.r * (.22 + Math.random() * .12)); d.r = Math.sqrt(Math.max(1, d.r * d.r - (d.r * .2) ** 2)); }
+          if (mg) { mg.fillStyle = 'rgba(255,255,255,.55)'; mg.beginPath(); mg.arc(d.x / 4, d.y / 4, Math.max(.6, d.r / 4 * .7), 0, Math.PI * 2); mg.fill(); }
+          // merge: swallow whatever it touches
+          const cx = d.x / G | 0, cy = d.y / G | 0;
+          for (let gx = cx - 1; gx <= cx + 1; gx++) for (let gy = cy - 1; gy <= cy + 1; gy++) {
+            const c = grid.get(gx + ',' + gy); if (!c) continue;
+            for (const j of c) {
+              if (j === i || dead[j]) continue; const o = drops[j];
+              const dd = Math.hypot(o.x - d.x, o.y - d.y);
+              if (dd < (d.r + o.r) * 0.85) { dead[j] = 1; d.r = Math.min(16, Math.sqrt(d.r * d.r + o.r * o.r)); d.x += (o.x - d.x) * (o.r * o.r) / (d.r * d.r) * 0.5; }
+            }
+          }
+        } else {
+          d.life -= dt * (d.r < 1.6 ? 4 : 1);                                // still drops slowly evaporate
+          if (d.life < 0) { d.r -= dt * 0.6; if (d.r < 0.7) dead[i] = 1; }
+        }
+        if (d.y > innerHeight + 30 || !sideOK(d.x)) dead[i] = 1;
+      });
+      drops = drops.filter((d, i) => !dead[i]);
+    }
+    function paintWater() {
+      if (!wg) return;
+      wg.setTransform(1, 0, 0, 1, 0, 0); wg.globalCompositeOperation = 'source-over'; wg.fillStyle = '#000'; wg.fillRect(0, 0, wm.width, wm.height);
+      wg.globalCompositeOperation = 'lighter';                               // bumps ADD: touching drops fuse
+      drops.forEach(d => {
+        const r = d.r * SC * 1.5, st = d.run ? 1 + Math.min(.9, d.vy / 260) : 1;   // runners stretch into a teardrop
+        wg.drawImage(sprite, d.x * SC - r, d.y * SC - r * st * 1.15, r * 2, r * 2 * st);
+      });
+    }
+    function ripple(x, y, k) { const o = (ripI++ % 4) * 4; RIP[o] = x * BG; RIP[o + 1] = y * BG; /* the view renders at BG scale */ RIP[o + 2] = (performance.now() - t0) / 1000; RIP[o + 3] = k; }
+    let actx = null, audio = null, nodes = [], playing = false, track = null;
+    const VS = 'attribute vec2 a;void main(){gl_Position=vec4(a,0,1);}';
+    const FS = `precision highp float;
+uniform vec2 R;uniform float T;uniform float S;uniform float D;uniform float V;uniform sampler2D M;uniform sampler2D WM;uniform vec2 WT;uniform vec4 RP[4];uniform vec4 WK;
+float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+vec3 lights(vec2 p,float blur){
+  vec3 c=vec3(0.);
+  for(int L=0;L<3;L++){
+    float fl=float(L),sc=110.+fl*80.;
+    vec2 q=p;q.x+=S*(0.25+fl*0.42);q.y+=fl*53.;
+    vec2 base=floor(q/sc);
+    float band=smoothstep(.15,.5,p.y/R.y)*smoothstep(1.02,.62,p.y/R.y);
+    for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
+      vec2 id=base+vec2(float(i),float(j)),f=q/sc-id-.5;
+      float r=h(id+fl*7.13);
+      if(r>.45){
+        vec2 o=vec2(h(id+3.1)-.5,h(id+9.7)-.5)*.55;
+        vec2 dd=(f-o)*sc;dd.x/=1.+V*5.;
+        float d=length(dd);
+        float rad=(5.+r*13.)*(1.+fl*.55)*(1.+blur*2.6);
+        float a=smoothstep(rad,rad*mix(.55,.05,blur),d);
+        vec3 col=r>.93?vec3(.78,.84,1.):(r>.885?vec3(1.,.22,.18):vec3(1.,.56,.19));
+        float flick=.85+.15*sin(T*(3.+r*9.)+r*40.);
+        c+=col*a*(.28+.6*h(id+5.))*flick*(1.-fl*.22)*band;
+      }
+    }
+  }
+  // CARS (12-07: "lights moving like cars"): two lanes — warm headlight pairs one way, red tail lights the other,
+  // each light a soft disc with a horizontal glare, swept along with the traffic
+  for(int ln=0;ln<2;ln++){
+    float fl=float(ln),dir=ln==0?1.:-1.,v=(R.x*.11+fl*R.x*.05)*dir,spc=R.x*.32;
+    float y=R.y*(.62+fl*.075);
+    float xs=p.x+T*v,k=floor(xs/spc);
+    for(int j=-1;j<=1;j++){
+      float id=k+float(j),r=h(vec2(id,fl*13.+2.));
+      if(r<.3)continue;
+      float cx=(id+.5+(r-.5)*.5)*spc-T*v,gap=R.y*(.012+fl*.004);
+      vec3 lc=ln==0?vec3(1.,.9,.72):vec3(1.,.14,.1);
+      for(int s=0;s<2;s++){
+        vec2 d=vec2(p.x-(cx+(float(s)*2.-1.)*gap),p.y-y);
+        float rad=R.y*(.007+fl*.002)*(1.+blur*2.2);
+        float a=smoothstep(rad,rad*mix(.4,.05,blur),length(d))+smoothstep(rad*7.,0.,abs(d.x))*smoothstep(rad*.7,0.,abs(d.y))*.35;
+        c+=lc*a*(ln==0?1.1:.9);
+      }
+    }
+  }
+  return c;
+}
+// A PASSER-BY (12-07: "once in a while a person moves across"): a hooded silhouette walking, in the
+// coordinates of WK = (x, ground y, height, stride phase); 0 when nobody's there
+float walker(vec2 p){
+  if(WK.z<1.)return 0.;
+  vec2 q=(p-WK.xy)/WK.z;                    // feet at y=0, head near y=-1
+  float ph=WK.w;
+  float head=length((q-vec2(.02,-.9))/vec2(.085,.1))-1.;
+  float body=length((q-vec2(0.,-.62))/vec2(.12,.2))-1.;
+  float hood=length((q-vec2(-.01,-.84))/vec2(.11,.12))-1.;
+  float sw=sin(ph)*.13;
+  vec2 hp=vec2(0.,-.45);
+  vec2 f1=vec2(sw,0.),f2=vec2(-sw,0.);
+  float l1=abs(dot(q-hp,normalize(vec2(f1.y-hp.y,-(f1.x-hp.x)))))/.035-1.;
+  float l2=abs(dot(q-hp,normalize(vec2(f2.y-hp.y,-(f2.x-hp.x)))))/.035-1.;
+  float inLegs=step(-.45,q.y)*step(q.y,0.);
+  float leg=min(l1,l2);
+  float sh=min(min(head,body),hood);
+  float a=max(smoothstep(.15,-.15,sh),smoothstep(.3,-.3,leg)*inLegs);
+  return a;
+}
+/* RAIN ON GLASS (round 4): the drops are SIMULATED in JS (gravity, sticking, merging — see RAIN below)
+   and painted additively into a WATER MAP (WM): each drop a soft bump, so drops that touch SUM and,
+   through the threshold below, fuse into one blob like real water. Height → lens normals here. */
+float wh(vec2 p){return texture2D(WM,p/R).r;}
+void main(){
+  vec2 p=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y);
+  vec2 e=WT;                                                          // one water-map texel, in px
+  float hc=wh(p),hx=wh(p+vec2(e.x,0.))-wh(p-vec2(e.x,0.)),hy=wh(p+vec2(0.,e.y))-wh(p-vec2(0.,e.y));
+  float m=smoothstep(.3,.55,hc);                                     // the water's edge: touching drops fuse
+  vec2 n=vec2(hx,hy)/(2.*max(e.x,1.))*smoothstep(.22,.5,hc)*2.2;      // the lens normal
+  float trail=0.;
+  // ripples: rings rolling out across the glass (an animated normal, like a normal map in a game engine)
+  vec2 nr=vec2(0.);float sheen=0.;
+  for(int i=0;i<4;i++){
+    vec4 q=RP[i];float age=T-q.z;
+    if(age>0.&&age<4.5&&q.w>0.){
+      vec2 dv=p-q.xy;float r=length(dv),front=age*170.;
+      float z=(r-front)/(38.+age*14.);float w=exp(-z*z)*exp(-age*.85)*q.w;   // z*z, not pow(): pow() of a negative is undefined in GLSL
+      float ph=(r-front)*.12;
+      nr+=dv/max(r,1.)*cos(ph)*w;sheen+=max(0.,sin(ph))*w;
+    }
+  }
+  float wiped=texture2D(M,vec2(p.x/R.x,p.y/R.y)).r;
+  float fog=clamp(1.-wiped-trail*.85-m,0.,1.);
+  vec2 bp=p+n*55.+nr*16.;                                            // refraction (drops show it upside down)
+  float blur=mix(.12,1.,fog)*(1.-m*.88);                             // sharp through a drop, soft through fog
+  vec3 sky=mix(vec3(.018,.022,.03),vec3(.33,.36,.4),D);
+  vec3 col=sky+vec3(.14,.07,.02)*smoothstep(.4,1.,p.y/R.y)*(1.-D);
+  col+=lights(bp,blur)*(1.-D)*1.6;                                   // stronger (12-07): more for the rain to bend
+  col=mix(col,vec3(.006,.007,.009),walker(bp)*.92*(1.-D*.5));         // the passer-by, a silhouette against the light
+  col=mix(col,mix(vec3(.11,.12,.14),vec3(.5,.53,.57),D),fog*.42);
+  float g=length(n);
+  col*=1.-clamp(g*.9,0.,.45)*m;                                      // the dark meniscus at a drop's edge
+  col+=vec3(.95,.97,1.)*pow(clamp(-n.y*1.4+n.x*.5,0.,1.),2.)*m*.9;   // its highlight
+  col+=vec3(.85,.9,1.)*sheen*.12;
+  vec2 gp=p/180.;vec2 gi2=floor(gp),gf2=fract(gp);gf2=gf2*gf2*(3.-2.*gf2);
+  float gn=mix(mix(h(gi2),h(gi2+vec2(1.,0.)),gf2.x),mix(h(gi2+vec2(0.,1.)),h(gi2+vec2(1.,1.)),gf2.x),gf2.y);
+  col*=.78+.3*gn;
+  col=mix(col,vec3(dot(col,vec3(.3,.59,.11))),.28);
+  float gr=h(p+fract(T*7.))-.5;col+=gr*.075;
+  vec2 v=p/R-.5;col*=1.-dot(v,v)*.55;
+  gl_FragColor=vec4(col,1.);
+}`;
+    function build() {
+      // round 5: this shader now draws only the VIEW (lights, grime, grain, antidawn, ripples) into a hidden
+      // canvas; the rain + mist on the glass are raindrop-fx (MIT, SardineFish), which takes it as its background
+      cv = document.createElement('canvas');
+      gl = cv.getContext('webgl', { antialias: false, alpha: false, preserveDrawingBuffer: true }); if (!gl) return false;
+      const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) console.warn(gl.getShaderInfoLog(o)); return o; };
+      pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(pr); gl.useProgram(pr);
+      const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+      const a = gl.getAttribLocation(pr, 'a'); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
+      ['R', 'T', 'S', 'D', 'V', 'M'].forEach(k => U[k] = gl.getUniformLocation(pr, k)); U.RP = gl.getUniformLocation(pr, 'RP'); U.WK = gl.getUniformLocation(pr, 'WK');
+      tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.uniform1i(U.M, 0);
+      U.WM = gl.getUniformLocation(pr, 'WM'); U.WT = gl.getUniformLocation(pr, 'WT'); gl.uniform1i(U.WM, 1);
+      wtex = gl.createTexture(); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, wtex);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.activeTexture(gl.TEXTURE0);
+      sprite = makeSprite();
+      size(); return true;
+    }
+    let fx = null, pushing = false, frameN = 0;
+    let walk = null, nextWalk = 6;   // { side, x0, x1, start, dur }
+    const BG = 0.5;   // the view is soft anyway: half resolution
+    function size() {
+      if (!cv) return;
+      cv.width = Math.round(innerWidth * BG); cv.height = Math.round(innerHeight * BG); gl.viewport(0, 0, cv.width, cv.height);
+      // no drops / no fog in OUR pass any more: a black water map and an all-clear mask
+      wm = document.createElement('canvas'); wm.width = 4; wm.height = 4; wg = wm.getContext('2d'); wg.fillStyle = '#000'; wg.fillRect(0, 0, 4, 4); drops = [];
+      mk = document.createElement('canvas'); mk.width = 4; mk.height = 4; mg = mk.getContext('2d'); mg.fillStyle = '#fff'; mg.fillRect(0, 0, 4, 4);
+      if (fx) { const g2 = host.querySelector('.bu-glass'); if (g2) { g2.width = innerWidth; g2.height = innerHeight; fx.resize(innerWidth, innerHeight); } }
+    }
+    function wipe(e) {
+      if (!mg || !on) return;
+      const side = (innerWidth - 940) / 2; if (!(e.clientX < side || e.clientX > innerWidth - side)) return;
+      const x = e.clientX / 4, y = e.clientY / 4, r = 11, g = mg.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, 'rgba(255,255,255,.85)'); g.addColorStop(1, 'rgba(255,255,255,0)'); mg.fillStyle = g; mg.beginPath(); mg.arc(x, y, r, 0, Math.PI * 2); mg.fill();
+    }
+    function loop(now) {
+      raf = 0; if (!on) return;
+      const dt = Math.min(0.05, (now - (last || now)) / 1000); last = now;
+      S += dt * (6 + Math.abs(sv) * 260);                               // a slow drift; the scroll smears it (V)
+      V += (Math.abs(sv) - V) * 0.08;
+      dawn += ((Math.max(0, (sp - 0.5) / 0.45)) - dawn) * 0.03;         // down the page the night greys into antidawn
+      // (round 5: the rain + mist are raindrop-fx's now)
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, wtex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, wm);
+      gl.uniform2f(U.WT, 1 / SC, 1 / SC);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, mk);
+      const T = (now - t0) / 1000;
+      if (T > nextRip) {   // once in a while, a ripple somewhere on one side
+        const side = (innerWidth - 940) / 2;
+        if (side > 80) ripple(Math.random() < .5 ? Math.random() * side : innerWidth - Math.random() * side, innerHeight * (.15 + Math.random() * .7), .8 + Math.random() * .5);
+        nextRip = T + 7 + Math.random() * 8;
+      }
+      gl.uniform4fv(U.RP, RIP);
+      // once in a while a hooded figure crosses one side, slowly, left to right or back
+      if (!walk && T > nextWalk) {
+        const side = (innerWidth - 940) / 2;
+        if (side > 120) { const left = Math.random() < .5, dirR = Math.random() < .5, a0 = left ? 0 : innerWidth - side, a1 = left ? side : innerWidth; walk = { x0: dirR ? a0 - 40 : a1 + 40, x1: dirR ? a1 + 40 : a0 - 40, start: T, dur: 9 + Math.random() * 5 }; }
+        nextWalk = T + 16 + Math.random() * 14;
+      }
+      if (walk) {
+        const k = (T - walk.start) / walk.dur;
+        if (k >= 1) { walk = null; gl.uniform4f(U.WK, 0, 0, 0, 0); }
+        else { const x = walk.x0 + (walk.x1 - walk.x0) * k, H2 = innerHeight * .2; gl.uniform4f(U.WK, x * BG, innerHeight * .78 * BG, H2 * BG, (T - walk.start) * 5.2); }
+      } else gl.uniform4f(U.WK, 0, 0, 0, 0);
+      gl.uniform2f(U.R, cv.width, cv.height); gl.uniform1f(U.T, T); gl.uniform1f(U.S, S); gl.uniform1f(U.D, Math.min(1, dawn)); gl.uniform1f(U.V, Math.min(1, V));
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      // hand the view to raindrop-fx as its background ~20×/s (each hand-off re-blurs it, so not every frame)
+      if (fx && !pushing && ++frameN % 3 === 0) { pushing = true; fx.setBackground(cv).then(() => { pushing = false; }, () => { pushing = false; }); }
+      raf = requestAnimationFrame(loop);
+    }
+    // LISTEN: the real preview + generated rain and crackle underneath
+    function noise(ctx, secs, fill) { const b = ctx.createBuffer(1, ctx.sampleRate * secs, ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = fill(i); return b; }
+    function listen() {
+      const btn = host.querySelector('.bu-listen');
+      if (playing) { audio && audio.pause(); nodes.forEach(n => { try { n.stop(); } catch (e) {} }); nodes = []; playing = false; btn && btn.classList.remove('on'); return; }
+      if (SD.player && SD.player.playing) SD.player.pause();
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume();
+      // rain: band-passed noise that swells and recedes
+      const rain = actx.createBufferSource(); rain.buffer = noise(actx, 3, () => Math.random() * 2 - 1); rain.loop = true;
+      const bp = actx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1400; bp.Q.value = 0.35;
+      const rg = actx.createGain(); rg.gain.value = 0.045; rain.connect(bp).connect(rg).connect(actx.destination); rain.start();
+      // crackle: sparse clicks of random size through a high-pass, like a worn record
+      const cr = actx.createBufferSource(); cr.buffer = noise(actx, 4, () => Math.random() < 0.0009 ? (Math.random() * 2 - 1) * (0.4 + Math.random() * 0.6) : (Math.random() < 0.02 ? (Math.random() - 0.5) * 0.05 : 0)); cr.loop = true;
+      const hp = actx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 1800;
+      const cg = actx.createGain(); cg.gain.value = 0.35; cr.connect(hp).connect(cg).connect(actx.destination); cr.start();
+      nodes = [rain, cr];
+      if (track) { audio = audio || new Audio(track.preview); audio.volume = 0.75; audio.currentTime = 0; audio.play(); audio.onended = () => { if (playing) listen(); }; }
+      playing = true; btn && btn.classList.add('on');
+    }
+    return {
+      start() {
+        on = true; S = 0; dawn = 0; t0 = performance.now(); last = 0;
+        if (reduceMotion() || !build()) return;
+        const glass = host.querySelector('.bu-glass');
+        const go = () => {
+          if (!on || !window.RaindropFX || !glass) return;
+          glass.width = innerWidth; glass.height = innerHeight;
+          gl.uniform2f(U.R, cv.width, cv.height); gl.uniform1f(U.T, 0); gl.uniform1f(U.S, 0); gl.uniform1f(U.D, 0); gl.uniform1f(U.V, 0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+          try {
+            fx = new window.RaindropFX({
+              canvas: glass, background: cv,
+              mist: true, mistColor: [0.035, 0.04, 0.05, 0.92], mistTime: 12, mistBlurStep: 4, backgroundBlurSteps: 3,
+              spawnSize: [26, 70], spawnInterval: [0.08, 0.22], spawnLimit: 900, dropletsPerSeconds: 380, dropletSize: [10, 26],
+              gravity: 2400, slipRate: 0.5, evaporate: 14,
+            });
+            fx.start();
+          } catch (er) { console.warn('raindrop-fx', er); fx = null; }
+        };
+        if (window.RaindropFX) go();
+        else { const sc = document.createElement('script'); sc.src = 'vendor/raindrop-fx.js?v=1'; sc.onload = go; document.head.appendChild(sc); }
+        (document.fonts ? document.fonts.load('500 40px "Barlow Condensed"') : Promise.resolve()).then(() => { if (on) size(); });
+        raf = requestAnimationFrame(loop);
+        const b = host.querySelector('.bu-listen'); if (b) b.addEventListener('click', listen);
+        SD.dz('search/artist?limit=1&q=burial').then(r => {
+          const a = r && r.data && r.data.find(x => /^burial$/i.test(x.name)) || (r && r.data && r.data[0]); if (!a) return;
+          return SD.dz('artist/' + a.id + '/top?limit=10').then(tp => { const tr = ((tp && tp.data) || []).find(x => x.preview); if (tr) { track = { title: tr.title_short || tr.title, preview: tr.preview }; const l = host.querySelector('.bu-listen i'); if (l) l.textContent = tr.title_short || tr.title; } });
+        });
+      },
+      stop() { on = false; cancelAnimationFrame(raf); raf = 0; if (playing) listen(); audio = null; if (fx) { try { fx.destroy(); } catch (e) {} fx = null; } cv = gl = mk = mg = null; },
+      scroll(p, v) { sp = p; sv = v; },
+      move: wipe,
+      tap(e) { if (!on || !gl) return; const side = (innerWidth - 940) / 2; if (e.clientX < side || e.clientX > innerWidth - side) ripple(e.clientX, e.clientY, 1.3); },
+      resize() { if (on && gl) size(); },
+    };
+  })();
+  addEventListener('resize', () => BURIAL.resize());
+  addEventListener('pointerdown', e => BURIAL.tap(e));   // click the glass on either side: a ripple from there
+
   const AERO = (function () {
     let on = false, raf = 0, sp = 0, sv = 0, papers = [];
     // the lanyard: a verlet rope
@@ -1647,6 +2007,8 @@
     WATER[t === 'marias' ? 'start' : 'stop']();
     NINA[t === 'nina' ? 'start' : 'stop']();
     AERO[t === 'aero' ? 'start' : 'stop']();
+    BURIAL[t === 'burial' ? 'start' : 'stop']();
+    if (t === 'burial') requestAnimationFrame(() => { host.classList.add('mk-in'); if (typeof kick === 'function') kick(); });
     if (t === 'aero') requestAnimationFrame(() => { host.classList.add('mk-in'); if (typeof kick === 'function') kick(); });
     if (t === 'nina') requestAnimationFrame(() => { host.classList.add('mk-in'); if (typeof kick === 'function') kick(); });
     if (t === 'marias') {
@@ -1711,6 +2073,7 @@
   });
   document.addEventListener('click', e => { if (!wrap.contains(e.target)) open(false); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') open(false); });
+  host.addEventListener('click', e => { if (e.target.closest('[data-mk="presave-bu"]')) SD.toast('Mockup — there is no Sodium EP'); });
   host.addEventListener('click', e => { if (e.target.closest('[data-mk="presave-ae"]')) SD.toast('Mockup — there is no Night Train to Boston album'); });
   host.addEventListener('click', e => { if (e.target.closest('[data-mk="presave-nj"]')) SD.toast('Mockup — there is no HEARTWARE album'); });
   host.addEventListener('click', e => { if (e.target.closest('[data-mk="presave-mr"]')) SD.toast('Mockup — there is no agua lenta album'); });
@@ -1749,7 +2112,8 @@
     shownP += (y / max - shownP) * 0.12;                 // ease toward the real scroll
     WATER.weather(y / max);                              // The Marías: the weather follows the scroll
     NINA.scroll(y / max, Math.max(-1, Math.min(1, vel / 40)));
-    AERO.scroll(y / max, Math.max(-1, Math.min(1, vel / 40)));   // Nina: the heart's spin, the terminal's typing
+    AERO.scroll(y / max, Math.max(-1, Math.min(1, vel / 40)));
+    BURIAL.scroll(y / max, Math.max(-1, Math.min(1, vel / 40)));   // Nina: the heart's spin, the terminal's typing
     drawWings(shownP);
     host.style.setProperty('--sy', y.toFixed(1));
     host.style.setProperty('--sv', Math.max(-1, Math.min(1, vel / 40)).toFixed(3));
@@ -1787,7 +2151,7 @@
   const kick = () => { if (!raf && themed()) raf = requestAnimationFrame(frame); };
   addEventListener('scroll', kick, { passive: true });
   addEventListener('pointermove', e => {
-    if (e.pointerType !== 'touch') { WATER.cursor(e); NINA.move(e); }
+    if (e.pointerType !== 'touch') { WATER.cursor(e); NINA.move(e); BURIAL.move(e); }
     const pixTheme = (document.documentElement.dataset.theme === 'nina' || document.documentElement.dataset.theme === 'aero') && !reduce;   // Nina: a pixel-glitter trail · Aerosmith: amber sparks
     if ((!paperTheme() && !pixTheme) || e.pointerType === 'touch') return;
     if (lastM) {

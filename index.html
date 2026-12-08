@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Spindeck</title>
+  <link rel="icon" type="image/png" href="images/favicon-32.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Saira+Stencil+One&family=DM+Sans:ital,opsz,wght@0,9..40,300..900;1,9..40,300..900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="web/desk.css?v=111">
+</head>
+<body>
+  <!-- ── Top bar: the phone's bottom nav, laid out for a desktop ───────────── -->
+  <header class="tb">
+    <nav class="tb-nav" aria-label="Main">
+      <span class="tb-side tb-side--l"><a href="#/" data-nav="home">Spindeck</a><a href="#/discover" data-nav="discover">Discover</a></span>
+      <a class="tb-brand" href="#/shop" data-nav="shop" aria-label="Shop"><span id="tbLogo"></span></a>
+      <span class="tb-side"><a href="#/about" data-nav="about">About</a><a href="#/download" data-nav="download">Download app</a></span>
+    </nav>
+    <div class="tb-search">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+      <input id="search" type="search" placeholder="Search albums, artists, songs" autocomplete="off" spellcheck="false">
+      <kbd>/</kbd>
+      <div class="sr" id="searchResults" hidden></div>
+    </div>
+    <div class="tb-right">
+      <button class="tb-write" type="button" data-act="write">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Review
+      </button>
+      <button class="tb-ico" type="button" data-act="activity" aria-label="Recent activity">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4 20-7z"/></svg>
+        <i class="tb-dot" id="actDot"></i>
+      </button>
+      <a class="tb-me" href="#/profile" aria-label="Your profile"><img src="images/rp-07.jpg" alt=""></a>
+    </div>
+  </header>
+
+  <main id="view" class="view" tabindex="-1"></main>
+
+  <!-- ── Now playing: one player for every page ─────────────────────────── -->
+  <footer class="pb" id="player" aria-label="Player">
+    <button class="pb-art" type="button" data-act="np-open" aria-label="Open the album"><img alt=""></button>
+    <div class="pb-meta">
+      <div class="pb-song">Nothing playing</div>
+      <div class="pb-sub">Tap a CD to hear a preview</div>
+    </div>
+    <div class="pb-ctl">
+      <button type="button" data-act="prev" aria-label="Previous song"><svg viewBox="0 0 24 24"><path d="M6 5v14M19 5 9 12l10 7z"/></svg></button>
+      <button type="button" class="pb-play" data-act="toggle" aria-label="Play"><svg class="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z"/></svg><svg class="i-pause" viewBox="0 0 24 24"><path d="M7 4h3.5v16H7zM13.5 4H17v16h-3.5z"/></svg></button>
+      <button type="button" data-act="next" aria-label="Next song"><svg viewBox="0 0 24 24"><path d="M18 5v14M5 5l10 7-10 7z"/></svg></button>
+    </div>
+    <div class="pb-wave"><span class="pb-t pb-cur">0:00</span><div class="pb-bar" id="scrub" role="slider" aria-label="Seek" tabindex="0"><div class="pb-fill"></div><div class="pb-knob"></div></div><span class="pb-t pb-dur">0:30</span></div>
+    <label class="pb-fade" title="Fade each preview in and out"><span>Autofade <b id="fadeV">3s</b></span><input type="range" id="fade" min="0" max="6" step="1" value="3" aria-label="Autofade seconds"></label>
+    <div class="pb-vol">
+      <button type="button" data-act="mute" aria-label="Mute"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="w" d="M16.5 8.5a5 5 0 0 1 0 7"/></svg></button>
+      <input type="range" id="vol" min="0" max="1" step="0.01" value="0.35" aria-label="Volume">
+    </div>
+    <div class="pb-src">Previews by Deezer</div>
+  </footer>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <div class="layer" id="layer" hidden></div>
+
+  <script src="web/data.js?v=111"></script>
+  <script src="web/pools.js?v=111"></script>
+  <script src="web/core.js?v=111"></script>
+  <script src="web/player.js?v=111"></script>
+  <script src="web/swipe.js?v=111"></script>
+  <script src="web/shop.js?v=111"></script>
+  <script src="web/deck.js?v=111"></script>
+  <script src="web/pages.js?v=111"></script>
+  <script src="web/app.js?v=111"></script>
+  <script src="web/themes.js?v=111"></script>
+  <script src="web/scrollbar.js?v=111"></script>
+</body>
+</html>

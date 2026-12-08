@@ -1,0 +1,55 @@
+<div class="v3-bento">
+
+            <!-- Background fill: paints album color inside the bento frame shape.
+                 Two silhouettes (right/left hand) — CSS shows one via .s-home-v3--left -->
+            <svg class="v3-bg-fill" viewBox="0 0 689 638" xmlns="http://www.w3.org/2000/svg">
+              <path class="bg-right" fill="currentColor" d="M518.5 0.5H20.5C9.4543 0.5 0.5 9.4543 0.5 20.5V617.5C0.5 628.546 9.4543 637.5 20.5 637.5H518.5C529.546 637.5 538.5 628.546 538.5 617.5V609C538.5 570.34 569.84 539 608.5 539H668.5C679.546 539 688.5 530.046 688.5 519V107.5C688.5 96.4543 679.546 87.5 668.5 87.5H558.5C547.454 87.5 538.5 78.5457 538.5 67.5V20.5C538.5 9.45431 529.546 0.5 518.5 0.5Z"/>
+              <path class="bg-left" fill="currentColor" d="M170.5 0.5H668.5C679.546 0.5 688.5 9.4543 688.5 20.5V617.5C688.5 628.546 679.546 637.5 668.5 637.5H170.5C159.454 637.5 150.5 628.546 150.5 617.5V609C150.5 570.34 119.16 539 80.5 539H20.5C9.45428 539 0.5 530.046 0.5 519V107.5C0.5 96.4543 9.45428 87.5 20.5 87.5H130.5C141.546 87.5 150.5 78.5457 150.5 67.5V20.5C150.5 9.45431 159.454 0.5 170.5 0.5Z"/>
+            </svg>
+
+            <!-- Master SVG frame — viewBox matches bento aspect-ratio exactly -->
+            <svg class="v3-master-frame" viewBox="0 0 689 638" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M518 0.5H21C9.9543 0.5 1 9.4543 1 20.5V534.5H518C529.046 534.5 538 525.546 538 514.5V451.927V73.4325V20.5C538 9.45431 529.046 0.5 518 0.5Z" stroke="currentColor" vector-effect="non-scaling-stroke"/>
+              <path d="M518.5 0.5H20.5C9.4543 0.5 0.5 9.4543 0.5 20.5V617.5C0.5 628.546 9.4543 637.5 20.5 637.5H518.5C529.546 637.5 538.5 628.546 538.5 617.5V609C538.5 570.34 569.84 539 608.5 539H668.5C679.546 539 688.5 530.046 688.5 519V107.5C688.5 96.4543 679.546 87.5 668.5 87.5H558.5C547.454 87.5 538.5 78.5457 538.5 67.5V20.5C538.5 9.45431 529.546 0.5 518.5 0.5Z" stroke="currentColor" vector-effect="non-scaling-stroke"/>
+              <path d="M654.409 517H571.806C563.403 517 556.64 510.098 556.81 501.697L558.617 412.351C558.703 408.077 560.609 404.044 563.855 401.263L654.756 323.394C661.282 317.804 671.354 322.504 671.261 331.097L669.408 502.162C669.319 510.383 662.63 517 654.409 517Z" stroke="currentColor" vector-effect="non-scaling-stroke"/>
+              <path d="M664.035 291.857L569.72 373.062C564.534 377.527 556.5 373.843 556.5 367V123C556.5 114.716 563.216 108 571.5 108H654.247C662.532 108 669.247 114.716 669.247 123V280.49C669.247 284.857 667.344 289.007 664.035 291.857Z" stroke="currentColor" vector-effect="non-scaling-stroke"/>
+              <circle cx="615.5" cy="614" r="55" stroke="currentColor" vector-effect="non-scaling-stroke"/>
+              <path d="M557 35.5V30.5C557 13.9315 570.431 0.5 587 0.5H659C675.569 0.5 689 13.9315 689 30.5V35.5C689 52.0685 675.569 65.5 659 65.5H587C570.431 65.5 557 52.0685 557 35.5Z" stroke="currentColor" vector-effect="non-scaling-stroke"/>
+            </svg>
+
+            <!-- Album art: SVG x=1–538, y=0.5–534.5 → left 0.14% top 0.07% w 77.83% h 79.70% -->
+            <div class="v3-album"
+                 style="background-image:url('images/album-tameimpala-currents.png')"></div>
+
+            <!-- Stats strip: expanded to top 77% h 22.92% to fit album/artist name -->
+            <div class="v3-blue">
+              <div class="v3-blue-info-row">
+                <span class="v3-blue-title"><span class="v3-blue-album"></span><span class="v3-blue-date v3-blue-date--fs"></span></span>
+                <span class="v3-blue-sep">·</span>
+                <span class="v3-blue-artist"></span>
+                <span class="v3-blue-date v3-blue-date--inline"></span>
+              </div>
+              <div class="v3-blue-stars-row">
+                <span class="v3-blue-score">4.4</span>
+                <span class="v3-blue-stars"></span>
+                <span class="v3-blue-count">19,284 reviews</span>
+              </div>
+              <div class="v3-blue-quote"><span class="v3-blue-quote-text"></span></div>
+            </div>
+
+            <!-- ForYou: single panel, cycles through trending albums on click -->
+            <div class="v3-for-single"></div>
+
+            <!-- CD: SVG cx=615.5 cy=614 r=55 → left 81.23% top 83.43% w 15.94% h 16.42% -->
+            <div class="v3-cd"
+                 style="background-image:url('images/album-tameimpala-currents.png')"
+                 title="Play / pause preview">
+              <div class="v3-cd-hole"></div>
+            </div>
+            <!-- Live corner button — sits in the bento's top corner notch; becomes Back in review mode -->
+            <button class="v3-search-pill v3-live-pill">
+              <span class="v3-live-content"><span class="v3-ring v3-arrow"><span class="v3-ring-spin"><i class="v3-ring-dot"></i><i class="v3-ring-dot"></i><i class="v3-ring-dot"></i><i class="v3-ring-dot"></i><i class="v3-ring-dot"></i><i class="v3-ring-dot"></i></span></span></span>
+              <span class="v3-back-content"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>Back</span>
+            </button>
+
+          </div>

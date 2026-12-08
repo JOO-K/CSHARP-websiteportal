@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Spindeck — music, reviewed.</title>
+<meta name="description" content="Spindeck is where you log, rate, and review the music you love. Letterboxd, for records." />
+<link rel="icon" href="images/favicon-32.png" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700;9..40,800&family=Space+Mono:wght@400;700&family=SUSE+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="style.css" />
+<link rel="stylesheet" href="bento.css" /><!-- vendored .v3-* bento styles from ../c-sharp/app.css -->
+<script>
+  /* Tell the vendored app engine (vendor/sd-app.js) NOT to boot the desktop
+     viewer on DOMContentLoaded — the site mounts one live home instance itself
+     (main.js → liveBento). Must run before sd-app.js. */
+  window.SPINDECK_EMBED = true;
+  /* Homepage shows the bento; tapping the art or info box opens the app's
+     fullscreen review state as an overlay (mockup of the real experience —
+     no login). Set true to suppress that and show the bento only. */
+  window.SPINDECK_NO_REVIEW = false;
+</script>
+</head>
+<body>
+
+  <!-- gooey metaball filter (shared) -->
+  <svg class="defs" aria-hidden="true">
+    <defs>
+      <filter id="goo">
+        <feGaussianBlur in="SourceGraphic" stdDeviation="4" result="blur"/>
+        <feColorMatrix in="blur" type="matrix"
+          values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 28 -12" result="goo"/>
+        <feBlend in="SourceGraphic" in2="goo"/>
+      </filter>
+    </defs>
+  </svg>
+
+  <!-- ambient dot field, behind everything -->
+  <div id="field" aria-hidden="true"></div>
+
+  <!-- ── top chrome ─────────────────────────────── -->
+  <header class="chrome">
+    <nav class="nav" aria-label="Primary">
+      <a href="#" class="nav-home" data-view="home" aria-label="Spindeck home">
+        <img src="images/spindeck-wordmark-white.png" alt="Spindeck" />
+      </a>
+      <a href="#" class="nav-link" data-view="patchnotes">Patchnotes</a>
+      <a href="#" class="nav-link" data-view="team">Team</a>
+      <a href="#" class="nav-link" data-view="contact">Contact</a>
+    </nav>
+    <div class="chrome-right">
+      <!-- DEV TOOL: opens the dot-asset playground (SD_DOTS language) in a new tab.
+           The "Dev" typography button is injected to the LEFT of this by typo-controls.js. -->
+      <a class="dots-btn" id="dotLabBtn" href="dot-lab.html" target="_blank" rel="noopener">Dots</a>
+      <button class="login-btn js-login" id="loginBtn">Log in</button>
+    </div>
+  </header>
+
+  <!-- ── views ──────────────────────────────────── -->
+  <main class="stage">
+
+    <!-- HOME -->
+    <section class="view view--home is-active" data-view="home">
+      <!-- ── hero: the working bento (left) beside the particle machine (right) ── -->
+      <div class="hero-stage hero-stage--split">
+
+      <!-- LEFT · the REAL, working Spindeck bento home, base/no-affiliation demo
+           content. Mounted at runtime by the vendored app engine — see main.js
+           §2e liveBento (populateHomeData drives every animation: procedural
+           colour, typewriter swaps, spinning CD, For-You, the live-pill face). -->
+      <div class="hero-col hero-col--bento">
+        <div id="sdLiveBento" class="sd-live-bento screen-content"></div>
+      </div>
+
+      <!-- RIGHT · particle belt-drive logo -->
+      <div class="hero-col hero-col--machine">
+      <div class="hero-logo"><div class="logo-field" id="logoField" aria-hidden="true"></div><svg class="logo-outline logo-outline--ghost" viewBox="0 0 1100 965" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Spindeck"><defs><filter id="beltGlow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="9" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><path class="draw draw--belt" id="belt" d="M478.336 963.436L482.065 963.441C482.065 963.441 912.289 963.507 982.013 963.507C1051.74 963.507 1126.74 888.278 1088.6 776.094C1050.46 663.91 951.832 354.175 951.832 354.175C889.26 159.306 702.337 0.749782 480.668 0.749763C215.616 0.749801 0.750065 216.256 0.74992 482.097C0.749897 747.157 214.356 962.176 478.336 963.436Z"/><path class="draw draw--cd" d="M480.684 889.543L480.684 891.043V891.043L480.684 889.543ZM70.9327 479.792L69.4327 479.792V479.792L70.9327 479.792ZM480.684 70.041L480.684 68.541V68.541L480.684 70.041ZM890.435 479.792L891.935 479.792V479.792L890.435 479.792ZM480.684 521.643L480.684 523.143V523.143L480.684 521.643ZM522.534 479.792L524.034 479.792V479.792L522.534 479.792ZM480.684 437.942L480.684 436.442V436.442L480.684 437.942ZM438.833 479.792L437.333 479.792V479.792L438.833 479.792ZM480.684 889.543L480.684 888.043C255.213 888.043 72.4326 705.263 72.4327 479.792L70.9327 479.792L69.4327 479.792C69.4326 706.919 253.556 891.043 480.684 891.043L480.684 889.543ZM70.9327 479.792L72.4327 479.792C72.4327 254.321 255.213 71.541 480.684 71.541L480.684 70.041L480.684 68.541C253.556 68.541 69.4327 252.665 69.4327 479.792L70.9327 479.792ZM480.684 70.041L480.684 71.541C706.154 71.541 888.935 254.321 888.935 479.792L890.435 479.792L891.935 479.792C891.935 252.665 707.811 68.541 480.684 68.541L480.684 70.041ZM890.435 479.792L888.935 479.792C888.935 705.263 706.154 888.043 480.684 888.043L480.684 889.543L480.684 891.043C707.811 891.043 891.935 706.919 891.935 479.792L890.435 479.792ZM480.684 521.643L480.684 523.143C504.625 523.143 524.034 503.734 524.034 479.792L522.534 479.792L521.034 479.792C521.034 502.077 502.968 520.143 480.684 520.143L480.684 521.643ZM522.534 479.792L524.034 479.792C524.034 455.85 504.625 436.442 480.684 436.442L480.684 437.942L480.684 439.442C502.968 439.442 521.034 457.507 521.034 479.792L522.534 479.792ZM480.684 437.942L480.684 436.442C456.742 436.442 437.333 455.85 437.333 479.792L438.833 479.792L440.333 479.792C440.333 457.507 458.399 439.442 480.684 439.442L480.684 437.942ZM438.833 479.792L437.333 479.792C437.333 503.734 456.742 523.143 480.684 523.143L480.684 521.643L480.684 520.143C458.399 520.143 440.333 502.077 440.333 479.792L438.833 479.792Z"/><circle class="motor-fill" cx="969.17" cy="833.22" r="79.7"/><g class="motor-spin"><circle class="motor-hole" cx="969.17" cy="877.22" r="11"/><circle class="motor-hole" cx="931.06" cy="811.22" r="11"/><circle class="motor-hole" cx="1007.28" cy="811.22" r="11"/></g><path class="draw draw--motor" d="M969.175 912.901C947.076 912.901 927.08 903.905 912.645 889.374C898.336 874.97 889.495 855.129 889.495 833.221C889.495 811.314 898.335 791.472 912.645 777.067C927.08 762.536 947.077 753.541 969.175 753.541C991.274 753.541 1011.27 762.536 1025.7 777.067C1040.01 791.472 1048.85 811.314 1048.85 833.221C1048.85 855.129 1040.01 874.97 1025.7 889.375C1011.27 903.905 991.274 912.901 969.175 912.901Z"/><path id="belt-glow" d="M478.336 963.436L482.065 963.441C482.065 963.441 912.289 963.507 982.013 963.507C1051.74 963.507 1126.74 888.278 1088.6 776.094C1050.46 663.91 951.832 354.175 951.832 354.175C889.26 159.306 702.337 0.749782 480.668 0.749763C215.616 0.749801 0.750065 216.256 0.74992 482.097C0.749897 747.157 214.356 962.176 478.336 963.436Z" filter="url(#beltGlow)"/></svg></div>
+
+      </div><!-- /hero-col machine -->
+
+      </div><!-- /hero-stage -->
+
+      <!-- ── bottom caption: what this is + download the app ── -->
+      <div class="hero-caption">
+        <h2 class="hc-title">Discover music.<br/>Share your favorites.</h2>
+        <p class="hc-sub">Download the Spindeck app.</p>
+        <div class="hc-cta">
+          <button class="btn btn--ghost js-dl" data-dl="App Store">App&nbsp;Store</button>
+          <button class="btn btn--ghost js-dl" data-dl="Windows">Windows <span class="dl-ver">v0.4</span></button>
+          <button class="btn btn--ghost js-dl" data-dl="Mac">Mac <span class="dl-ver">v0.4</span></button>
+        </div>
+        <p class="hc-hint">Music reviews, for people who review music.</p>
+      </div>
+    </section>
+
+    <!-- PATCHNOTES -->
+    <section class="view view--patchnotes" data-view="patchnotes">
+      <p class="eyebrow">what's new</p>
+      <h2 class="view-title">Patch notes</h2>
+      <div class="notes">
+        <article class="note">
+          <div class="note-head"><span class="note-ver">v0.4</span><span class="note-date">Jul 2026</span><span class="note-tag">Preview</span></div>
+          <ul>
+            <li>New bento home — everything now orbits the featured record.</li>
+            <li>Rate in half-vinyls, with a faster one-tap log sheet.</li>
+            <li>Friend feed: tap a card to drop straight into the review.</li>
+          </ul>
+        </article>
+        <article class="note">
+          <div class="note-head"><span class="note-ver">v0.3</span><span class="note-date">Jun 2026</span></div>
+          <ul>
+            <li>Playlists you can build, sort, and share.</li>
+            <li>Profile themes — the first “Funky” skin lands.</li>
+          </ul>
+        </article>
+        <article class="note">
+          <div class="note-head"><span class="note-ver">v0.2</span><span class="note-date">May 2026</span></div>
+          <ul>
+            <li>Album pages with color pulled procedurally from the cover.</li>
+            <li>30-second previews while you browse.</li>
+          </ul>
+        </article>
+      </div>
+    </section>
+
+    <!-- TEAM -->
+    <section class="view view--team" data-view="team">
+      <p class="eyebrow">who's behind it</p>
+      <h2 class="view-title">A small crew who couldn't<br/>stop talking about albums.</h2>
+      <ul class="team-grid">
+        <li class="member">
+          <span class="member-disc"></span>
+          <span class="member-name">Eric Joo</span>
+          <span class="member-role">Design &amp; Front-of-house</span>
+        </li>
+        <li class="member">
+          <span class="member-disc"></span>
+          <span class="member-name">You?</span>
+          <span class="member-role">Backend &amp; Data</span>
+        </li>
+        <li class="member">
+          <span class="member-disc"></span>
+          <span class="member-name">You?</span>
+          <span class="member-role">Community</span>
+        </li>
+      </ul>
+    </section>
+
+    <!-- CONTACT -->
+    <section class="view view--contact" data-view="contact">
+      <p class="eyebrow">say hello</p>
+      <h2 class="view-title">Got a record we<br/>need to hear?</h2>
+      <div class="contact-lines">
+        <a href="mailto:hello@spindeck.app" class="contact-line">hello@spindeck.app</a>
+        <a href="#" class="contact-line">@spindeck</a>
+      </div>
+      <p class="contact-note">We read everything. We reply to most of it.</p>
+    </section>
+
+
+  </main>
+
+  <!-- ── fake login modal ───────────────────────── -->
+  <div class="modal-scrim" id="modal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <button class="modal-close" id="modalClose" aria-label="Close">×</button>
+      <img src="images/spindeck-icon-white.png" class="modal-mark" alt="" />
+      <h3 id="modalTitle">Welcome back</h3>
+      <p class="modal-sub">Pick up your shelf where you left it.</p>
+      <form id="loginForm" class="login-form" novalidate>
+        <label>Email<input type="email" placeholder="you@email.com" autocomplete="email" /></label>
+        <label>Password<input type="password" placeholder="••••••••" autocomplete="current-password" /></label>
+        <button type="submit" class="btn btn--gold btn--full">Log in</button>
+        <p class="modal-foot" id="modalFoot">No account yet? <a href="#">Get on the list</a></p>
+      </form>
+    </div>
+  </div>
+
+  <script src="vendor/anime.min.js"></script>
+  <!-- Vendored Spindeck app engine (source of truth: ../c-sharp). Load order
+       matches the app: data → screens → app. sd-data.js is base/no-affiliation
+       demo content; sd-app.js is the real engine with its viewer auto-boot
+       guarded behind window.SPINDECK_EMBED. main.js mounts one live home. -->
+  <script src="vendor/sd-data.js"></script>
+  <script src="vendor/sd-screens.js"></script>
+  <script src="vendor/sd-app.js"></script>
+  <!-- Pre-resolved preview catalog (tools/resolve-previews.js → window.__PREVIEW_CATALOG).
+       The "resolve once, serve to everyone" cache: tapping the CD reads this, making
+       zero third-party calls at runtime. Regenerate with: node tools/resolve-previews.js -->
+  <script src="vendor/previews.js"></script>
+  <script src="main.js"></script>
+  <!-- DEV TOOL: live typography controls for the review info box ("Dev" button by
+       Log in). Reads the current baked-in values from bento.css on open. Delete
+       this line and typo-controls.js to ship without it. -->
+  <script src="typo-controls.js"></script>
+
+  <!-- Eric's real music player, vendored from the portfolio (js/music.js,
+       radio.js, middleui.js). ES modules that talk via window globals:
+       music.js publishes window.__AUDIO_BUS (which main.js §4's belt-drive logo
+       reads) + window.__MUSIC_API; radio.js is the globe station picker;
+       middleui.js is the DJ scrub disc + upload playlist. Video-effect modules
+       (playlist.js / video*.js) and the webcam path are intentionally NOT vendored. -->
+  <script type="module">
+    import initMusicPlayer from './vendor/music.js';
+    import initMiddleUI     from './vendor/middleui.js';
+    import { initRadioMode } from './vendor/radio.js';
+    (async () => {
+      await initMusicPlayer();   // sets window.__MUSIC_API + __AUDIO_BUS
+      initMiddleUI();            // DJ scrub disc + playlist (hooks __MUSIC_API when ready)
+      initRadioMode();           // radio globe → __MUSIC_API.setStream
+    })();
+  </script>
+</body>
+</html>

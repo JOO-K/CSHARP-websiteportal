@@ -1,0 +1,918 @@
+/* ============================================================
+   Spindeck — marketing prototype
+   editorial-dark · metaball dots · DM Sans / Space Mono
+   ============================================================ */
+
+:root{
+  --bg:      #111116;
+  --panel:   #1a1a22;
+  --ink:     #e8e2d6;   /* warm off-white */
+  --ink-dim: rgba(232,226,214,.52);
+  --ink-faint: rgba(232,226,214,.28);
+  --gold:    #e8a83c;
+  --hair:    rgba(232,226,214,.12);
+
+  --font:  'DM Sans', ui-sans-serif, system-ui, sans-serif;
+  --mono:  'Space Mono', ui-monospace, monospace;
+
+  --pad: clamp(20px, 4vw, 56px);
+}
+
+*{box-sizing:border-box; margin:0; padding:0}
+html,body{height:100%}
+body{
+  background: radial-gradient(1300px 900px at 72% 8%, #16161f 0%, var(--bg) 62%);
+  color:var(--ink);
+  font-family:var(--font);
+  overflow:hidden;                /* no scroll — full-viewport experience */
+  -webkit-font-smoothing:antialiased;
+}
+.defs{position:absolute; width:0; height:0}
+a{color:inherit; text-decoration:none}
+
+/* ── metaball dot field ─────────────────────────── */
+#field{
+  position:fixed; inset:0; z-index:0;
+  filter:url(#goo);
+  pointer-events:none;
+}
+.mb{
+  position:absolute;
+  background:var(--ink);          /* uniform warm-white, single color */
+  will-change:transform;
+  /* size + border-radius (rounded square, logo-style) set inline per dot */
+}
+
+/* particle logo host (home hero) — dots assemble into the belt-drive logo */
+.logo-field{
+  position:absolute; inset:0; z-index:1;
+  filter:url(#goo);               /* gooey merge, same as #field */
+  pointer-events:none;
+}
+/* the SVG stays in the DOM only as a geometry source (belt path sampling) */
+.logo-outline--ghost{ opacity:0 !important; pointer-events:none; }
+
+/* ── top chrome ─────────────────────────────────── */
+.chrome{
+  position:fixed; inset:0 0 auto 0; z-index:20;
+  display:flex; align-items:center; justify-content:space-between;
+  padding:22px var(--pad);
+}
+.nav{ display:flex; align-items:center; gap:30px }
+.nav-home img{ height:21px; display:block; transition:opacity .25s ease }
+.nav-home:hover img{ opacity:.7 }
+.nav-link{
+  font-family:var(--mono);
+  font-size:12.5px; letter-spacing:.06em;
+  color:var(--ink-dim); position:relative; padding:4px 0;
+  transition:color .2s ease;
+}
+.nav-link::after{
+  content:""; position:absolute; left:0; bottom:-2px;
+  width:100%; height:1px; background:var(--gold);
+  transform:scaleX(0); transform-origin:left; transition:transform .28s ease;
+}
+.nav-link:hover{ color:var(--ink) }
+.nav-link:hover::after,
+.nav-link.is-active::after{ transform:scaleX(1) }
+.nav-link.is-active{ color:var(--ink) }
+
+.login-btn{
+  font-family:var(--mono); font-size:12.5px; letter-spacing:.06em;
+  color:var(--ink); background:transparent;
+  border:1px solid var(--hair); border-radius:999px;
+  padding:9px 20px; cursor:pointer;
+  transition:border-color .2s ease, background .2s ease, color .2s ease;
+}
+.login-btn:hover{ border-color:var(--gold); color:var(--gold) }
+
+/* ── stage / views ──────────────────────────────── */
+.stage{ position:relative; z-index:10; height:100%; }
+.view{
+  position:absolute; inset:0; z-index:1;
+  display:flex; flex-direction:column; justify-content:center;
+  padding:0 var(--pad);
+  max-width:760px; margin:0 auto; left:0; right:0;
+  opacity:0; visibility:hidden;
+  transform:translateY(18px);
+  transition:opacity .5s ease, transform .5s ease, visibility .5s;
+  pointer-events:none;
+}
+.view.is-active{
+  opacity:1; visibility:visible; transform:none;
+  pointer-events:auto;
+}
+
+/* HOME — CD machine on top, onboarding timeline along the bottom */
+.view--home{
+  max-width:none; padding:0;
+  flex-direction:column; align-items:stretch; justify-content:stretch;
+  gap:0;
+}
+.hero-logo{
+  position:relative;
+  flex:1 1 auto; min-height:0;
+  display:flex; align-items:center; justify-content:center;
+  padding-top:5vh;                 /* clear the fixed nav */
+}
+.hero-logo .logo-outline{
+  position:relative; z-index:2;
+  height:min(100%, 58vh); max-width:54vw;
+  width:auto; display:block; overflow:visible;
+}
+/* Belt-drive visualizer canvas — now the resting home logo (main.js §4).
+   Idle: renders the belt-drive machine (slow spin, no audio). Playing: the same
+   object comes alive with beat bars + reactive belt. It replaced the old particle
+   logo (§1d, disabled), which used to sit here. */
+/* Belt-drive machine (§4) + album-art sketch (§6) are now FULLSCREEN background
+   layers, spanning the whole homepage BEHIND the content (negative z-index, above
+   the page bg). Machine on top of sketch. The bento/nav/player/controller sit over
+   them; panels with backdrop-filter blur whatever passes behind. */
+.viz-canvas{
+  position:fixed; inset:0; width:100vw; height:100vh;
+  z-index:-1; display:block; pointer-events:none;
+}
+.viz-sketch{
+  position:fixed; inset:0; width:100vw; height:100vh;
+  z-index:-2; display:block; pointer-events:none;
+}
+/* the old particle field (#logoField) is retired — keep it out of the layout */
+.hero-logo .logo-field{ display:none; }
+/* dither shader canvas — clipped to the record disc, behind the outline */
+.hero-logo .dither{
+  position:absolute; z-index:0;
+  border-radius:50%;
+  pointer-events:none;
+}
+/* spindle hole punched over the dither */
+.hero-logo .disc-hole{
+  position:absolute; z-index:1;
+  border-radius:50%;
+  background:var(--bg);
+  pointer-events:none;
+}
+.logo-outline path{
+  fill:none;
+  stroke:var(--ink);
+  stroke-width:2.4;
+  vector-effect:non-scaling-stroke;   /* keep line weight constant at any size */
+  stroke-linecap:round;
+  stroke-linejoin:round;
+}
+/* belt-drive machine parts */
+.logo-outline .draw--belt{ stroke-width:5.4; }         /* belt is the heaviest line */
+.logo-outline .draw--cd,
+.logo-outline .draw--motor{ stroke-width:2.8; }
+.logo-outline #belt-glow{                              /* travelling glow, lit when running */
+  fill:none; stroke:#ffffff; stroke-width:6;
+  stroke-linecap:round; opacity:0;
+}
+.logo-outline .motor-fill{                             /* pulley face, fills in on load */
+  fill:var(--ink); stroke:none;
+  transform-box:fill-box; transform-origin:center; transform:scale(0);
+}
+.logo-outline .motor-hole{ fill:var(--bg); stroke:none; }  /* bolt holes reveal the spin */
+.logo-outline .motor-spin{ opacity:0; }
+
+.eyebrow{
+  font-family:var(--mono); font-size:11.5px; letter-spacing:.22em;
+  text-transform:uppercase; color:var(--gold);
+  margin-bottom:22px;
+}
+
+/* HOME hero */
+.hero-title{ display:flex; flex-direction:column; gap:12px; margin-bottom:24px }
+.hero-wordmark{ height:clamp(46px, 9vw, 84px); width:auto; align-self:flex-start }
+.hero-tag{
+  font-size:clamp(20px,3.4vw,30px); font-weight:500;
+  color:var(--ink); letter-spacing:-.01em;
+}
+.hero-tag::before{ content:"— "; color:var(--gold) }
+.hero-sub{
+  font-size:clamp(15px,1.7vw,18px); line-height:1.6;
+  color:var(--ink-dim); max-width:44ch; margin-bottom:34px;
+}
+.hero-cta{ display:flex; gap:14px; flex-wrap:wrap }
+
+/* buttons */
+.btn{
+  font-family:var(--font); font-size:14.5px; font-weight:700;
+  letter-spacing:.01em; border-radius:999px; cursor:pointer;
+  padding:13px 26px; border:1px solid transparent;
+  transition:transform .18s ease, background .2s ease, border-color .2s ease, color .2s ease;
+}
+.btn:active{ transform:translateY(1px) }
+.btn--gold{ background:var(--gold); color:#1a1208 }
+.btn--gold:hover{ background:#f3b955 }
+.btn--ghost{ background:transparent; color:var(--ink); border-color:var(--hair) }
+.btn--ghost:hover{ border-color:var(--ink-dim) }
+.btn--full{ width:100%; margin-top:6px }
+
+/* TEAM */
+.view-title{
+  font-size:clamp(26px,4.4vw,44px); font-weight:800;
+  line-height:1.08; letter-spacing:-.02em; margin-bottom:40px;
+}
+.team-grid{
+  list-style:none; display:grid;
+  grid-template-columns:repeat(3,1fr); gap:18px; max-width:560px;
+}
+.member{
+  display:flex; flex-direction:column; gap:4px;
+  padding:20px 18px; border:1px solid var(--hair); border-radius:16px;
+  background:rgba(255,255,255,.02);
+}
+.member-disc{
+  width:34px; height:34px; border-radius:50%; margin-bottom:12px;
+  background:conic-gradient(from 0deg, #2a2a34, #45454f, #2a2a34, #45454f, #2a2a34);
+  position:relative;
+}
+.member-disc::after{
+  content:""; position:absolute; inset:38%; border-radius:50%;
+  background:var(--bg); box-shadow:0 0 0 2px rgba(255,255,255,.06);
+}
+.member-name{ font-weight:700; font-size:16px }
+.member-role{ font-family:var(--mono); font-size:11px; color:var(--ink-dim); letter-spacing:.02em }
+
+/* CONTACT */
+.contact-lines{ display:flex; flex-direction:column; gap:10px; margin-bottom:26px }
+.contact-line{
+  font-size:clamp(22px,3.8vw,38px); font-weight:700; letter-spacing:-.02em;
+  width:max-content; position:relative;
+}
+.contact-line::after{
+  content:""; position:absolute; left:0; bottom:2px; width:100%; height:2px;
+  background:var(--gold); transform:scaleX(0); transform-origin:left;
+  transition:transform .3s ease;
+}
+.contact-line:hover::after{ transform:scaleX(1) }
+.contact-note{ font-family:var(--mono); font-size:12.5px; color:var(--ink-dim); letter-spacing:.02em }
+
+/* ── login modal ────────────────────────────────── */
+.modal-scrim{
+  position:fixed; inset:0; z-index:40;
+  display:flex; align-items:center; justify-content:center;
+  background:rgba(8,8,11,.66); backdrop-filter:blur(6px);
+  animation:fade .25s ease;
+}
+.modal-scrim[hidden]{ display:none }
+.modal{
+  position:relative; width:min(92vw, 380px);
+  background:var(--panel); border:1px solid var(--hair);
+  border-radius:22px; padding:36px 30px 30px;
+  text-align:center;
+  box-shadow:0 30px 80px rgba(0,0,0,.5);
+  animation:pop .3s cubic-bezier(.2,.9,.3,1.2);
+}
+.modal-close{
+  position:absolute; top:14px; right:16px;
+  background:none; border:none; color:var(--ink-dim);
+  font-size:26px; line-height:1; cursor:pointer; transition:color .2s;
+}
+.modal-close:hover{ color:var(--ink) }
+.modal-mark{ height:34px; margin-bottom:16px }
+.modal h3{ font-size:22px; font-weight:800; letter-spacing:-.01em }
+.modal-sub{ font-size:14px; color:var(--ink-dim); margin:8px 0 24px }
+.login-form{ display:flex; flex-direction:column; gap:14px; text-align:left }
+.login-form label{
+  display:flex; flex-direction:column; gap:6px;
+  font-family:var(--mono); font-size:10.5px; letter-spacing:.14em;
+  text-transform:uppercase; color:var(--ink-dim);
+}
+.login-form input{
+  font-family:var(--font); font-size:15px; color:var(--ink);
+  background:rgba(255,255,255,.03); border:1px solid var(--hair);
+  border-radius:11px; padding:12px 14px; outline:none;
+  transition:border-color .2s ease;
+}
+.login-form input:focus{ border-color:var(--gold) }
+.modal-foot{ font-size:12.5px; color:var(--ink-dim); text-align:center; margin-top:4px }
+.modal-foot a{ color:var(--gold) }
+.modal-foot.err{ color:#e8a83c }
+
+@keyframes fade{ from{opacity:0} to{opacity:1} }
+@keyframes pop{ from{opacity:0; transform:translateY(14px) scale(.97)} to{opacity:1; transform:none} }
+
+/* ── download buttons (top-right) ───────────────── */
+.chrome-right{ display:flex; align-items:center; gap:14px }
+
+/* featured download cluster (home landing, under the logo) */
+.hero-dl{
+  flex:0 0 auto;
+  display:flex; flex-direction:column; align-items:center; gap:12px;
+  padding:0 var(--pad) clamp(20px, 5vh, 46px);
+  text-align:center;
+}
+.hero-dl-kicker{
+  font-family:var(--mono); font-size:11px; letter-spacing:.22em;
+  text-transform:uppercase; color:var(--gold);
+}
+.hero-dl-row{ display:flex; gap:14px; flex-wrap:wrap; justify-content:center }
+.store-badge{
+  display:inline-flex; align-items:center; gap:12px;
+  padding:11px 22px; border-radius:14px;
+  background:var(--ink); color:#111116;
+  border:1px solid var(--ink); cursor:pointer;
+  box-shadow:0 12px 34px rgba(0,0,0,.45);
+  transition:transform .15s ease, box-shadow .2s ease, filter .2s ease;
+}
+.store-badge:hover{ transform:translateY(-2px); box-shadow:0 18px 44px rgba(0,0,0,.55); filter:brightness(1.04) }
+.store-badge:active{ transform:translateY(0) }
+.store-ico{ width:26px; height:26px; fill:#111116; flex:0 0 auto }
+.store-lines{ display:flex; flex-direction:column; line-height:1.06; text-align:left }
+.store-top{ font-size:10.5px; letter-spacing:.02em; opacity:.72 }
+.store-big{ font-size:18px; font-weight:800; letter-spacing:-.01em }
+.hero-dl-meta{
+  font-family:var(--mono); font-size:10.5px; letter-spacing:.03em;
+  color:var(--ink-dim);
+}
+
+/* toast (download coming-soon notice) */
+.toast{
+  position:fixed; left:50%; bottom:26px; z-index:60;
+  transform:translateX(-50%) translateY(20px);
+  background:var(--panel); color:var(--ink);
+  border:1px solid var(--hair); border-radius:999px;
+  padding:11px 20px; font-size:13px;
+  box-shadow:0 12px 40px rgba(0,0,0,.5);
+  opacity:0; pointer-events:none;
+  transition:opacity .3s ease, transform .3s ease;
+}
+.toast.show{ opacity:1; transform:translateX(-50%) translateY(0) }
+
+/* ── patch notes ────────────────────────────────── */
+.view--patchnotes .notes{
+  max-width:580px; max-height:56vh; overflow-y:auto;
+  display:flex; flex-direction:column; gap:22px; padding-right:8px;
+}
+.note-head{ display:flex; align-items:center; gap:12px; margin-bottom:10px }
+.note-ver{ font-family:var(--mono); font-size:14px; font-weight:700; color:var(--gold) }
+.note-date{ font-family:var(--mono); font-size:11px; color:var(--ink-dim); letter-spacing:.04em }
+.note-tag{
+  font-family:var(--mono); font-size:9.5px; text-transform:uppercase; letter-spacing:.1em;
+  padding:3px 8px; border:1px solid var(--hair); border-radius:999px; color:var(--ink-dim);
+}
+.note ul{ list-style:none; display:flex; flex-direction:column; gap:7px }
+.note li{ font-size:14px; line-height:1.5; color:var(--ink-dim); padding-left:16px; position:relative }
+.note li::before{ content:"—"; position:absolute; left:0; color:var(--gold) }
+
+/* ── hero: working bento (left) + particle machine (right) ── */
+.hero-stage{ position:relative; flex:1 1 auto; min-height:0; }
+
+/* split layout — the live bento panel next to the particle logo */
+.hero-stage--split{
+  display:flex; align-items:stretch; justify-content:center;
+  gap:clamp(18px, 3vw, 56px);
+  padding:0 clamp(10px, 1.4vw, 18px) 0 clamp(16px, 4vw, 64px);  /* trim right pad so the visualiser isn't clipped */
+}
+.hero-col{ display:flex; align-items:center; justify-content:center; min-width:0; }
+.hero-col--bento{ flex:0 0 auto; }
+.hero-col--machine{ flex:1 1 auto; flex-direction:column; min-width:0; }
+.hero-col--machine .hero-logo{ position:relative; flex:1 1 auto; width:100%; min-height:0; padding-top:0; }
+
+/* ── hero caption — anchored in the lower-LEFT corner, left-aligned, clear of the
+   music player (bottom-right). Fades away entirely in the fullscreen review. ── */
+.hero-caption{
+  position:absolute; z-index:5;
+  left:clamp(16px, 4vw, 64px);
+  bottom:clamp(22px, 5vh, 52px);
+  display:flex; flex-direction:column; align-items:flex-start; text-align:left;
+  gap:11px;
+  max-width:min(420px, 42vw);
+  padding:0;
+  transition:opacity .45s ease, transform .45s ease;
+}
+.hc-eyebrow{
+  font-family:var(--mono); font-size:11px; letter-spacing:.26em;
+  text-transform:uppercase; color:var(--gold); margin:0;
+}
+.hc-title{
+  font-size:clamp(24px, 3.2vw, 40px); font-weight:800;
+  letter-spacing:-.028em; line-height:1.02; margin:0; max-width:15ch;
+}
+.hc-sub{
+  font-size:clamp(13px, 1.4vw, 16px); line-height:1.55;
+  color:var(--ink-dim); margin:0; max-width:52ch;
+}
+.hc-cta{
+  display:flex; align-items:center; gap:12px; margin-top:4px;
+  flex-wrap:wrap; justify-content:flex-start;
+}
+.hc-cta .btn{ padding:11px 22px; font-size:13.5px; }
+/* platform version tag inside a download button (Windows / Mac) */
+.dl-ver{
+  font-family:var(--mono); font-size:11px; font-weight:400;
+  letter-spacing:.02em; color:var(--ink-dim); margin-left:5px;
+}
+.hc-hint{
+  font-family:var(--mono); font-size:11.5px; letter-spacing:.03em;
+  color:var(--ink-dim); white-space:nowrap; margin:0;
+}
+/* fullscreen review takes over the page — hide the caption completely.
+   .is-reviewing is synced onto .view--home by main.js (not CSS :has(), which
+   Chrome doesn't reliably invalidate when the app toggles the review class). */
+.view--home.is-reviewing .hero-caption{
+  opacity:0; transform:translateY(12px); pointer-events:none;
+}
+
+/* ── Bento how-to annotations (injected by main.js §2d-notes) ────────────────
+   Hand-drawn arrow callouts over the COMPACT bento, teaching its three taps.
+   The layer lives INSIDE .sd-live-bento, so each note's --nx/--ny are % of the
+   bento box and line up with the .v3-* cells. They MIRROR when the orientation
+   toggles (left/right hand) via the .is-lefthand overrides below, and fade out
+   in the fullscreen review (.is-reviewing). Both classes are synced onto
+   .view--home by main.js §2d-notes — NOT CSS :has(), which Chrome doesn't
+   reliably re-evaluate when the app toggles those deep bento classes.
+
+   GEOMETRIC RULE — the arrow is a dot MATRIX, so it is only ever turned in
+   RIGHT ANGLES (--arot ∈ 0/90/180/270) and mirrored (--aflip ±1). Off-axis
+   angles (the old 5/45/135/170deg) drag the dots off the pixel grid and the
+   asset reads as mush; the arrow already carries its own 45° elbow, so the
+   diagonal is baked into the artwork rather than faked with a transform. The
+   text is likewise NOT tilted any more (the old --rot wobble is gone) — the
+   callouts sit square to the page.
+
+   Per-note vars (all easy to nudge):
+     --nx / --ny  note's top-left, as % of the bento box
+     --ndir       column-reverse = arrow ON TOP (note sits below its target)
+                  column         = arrow BENEATH (note sits above its target)
+     --arot       arrow rotation (0/90/180/270 ONLY);  --aflip  mirror (1|-1)
+     --nw         max text width;  --aw  arrow width
+   Default block = RIGHT-handed layout (CD bottom-right, info box bottom-left).
+   NOTE: the For-You column does NOT flip with the hand — it is pinned to the
+   bento's left edge in both — so its callout is declared once, outside the
+   hand blocks. ── */
+.sd-bento-notes{
+  position:absolute; inset:0; z-index:6; pointer-events:none;
+  transition:opacity .4s ease;
+}
+.sd-note{
+  /* anchor by --nx (left) normally; set --nx:auto + --nxr to anchor by the RIGHT
+     edge instead, for notes whose ARROW rather than copy must set the aim */
+  position:absolute; left:var(--nx,100%); right:var(--nxr,auto); top:var(--ny,0%);
+  display:flex; flex-direction:var(--ndir,column-reverse);
+  align-items:var(--nalign,flex-start); gap:var(--ngap,2px);
+  width:max-content; max-width:var(--nw,150px);
+}
+.sd-note-txt{
+  font-family:var(--mono); font-size:12px; line-height:1.22; font-weight:700;
+  letter-spacing:.005em; color:var(--gold);
+  text-shadow:0 1px 7px rgba(17,17,22,.7);
+}
+/* DEV: "Dots" chrome button → dot-lab.html (styled to match typo-controls' Dev pill) */
+.dots-btn{
+  display:inline-block; background:none;
+  border:1px solid rgba(232,226,214,0.28); border-radius:999px;
+  color:rgba(232,226,214,0.7); text-decoration:none;
+  padding:6px 14px; font-size:12px; letter-spacing:0.4px; margin-right:12px;
+}
+.dots-btn:hover{ border-color:var(--gold); color:var(--gold); }
+
+.sd-note-arrow{
+  /* SD_DOTS "arrow" asset (main.js §0/§2d-notes) — a dot matrix is visually
+     lighter than the old stroked path, so it runs a little bigger. Only rotate
+     it in right angles (see the GEOMETRIC RULE above). */
+  width:var(--aw,96px); height:auto; color:var(--gold);
+  transform:rotate(var(--arot,0deg)) scaleX(var(--aflip,1));
+  filter:drop-shadow(0 1px 5px rgba(17,17,22,.6));
+}
+
+/* ---- For You — the cover column hugs one side edge of the bento and mirrors
+   with the hand. Either way the live pill sits directly above it INSIDE the box,
+   so the only clear approach is from the page margin ABOVE. That strip is only
+   ~78px tall (nav → bento), so this note alone runs its arrow BESIDE the copy
+   rather than stacked, and dives in on the arrow's own 45°. --nw:none keeps the
+   copy to one line so it fits the strip. ---- */
+.sd-note--foryou{ --nalign:flex-start; --ngap:6px; --ny:-14%; --nw:none; --arot:0deg; }
+
+/* ---- default = RIGHT-handed: CD bottom-right, info box bottom-left, For You on
+   the right edge. The bottom two are called out from the free strip BELOW the
+   bento with their arrows pointing back up. ---- */
+.sd-note--info  { --nx:19%; --ny:103%; --arot:180deg; --aflip:1; }  /* head ↗ */
+.sd-note--toggle{ --nx:65%; --ny:104%; --arot:180deg; --aflip:1; }  /* head ↗ */
+/* stands to the LEFT of the column and dives ↘; right-anchored so the arrow
+   (the note's last child in `row`) lands on the aim regardless of copy width */
+.sd-note--foryou{ --ndir:row; --nx:auto; --nxr:31%; --aflip:-1; }   /* head ↘ */
+
+/* ---- LEFT-handed (this is the DEFAULT hand): CD swings to the bottom-LEFT and
+   the info box slides right, so the two callouts swap places under the bento.
+   The disc now hangs off the bento's bottom-LEFT corner with almost no vertical
+   room beneath it, so its callout stands to the RIGHT of the disc and reaches
+   back ↖ — approaching ↗ from the left would have to start off the page edge to
+   clear the disc at 45°. The two arrows end up mirrored, which reads on purpose. ---- */
+.view--home.is-lefthand .sd-note--toggle{ --nx:16%; --ny:105%; --arot:180deg; --aflip:-1; }  /* head ↖ */
+.view--home.is-lefthand .sd-note--info  { --nx:55%; --ny:103%; --arot:180deg; --aflip:1;  }  /* head ↗ */
+/* For You mirrors to the left edge → stand to its RIGHT and dive ↙ (arrow first
+   in `row-reverse`, so plain left anchoring already puts it on the aim) */
+.view--home.is-lefthand .sd-note--foryou{ --ndir:row-reverse; --nx:30%; --nxr:auto; --aflip:1; }  /* head ↙ */
+
+/* fade the whole set away in the fullscreen review (like the corner caption) */
+.view--home.is-reviewing .sd-bento-notes{ opacity:0; }
+
+/* the machine column (and its free space) is hidden on narrow screens — drop
+   the callouts too rather than let them crowd the shrunken bento */
+@media (max-width: 900px){ .sd-bento-notes{ display:none; } }
+
+/* Homepage shows ONLY the bento box (album art + CD + live-pill face). The full
+   app home (header, discovery rails, friend feed, now-bar, bottom nav, review
+   panel) is still mounted and driven by the engine — we just hide the phone
+   chrome and let the bento size the container by its own aspect ratio. */
+.sd-live-bento{
+  position:relative;
+  width:min(480px, 43vw);   /* the whole bento spot */
+  align-self:flex-start;    /* sit near the top, not centered */
+  margin-top:130px;         /* off the top of the hero */
+}
+/* let the bento's aspect-ratio drive height; nothing needs to fill 100% now */
+.sd-live-bento .app-screen,
+.sd-live-bento .s-home-v3,
+.sd-live-bento .v3-body{
+  height:auto; min-height:0; overflow:visible; background:transparent;
+}
+/* the CD + live-pill overflow the bento box — never clip them */
+.sd-live-bento .v3-body{ padding-top:0; -webkit-mask-image:none; mask-image:none; }
+/* strip the "phone" parts — keep only .v3-bento (the review panel is left alone:
+   the app hides it in the normal state and shows it in the --review state). */
+.sd-live-bento .v3-header,
+.sd-live-bento .v3-scroll-area,
+.sd-live-bento .v3-nowbar,
+.sd-live-bento .v3-bottom-nav,
+.sd-live-bento .v3-stream-overlay,
+.sd-live-bento .v3-cd-menu{ display:none !important; }
+
+/* ── Fullscreen review — tap the art / info box → the app's --review state.
+   No overlay / scrim / centering: the bento stays exactly where it is and the
+   review just grows DOWNWARD from it in place, scrolling internally. Exit via
+   the Back pill collapses it back to the little bento.
+
+   The panel is sized via `.s-home-v3--review` DIRECTLY (that class lives on the
+   .app-screen element; Chrome's :has() won't reliably restyle the element that
+   is inside its own :has() test, so an ancestor :has() rule silently no-ops). ── */
+.sd-live-bento .s-home-v3--review{
+  height:calc(100vh - 280px);   /* from the bento (top 130) down to ~150px off the bottom */
+  min-height:0;
+  overflow:hidden;
+  /* no card bg / shadow — the review blends into the page */
+}
+/* in review the body scrolls internally; padding-top:0 keeps the album from
+   dropping ~20px vs the normal bento (the app's default 20px is undone). */
+.sd-live-bento .s-home-v3--review .v3-body{
+  height:100%; overflow-y:auto; overflow-x:hidden; padding-top:0;
+}
+/* show ALL songs — undo the tracklist's own scroll cap + fade */
+.sd-live-bento .v3-rev-songs--scroll .v3-rev-songs-scroll{
+  max-height:none; overflow-y:visible;
+  -webkit-mask-image:none; mask-image:none;
+}
+
+/* ── Playable review tracklist (main.js §4b) ───────────────────────────────
+   For albums we have real 30s previews for, §4b rebuilds each .v3-song-row as
+   [play] [#] [title] and wires the play control to the one music player. ── */
+.sd-live-bento .v3-song-row.sd-song{ gap:9px; }
+.sd-song-play{
+  flex:0 0 auto; display:inline-flex; align-items:center; justify-content:center;
+  width:24px; height:24px; border-radius:50%;
+  color:var(--ink,#e8e2d6); background:rgba(232,226,214,0.08);
+  border:1px solid rgba(232,226,214,0.14);
+  cursor:pointer; transition:background .15s ease, color .15s ease, transform .12s ease;
+}
+.sd-song-play svg{ width:12px; height:12px; fill:currentColor; }
+.sd-song-play:hover{ background:rgba(232,168,60,0.16); color:var(--gold,#e8a83c); }
+.sd-song-play:active{ transform:scale(.9); }
+.sd-song-play:focus-visible{ outline:2px solid var(--gold,#e8a83c); outline-offset:2px; }
+.sd-song-play.is-playing{
+  background:var(--gold,#e8a83c); border-color:var(--gold,#e8a83c); color:#111116;
+}
+.sd-song-num{
+  flex:0 0 auto; min-width:14px; text-align:right;
+  color:rgba(232,226,214,0.4); font-size:10px; font-family:var(--font-mono,monospace);
+}
+/* miniature per-song rating-distribution graph — a thin echo of the album histogram,
+   sits between the song length and the rating number */
+.sd-song-hist{
+  flex-shrink:0; display:inline-flex; align-items:flex-end; gap:1.5px;
+  width:38px; height:13px; margin:0 2px; opacity:.72;
+}
+.sd-song-hist > span{
+  flex:1; min-height:1px; border-radius:1px 1px 0 0;
+  background:linear-gradient(to top, rgba(232,168,60,0.35), var(--star,#e8a83c));
+}
+
+/* the row currently sounding out of the shared player */
+.sd-live-bento .v3-song-row.sd-song--active{ background:rgba(232,168,60,0.15); box-shadow:inset 3px 0 0 var(--gold,#e8a83c); border-radius:4px; }
+.sd-live-bento .v3-song-row.sd-song--active .v3-song-title{ color:var(--gold,#e8a83c); font-weight:600; }
+.sd-live-bento .v3-song-row.sd-song--active .sd-song-num{ color:var(--gold,#e8a83c); }
+
+
+.hero-panel{
+  position:absolute; inset:0;
+  display:flex; align-items:center; justify-content:center;
+  padding:5vh clamp(24px,6vw,90px) 0;
+  opacity:0; visibility:hidden; transform:scale(.985) translateY(10px);
+  transition:opacity .5s ease, transform .5s ease, visibility .5s;
+  pointer-events:none;
+}
+.hero-panel.is-active{ opacity:1; visibility:visible; transform:none; pointer-events:auto; }
+.hero-panel--machine{ padding:0; flex-direction:column; }   /* logo on top, downloads below */
+.hero-panel--machine .hero-logo{ position:relative; flex:1 1 auto; width:100%; min-height:0; }
+
+/* 02 · live bento — vendored .v3-* component (bento.css). Collapse the home
+   shell down to just the bento box and size it to the hero panel. */
+.hero-panel--bento .s-home-v3{
+  width:min(392px,86vw); height:auto; min-height:0;
+  flex:none; overflow:visible; background:transparent;
+}
+.hero-panel--bento .v3-bento{ margin:0; }
+/* the vinyl CD overflows below the bento box — give the panel room for it */
+.hero-panel--bento{ padding-bottom:8vh; }
+
+/* 03/04 · promoted mockups sit larger in the hero */
+.hero-panel .mk-log{ width:min(440px,70vw); padding:20px; }
+.hero-panel .mk-log-head .mk-thumb{ width:60px; height:60px; }
+.hero-panel .mk-log-meta b{ font-size:17px; }
+.hero-panel .mk-log-meta span{ font-size:13px; }
+.hero-panel .mk-review{ font-size:14px; }
+.hero-panel .mk-feed{ width:min(470px,74vw); gap:11px; }
+.hero-panel .mk-feed-row{ padding:11px 13px; }
+.hero-panel .mk-feed-row p{ font-size:13.5px; }
+.hero-panel .mk-feed-row .mk-thumb{ width:40px; height:40px; }
+.hero-panel .mk-ava{ width:30px; height:30px; font-size:13px; }
+
+/* 05 · start */
+.hb-start{ text-align:center; display:flex; flex-direction:column; align-items:center; }
+.hb-start img{ width:96px; margin-bottom:18px; }
+.hb-start .hb-title{ margin:4px 0 12px; }
+.hb-start .hb-blurb{ font-style:normal; max-width:38ch; }
+
+/* ── onboarding timeline (bottom of home) ───────── */
+.onboard{
+  position:relative; flex:0 0 auto;
+  height:clamp(224px, 33vh, 300px);
+  display:flex; flex-direction:column;
+  padding:0 clamp(58px, 8vw, 108px) 14px;
+}
+.ob-viewport{ flex:1 1 auto; min-height:0; overflow:hidden; }
+.ob-track{
+  display:flex; height:100%;
+  transition:transform .62s cubic-bezier(.72,0,.18,1);
+}
+.ob-step{
+  flex:0 0 100%; height:100%;
+  display:flex; align-items:center; justify-content:center;
+  padding:6px 2px;
+}
+.ob-copy{ flex:0 1 auto; max-width:min(640px, 74vw); text-align:center; }
+.ob-desc{ margin-left:auto; margin-right:auto; }
+.ob-cta{ justify-content:center; }
+
+.ob-eyebrow{
+  font-family:var(--mono); font-size:11px; letter-spacing:.2em;
+  text-transform:uppercase; color:var(--gold); margin-bottom:9px;
+}
+.ob-title{
+  font-size:clamp(19px, 2.5vw, 31px); font-weight:800;
+  letter-spacing:-.02em; line-height:1.08; margin-bottom:11px;
+}
+.ob-desc{
+  font-size:clamp(12.5px, 1.35vw, 15px); line-height:1.55;
+  color:var(--ink-dim); max-width:42ch;
+}
+.ob-cta{ display:flex; gap:12px; margin-top:16px }
+.ob-cta .btn{ padding:11px 22px; font-size:13.5px }
+
+/* edge arrows */
+.ob-arrow{
+  position:absolute; top:calc(50% - 20px); transform:translateY(-50%);
+  z-index:6; width:44px; height:44px; border-radius:50%;
+  background:rgba(255,255,255,.05); border:1px solid var(--hair);
+  color:var(--ink); font-size:22px; line-height:1; cursor:pointer;
+  display:flex; align-items:center; justify-content:center;
+  transition:background .2s, border-color .2s, color .2s, opacity .2s;
+}
+.ob-arrow:hover{ background:rgba(255,255,255,.12); border-color:var(--gold); color:var(--gold) }
+.ob-arrow--prev{ left:clamp(10px, 2.4vw, 32px) }
+.ob-arrow--next{ right:clamp(10px, 2.4vw, 32px) }
+.ob-arrow:disabled{ opacity:.22; pointer-events:none }
+
+/* timeline ticks */
+.ob-timeline{
+  display:flex; justify-content:center; align-items:flex-start;
+  gap:clamp(2px, 1vw, 20px);
+  padding-top:12px; border-top:1px solid var(--hair);
+}
+.ob-tick{
+  position:relative; background:none; border:none; cursor:pointer;
+  display:flex; flex-direction:column; align-items:center; gap:3px;
+  padding:8px 12px 2px; color:var(--ink-dim); transition:color .2s;
+}
+.ob-tick-num{ font-family:var(--mono); font-size:11px; letter-spacing:.1em }
+.ob-tick-label{ font-size:10px; letter-spacing:.03em; opacity:.7 }
+.ob-tick::after{
+  content:""; position:absolute; top:-13px; left:50%;
+  width:6px; height:6px; border-radius:50%; background:var(--hair);
+  transform:translateX(-50%); transition:background .25s, transform .25s;
+}
+.ob-tick:hover{ color:var(--ink) }
+.ob-tick.is-active{ color:var(--gold) }
+.ob-tick.is-active::after{ background:var(--gold); transform:translateX(-50%) scale(1.6) }
+
+/* ── step mockups ───────────────────────────────── */
+.mk-thumb{ background-size:cover; background-position:center; border-radius:8px }
+
+/* 01 — album stack */
+.mk-stack{ position:relative; width:min(300px,38vw); height:150px }
+.mk-stack img{
+  position:absolute; top:16px; width:112px; height:112px;
+  object-fit:cover; border-radius:12px; border:1px solid var(--hair);
+  box-shadow:0 12px 30px rgba(0,0,0,.5);
+}
+.mk-stack img:nth-child(1){ left:2%;  transform:rotate(-8deg) }
+.mk-stack img:nth-child(2){ left:32%; top:2px; z-index:2 }
+.mk-stack img:nth-child(3){ left:62%; transform:rotate(8deg) }
+
+/* 02 — mini bento */
+.mk-bento{
+  width:min(320px,40vw);
+  background:var(--panel); border:1px solid var(--hair);
+  border-radius:16px; padding:10px;
+  display:grid; grid-template-columns:1.35fr 1fr; gap:8px;
+}
+.mk-bento-main{
+  grid-column:1; grid-row:1; height:118px;
+  background-size:cover; background-position:center; border-radius:11px;
+}
+.mk-bento-side{ grid-column:2; grid-row:1; display:flex; flex-direction:column; gap:8px }
+.mk-bento-side .mk-thumb{ height:38px }
+.mk-cd{
+  margin-top:auto; align-self:flex-end; width:30px; height:30px; border-radius:50%;
+  background:conic-gradient(from 0deg,#333,#6a6a6a,#333,#6a6a6a,#333); position:relative;
+}
+.mk-cd::after{ content:""; position:absolute; inset:40%; border-radius:50%; background:var(--panel) }
+.mk-bento-rating{
+  grid-column:1 / -1; display:flex; align-items:center; gap:8px; font-size:13px;
+}
+.mk-bento-rating b{ font-weight:800 }
+.mk-bento-rating em{ font-family:var(--mono); font-style:normal; font-size:10px; color:var(--ink-dim) }
+
+/* vinyl rating glyphs */
+.mk-vinyls{ color:var(--gold); letter-spacing:2px; font-size:13px }
+.mk-vinyls--lg{ display:block; font-size:19px; margin:2px 0 8px }
+
+/* 03 — log card */
+.mk-log{
+  width:min(320px,40vw); background:var(--panel);
+  border:1px solid var(--hair); border-radius:16px; padding:14px;
+}
+.mk-log-head{ display:flex; gap:10px; align-items:center; margin-bottom:8px }
+.mk-log-head .mk-thumb{ width:46px; height:46px }
+.mk-log-meta{ display:flex; flex-direction:column }
+.mk-log-meta b{ font-size:14px }
+.mk-log-meta span{ font-size:12px; color:var(--ink-dim) }
+.mk-review{ font-size:12.5px; line-height:1.5; color:var(--ink-dim); font-style:italic; margin-bottom:10px }
+.mk-chips{ display:flex; gap:6px }
+.mk-chips span{
+  font-family:var(--mono); font-size:9.5px; letter-spacing:.08em; text-transform:uppercase;
+  padding:4px 9px; border:1px solid var(--hair); border-radius:999px; color:var(--ink-dim);
+}
+
+/* 04 — friend feed */
+.mk-feed{ width:min(342px,42vw); display:flex; flex-direction:column; gap:8px }
+.mk-feed-row{
+  display:flex; align-items:center; gap:10px;
+  background:var(--panel); border:1px solid var(--hair);
+  border-radius:12px; padding:8px 10px;
+}
+.mk-ava{
+  flex:0 0 auto; width:26px; height:26px; border-radius:50%;
+  background:var(--gold); color:#1a1208; font-weight:800; font-size:12px;
+  display:flex; align-items:center; justify-content:center;
+}
+.mk-feed-row p{ flex:1; font-size:12px; color:var(--ink-dim) }
+.mk-feed-row p b{ color:var(--ink); font-weight:700 }
+.mk-feed-row .mk-thumb{ flex:0 0 auto; width:34px; height:34px }
+.mk-feed-row .mk-vinyls{ font-size:11px }
+
+/* 05 — final */
+.mk-final{
+  width:132px; height:132px; display:flex; align-items:center; justify-content:center;
+  border:1px solid var(--hair); border-radius:24px; background:var(--panel);
+}
+.mk-final img{ width:70px }
+
+/* ── responsive ─────────────────────────────────── */
+@media (max-width:560px){
+  .store-badge{ padding:10px 16px; gap:9px }
+  .store-ico{ width:22px; height:22px }
+  .store-big{ font-size:16px }
+  .hero-dl-meta{ font-size:9.5px }
+}
+@media (max-width:640px){
+  .team-grid{ grid-template-columns:1fr; gap:12px; max-width:360px }
+  .member{ flex-direction:row; align-items:center; gap:14px; padding:14px 16px }
+  .member-disc{ margin-bottom:0 }
+  .nav{ gap:20px }
+}
+
+/* ============================================================
+   §4c  Accountless review form (slide-out, right of the bento)
+   ============================================================ */
+
+/* "friends listened to this" — no accounts in this web build */
+.sd-live-bento .v3-rev-rec{ display:none !important; }
+
+/* review CTA active state — subtle: fills gold while the form is open */
+.sd-live-bento .v3-rev-cta.is-active{
+  background:var(--gold) !important; color:#1a1204 !important; border-color:var(--gold) !important;
+}
+/* centre the "Review, rate, log" button under the album stats */
+.sd-live-bento .s-home-v3--review .v3-rev-mine{ align-items:center; padding-left:0; padding-right:0; }
+
+.sd-review-form{
+  position:fixed; z-index:940;
+  display:flex; flex-direction:column; isolation:isolate;
+  background:transparent; border:none;          /* bg lives on ::before, opacity-feathered OUTSIDE the content */
+  border-radius:16px;
+  color:var(--ink); font-family:var(--font);
+  --vr-fill:var(--gold);
+  --vinyl-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23000' fill-rule='evenodd' d='M12 1a11 11 0 1 0 0 22 11 11 0 0 0 0-22Zm0 8.6a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 0 0 0-4.8Z'/%3E%3C/svg%3E");
+  opacity:0; transform:translateX(-14px); pointer-events:none;
+  transition:opacity .28s ease, transform .28s ease;
+}
+.sd-review-form.is-open{ opacity:1; transform:none; pointer-events:auto; }
+/* bg = the site background itself (same radial gradient, anchored to the viewport
+   via `fixed` so it lines up pixel-for-pixel), then feathered to transparent at the
+   edges — covers what's behind in the middle but dissolves seamlessly into the page */
+.sd-review-form::before{
+  content:''; position:absolute; inset:-72px -72px -72px -14px; z-index:-1;   /* extends past top/right/bottom; left reaches only ~2px into the 16px gap, never the bento */
+  background: radial-gradient(1300px 900px at 72% 8%, #16161f 0%, var(--bg) 62%) fixed;
+  /* RIGHT/TOP/BOTTOM feather ~35px out in the margin. LEFT feathers only ~14px —
+     confined to the gap between bento and form — so the (otherwise hard) edge blends
+     away instead of showing a compositing seam, without covering the bento. */
+  -webkit-mask:
+    linear-gradient(to right,  transparent 0, #000 14px, #000 calc(100% - 35px), transparent 100%),
+    linear-gradient(to bottom, transparent 0, #000 35px, #000 calc(100% - 35px), transparent 100%);
+          mask:
+    linear-gradient(to right,  transparent 0, #000 14px, #000 calc(100% - 35px), transparent 100%),
+    linear-gradient(to bottom, transparent 0, #000 35px, #000 calc(100% - 35px), transparent 100%);
+  -webkit-mask-composite: source-in; mask-composite: intersect;
+}
+
+.sd-rf-head{ display:flex; align-items:center; justify-content:space-between;
+  padding:14px 16px 11px; border-bottom:1px solid var(--hair); flex:0 0 auto; }
+.sd-rf-title{ font-size:14px; font-weight:600; }
+.sd-rf-close{ background:none; border:none; color:var(--ink-dim); font-size:20px;
+  line-height:1; cursor:pointer; padding:2px 7px; border-radius:6px; }
+.sd-rf-close:hover{ color:var(--ink); background:rgba(255,255,255,.06); }
+
+/* fixed top block (name / album rating / review) — never scrolls */
+.sd-rf-top{ flex:0 0 auto; padding:15px 16px 6px; display:flex; flex-direction:column; gap:16px; }
+/* songs fill the remaining height; the LIST inside scrolls (few → empty space) */
+.sd-rf-songs-sec{ flex:1 1 auto; min-height:0; display:flex; flex-direction:column;
+  gap:8px; padding:8px 16px 6px; }
+.sd-rf-field{ display:flex; flex-direction:column; gap:8px; }
+/* album rating — larger + centered so it's the prominent control */
+.sd-rf-field--album{ align-items:center; text-align:center; gap:11px; margin:2px 0 4px; }
+.sd-rf-album-rate .sd-vr{ gap:9px; }
+.sd-rf-album-rate .sd-vr-slot{ width:39px; height:39px; }
+.sd-rf-lbl{ font-family:var(--mono); font-size:10px; letter-spacing:.14em;
+  text-transform:uppercase; color:var(--ink-dim); }
+.sd-rf-lbl i{ font-style:normal; text-transform:none; letter-spacing:.02em; color:var(--ink-faint); }
+.sd-rf-name, .sd-rf-text{
+  background:rgba(0,0,0,.25); border:1px solid var(--hair); border-radius:8px;
+  color:var(--ink); font-family:var(--font); font-size:13px; padding:9px 11px; width:100%; }
+.sd-rf-name:focus, .sd-rf-text:focus{ outline:none; border-color:var(--gold); }
+.sd-rf-text{ resize:vertical; min-height:62px; line-height:1.45; }
+
+.sd-rf-songs{ flex:1 1 auto; min-height:0; overflow-y:auto; display:flex; flex-direction:column;
+  scrollbar-width:none; -ms-overflow-style:none; }
+.sd-rf-songs::-webkit-scrollbar{ display:none; }
+.sd-rf-song{ display:flex; align-items:center; justify-content:space-between; gap:12px;
+  padding:6px 0; border-bottom:1px solid rgba(232,226,214,.05); }
+.sd-rf-song:last-child{ border-bottom:none; }
+.sd-rf-song-name{ font-size:12.5px; color:var(--ink); min-width:0;
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.sd-rf-nosongs{ font-size:12px; color:var(--ink-faint); }
+
+.sd-rf-foot{ flex:0 0 auto; padding:12px 16px 14px; }
+.sd-rf-submit{ width:100%; background:var(--vr-fill); color:#141018; border:none;
+  border-radius:9px; font-family:var(--font); font-weight:600; font-size:13.5px;
+  padding:11px; cursor:pointer; transition:filter .15s ease, opacity .15s ease; }
+.sd-rf-submit:hover:not(:disabled){ filter:brightness(1.09); }
+.sd-rf-submit:disabled{ opacity:.38; cursor:not-allowed; }
+
+/* vinyl half-step rater */
+.sd-vr{ display:inline-flex; gap:4px; cursor:pointer; flex:0 0 auto; }
+.sd-vr-slot{ width:19px; height:19px; flex:0 0 auto;
+  background:rgba(232,226,214,.22);
+  -webkit-mask:var(--vinyl-mask) center/contain no-repeat;
+          mask:var(--vinyl-mask) center/contain no-repeat;
+  transition:background .07s ease; }
+.sd-vr-slot.is-full{ background:var(--vr-fill); }
+.sd-vr-slot.is-half{ background:linear-gradient(90deg, var(--vr-fill) 50%, rgba(232,226,214,.22) 50%); }
+.sd-vr-slot.is-empty{ background:rgba(232,226,214,.22); }
+
+/* accessibility */
+:focus-visible{ outline:2px solid var(--gold); outline-offset:3px; border-radius:4px }
+@media (prefers-reduced-motion:reduce){
+  *{ animation-duration:.001ms !important; transition-duration:.001ms !important }
+}

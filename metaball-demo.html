@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Spindeck — Metaball Dots Demo</title>
+<style>
+  :root{
+    --bg:#0a0a0f;
+    --dot:#e8e4d8;      /* swap for your brand color */
+    --accent:#c9a24b;   /* warm gold-ish accent, placeholder */
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    background:
+      radial-gradient(1200px 800px at 70% 20%, #14141c 0%, var(--bg) 60%);
+    color:var(--dot);
+    font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Inter,sans-serif;
+    overflow:hidden;
+    cursor:crosshair;
+  }
+
+  /* The stage that holds all the dots. The gooey filter lives here. */
+  #stage{
+    position:fixed; inset:0;
+    filter:url(#goo);
+  }
+  .dot{
+    position:absolute;
+    border-radius:50%;
+    background:var(--dot);
+    /* dots are positioned via JS transform */
+    will-change:transform;
+  }
+  .dot.accent{ background:var(--accent); }
+
+  /* UI overlay (outside the filter so text stays crisp) */
+  .ui{
+    position:fixed; z-index:5; left:0; right:0;
+    pointer-events:none;
+    display:flex; flex-direction:column; align-items:center;
+    top:32px;
+  }
+  .ui h1{
+    font-size:13px; letter-spacing:.34em; text-transform:uppercase;
+    font-weight:600; opacity:.62;
+  }
+  .ui p{ margin-top:8px; font-size:13px; opacity:.4; letter-spacing:.02em;}
+  .controls{
+    position:fixed; z-index:5; bottom:28px; left:50%; transform:translateX(-50%);
+    display:flex; gap:10px;
+  }
+  .controls button{
+    pointer-events:auto;
+    background:rgba(255,255,255,.06);
+    color:var(--dot);
+    border:1px solid rgba(255,255,255,.12);
+    padding:9px 16px; border-radius:999px;
+    font-size:12px; letter-spacing:.08em; cursor:pointer;
+    backdrop-filter:blur(8px);
+    transition:background .2s,border-color .2s;
+  }
+  .controls button:hover{ background:rgba(255,255,255,.12); border-color:rgba(255,255,255,.28); }
+  .controls button.on{ border-color:var(--accent); color:var(--accent); }
+  .hint{
+    position:fixed; z-index:5; bottom:70px; left:50%; transform:translateX(-50%);
+    font-size:11px; opacity:.32; letter-spacing:.05em;
+  }
+</style>
+</head>
+<body>
+
+  <div class="ui">
+    <h1>Spindeck · metaball language</h1>
+    <p>move your cursor — watch the dots melt together</p>
+  </div>
+
+  <div id="stage"></div>
+
+  <div class="hint">this is the SVG gooey filter — dots stay as real elements, so they can also snap into shapes/wordmarks</div>
+  <div class="controls">
+    <button id="btnScatter" class="on">float</button>
+    <button id="btnGather">gather ○</button>
+    <button id="btnSpin">spin (cd)</button>
+  </div>
+
+  <!-- The gooey filter. stdDeviation = blur radius; the big alpha multiply + negative
+       offset in feColorMatrix is what re-sharpens the edges into liquid necks. -->
+  <svg style="position:absolute;width:0;height:0" aria-hidden="true">
+    <defs>
+      <filter id="goo">
+        <feGaussianBlur in="SourceGraphic" stdDeviation="10" result="blur"/>
+        <feColorMatrix in="blur" type="matrix"
+          values="1 0 0 0 0
+                  0 1 0 0 0
+                  0 0 1 0 0
+                  0 0 0 20 -9" result="goo"/>
+        <feBlend in="SourceGraphic" in2="goo"/>
+      </filter>
+    </defs>
+  </svg>
+
+<script>
+const stage = document.getElementById('stage');
+const N = 26;
+const dots = [];
+let mode = 'float';       // 'float' | 'gather' | 'spin'
+let t = 0;
+
+const rand = (a,b)=>a+Math.random()*(b-a);
+
+for(let i=0;i<N;i++){
+  const el = document.createElement('div');
+  el.className = 'dot' + (i%6===0 ? ' accent':'');
+  const r = i%6===0 ? rand(26,40) : rand(14,30);
+  el.style.width = el.style.height = r*2+'px';
+  stage.appendChild(el);
+  dots.push({
+    el, r,
+    x: rand(0,innerWidth), y: rand(0,innerHeight),
+    vx: rand(-.4,.4), vy: rand(-.4,.4),
+    ang: (i/N)*Math.PI*2,           // used for gather/spin
+    baseR: rand(120, Math.min(innerWidth,innerHeight)*0.28)
+  });
+}
+
+// cursor blob — a big dot that follows the mouse so merges are obvious
+const cursor = {x:innerWidth/2, y:innerHeight/2, tx:innerWidth/2, ty:innerHeight/2, r:34};
+const cEl = document.createElement('div');
+cEl.className='dot accent';
+cEl.style.width=cEl.style.height=cursor.r*2+'px';
+stage.appendChild(cEl);
+addEventListener('pointermove', e=>{ cursor.tx=e.clientX; cursor.ty=e.clientY; });
+
+function place(el,x,y,r){ el.style.transform=`translate(${x-r}px,${y-r}px)`; }
+
+function loop(){
+  t += 0.016;
+  cursor.x += (cursor.tx-cursor.x)*0.18;
+  cursor.y += (cursor.ty-cursor.y)*0.18;
+  place(cEl, cursor.x, cursor.y, cursor.r);
+
+  const cx=innerWidth/2, cy=innerHeight/2;
+
+  dots.forEach((d,i)=>{
+    if(mode==='float'){
+      d.x+=d.vx; d.y+=d.vy;
+      if(d.x<-40||d.x>innerWidth+40) d.vx*=-1;
+      if(d.y<-40||d.y>innerHeight+40) d.vy*=-1;
+      // gentle pull toward cursor so it interacts
+      const dx=cursor.x-d.x, dy=cursor.y-d.y, dist=Math.hypot(dx,dy);
+      if(dist<180){ d.x+=dx*0.01; d.y+=dy*0.01; }
+    } else if(mode==='gather'){
+      const a=(i/N)*Math.PI*2 + t*0.3;
+      const tx=cx+Math.cos(a)*160, ty=cy+Math.sin(a)*160;
+      d.x+=(tx-d.x)*0.08; d.y+=(ty-d.y)*0.08;
+    } else if(mode==='spin'){
+      // rings of dots rotating like a CD
+      const a=d.ang + t*1.4;
+      const tx=cx+Math.cos(a)*d.baseR, ty=cy+Math.sin(a)*d.baseR*0.34; // squashed = perspective
+      d.x+=(tx-d.x)*0.12; d.y+=(ty-d.y)*0.12;
+    }
+    place(d.el,d.x,d.y,d.r);
+  });
+  requestAnimationFrame(loop);
+}
+loop();
+
+const btnScatter=document.getElementById('btnScatter');
+const btnGather=document.getElementById('btnGather');
+const btnSpin=document.getElementById('btnSpin');
+function setMode(m,btn){
+  mode=m;
+  [btnScatter,btnGather,btnSpin].forEach(b=>b.classList.remove('on'));
+  btn.classList.add('on');
+}
+btnScatter.onclick=()=>setMode('float',btnScatter);
+btnGather.onclick =()=>setMode('gather',btnGather);
+btnSpin.onclick   =()=>setMode('spin',btnSpin);
+</script>
+</body>
+</html>

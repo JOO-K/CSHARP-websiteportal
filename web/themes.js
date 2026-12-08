@@ -1,0 +1,1793 @@
+/* ════════════════════════════════════════════════════════════════════════════
+   MARKETING THEMES (Eric 12-07: "a marketing button in the upper left with
+   options to change the page theme to a marketing one — the layout doesn't
+   change, just colours, and we add images to the sides").
+
+   A theme = a set of CSS variables (body[data-theme="<id>"] in desk.css) +
+   side art mounted in #mkt (fixed, behind the page, pointer-events off except
+   its card). The Marketing button (top-left of the top bar) picks one; the
+   choice is kept in localStorage (sdweb:theme).
+
+   MOCKUP ONLY: "Paper Wings" is a made-up album for a real band, to show what
+   an artist takeover could look like. The card says so. The band's photo
+   comes from Deezer (the same API the site already uses); the wings and the
+   paper bits are drawn here as SVG; the |-/ mark is set as type, a stand-in
+   for the real logo.
+   ════════════════════════════════════════════════════════════════════════════ */
+(function () {
+  const SD = window.SD, esc = SD.esc;
+
+  let saved = '';   // the chosen theme (shown on the homepage only)
+  const THEMES = [
+    { id: '', name: 'Spindeck', sub: 'The default look' },
+    { id: 'top', name: 'Twenty One Pilots', sub: 'Paper Wings · mock release', sw: ['#d7263d', '#efe6d4', '#14110f'] },
+    { id: 'marias', name: 'The Marías', sub: 'Still water · mock', sw: ['#b5525c', '#ecd9d2', '#120a0c'] },
+    { id: 'nina', name: 'Nina Jirachi', sub: 'Heartware · mock', sw: ['#6ef6ff', '#ff3df2', '#05060c'] },
+    { id: 'aero', name: 'Aerosmith', sub: 'Night Train to Boston · mock', sw: ['#e2a634', '#d4572a', '#120d0a'] },
+  ];
+
+  /* ── THE WINGS (round 6, Eric 12-07: back to the paper style, but "the
+     feathers curved right"). Built the way feather/wing modelling papers and
+     tools describe it (rachis + two vane outlines; feathers hung in tracts
+     off a wing skeleton):
+       FEATHER = a curved RACHIS (quadratic Bézier, base → tip, bent by `bend`)
+       with two VANES whose width follows a profile along it: zero at the quill,
+       swelling to full, rounding off at the tip; the leading vane narrower
+       than the trailing one (`asym`) like a real flight feather. A centre line
+       and a few barb notches give each one definition.
+       WING = a skeleton (shoulder → elbow → wrist → hand tip) arching UP from
+       the screen edge like the reference painting, with tracts hung off it,
+       drawn back to front: primaries (long, from the hand, hanging down),
+       secondaries (along the forearm), tertials (by the elbow), then the
+       primary / greater / median coverts over their bases, lesser coverts
+       scalloped along the leading edge (crimson), and the alula at the wrist.
+     Every feather is a <g class="fth"> in its own frame (base 0,0, pointing
+     +x) placed by translate+rotate, so the scroll flight can move it. */
+  const qb = (p0, p1, p2, t) => [(1 - t) * (1 - t) * p0[0] + 2 * (1 - t) * t * p1[0] + t * t * p2[0], (1 - t) * (1 - t) * p0[1] + 2 * (1 - t) * t * p1[1] + t * t * p2[1]];
+  function featherPath(L, w, bend, asym) {
+    const P0 = [0, 0], P1 = [L * 0.5, bend * L], P2 = [L, 0], N = 18, lead = [], trail = [];
+    for (let i = 0; i <= N; i++) {
+      const t = i / N, p = qb(P0, P1, P2, t), d = [2 * (1 - t) * (P1[0] - P0[0]) + 2 * t * (P2[0] - P1[0]), 2 * (1 - t) * (P1[1] - P0[1]) + 2 * t * (P2[1] - P1[1])];
+      const dl = Math.hypot(d[0], d[1]) || 1, nx = -d[1] / dl, ny = d[0] / dl;
+      const u = Math.max(0, (t - 0.07) / 0.93);                                      // the bare quill first
+      const prof = u <= 0 ? 0 : Math.pow(u, 0.42) * Math.pow(Math.max(0, 1 - Math.pow(u, 3.2)), 0.62);   // swell, then taper to a soft point
+      const wl = w * (1 - asym) * prof, wt = w * asym * prof;
+      lead.push([p[0] + nx * wl, p[1] + ny * wl]);
+      trail.push([p[0] - nx * wt, p[1] - ny * wt]);
+    }
+    const pts = lead.concat(trail.reverse());
+    // smooth closed outline (Catmull-Rom → cubic Béziers)
+    let d = `M${pts[0][0].toFixed(1)} ${pts[0][1].toFixed(1)}`;
+    for (let i = 0; i < pts.length; i++) {
+      const p0 = pts[(i - 1 + pts.length) % pts.length], p1 = pts[i], p2 = pts[(i + 1) % pts.length], p3 = pts[(i + 2) % pts.length];
+      const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6], c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+      d += `C${c1[0].toFixed(1)} ${c1[1].toFixed(1)} ${c2[0].toFixed(1)} ${c2[1].toFixed(1)} ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`;
+    }
+    const mid = qb(P0, P1, P2, 0.5);
+    const rach = `M${(L * 0.04).toFixed(1)} 0Q${P1[0].toFixed(1)} ${P1[1].toFixed(1)} ${(L * 0.9).toFixed(1)} ${(qb(P0, P1, P2, 0.9)[1]).toFixed(1)}`;
+    // two or three barb notches on the trailing vane: short strokes angled toward the tip
+    let barbs = '';
+    [0.42, 0.62, 0.8].slice(0, L > 160 ? 3 : 1).forEach(t => {
+      const p = qb(P0, P1, P2, t), k = Math.max(0, (t - 0.07) / 0.93), wt = w * asym * Math.pow(k, 0.42) * Math.pow(1 - Math.pow(k, 3.2), 0.62);
+      barbs += `M${p[0].toFixed(1)} ${p[1].toFixed(1)}L${(p[0] + wt * 0.5).toFixed(1)} ${(p[1] - wt * 0.95).toFixed(1)}`;
+    });
+    return { d: d + 'Z', rach, barbs, mid };
+  }
+  // the skeleton, in wing units (root = shoulder at the screen edge, x inward, y down)
+  /* the skeleton, in wing units (root = shoulder at the screen edge, x inward,
+     y down). Round 7 (Eric 12-07: "the top part is too rigid, like a scythe —
+     round it out"): the arm is a CURVE now, not two straight bones — a
+     quadratic arc shoulder → wrist bulging up and out, and the hand rolls over
+     the top in a second arc — so the leading edge is a soft dome. */
+  const BONE = { S: [8, -40], C: [34, -470], W: [250, -520], HC: [340, -560], H: [384, -440] };
+  const lerp2 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+  const arm = t => qb(BONE.S, BONE.C, BONE.W, t);       // shoulder → wrist
+  const hand = t => qb(BONE.W, BONE.HC, BONE.H, t);     // wrist → tip, rolling over the top
+  // the arm's outward normal at t (pointing up/out, away from the feathers)
+  const armN = t => { const a = arm(Math.max(0, t - 0.01)), b = arm(Math.min(1, t + 0.01)); const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1; return [dy / l, -dx / l]; };
+  const off = (p, n, d) => [p[0] - n[0] * d, p[1] - n[1] * d];   // d px in from the edge
+  function tracts() {
+    // a touch of unevenness (seeded) so the tips stagger like real feathers instead of a comb
+    let n = 0;
+    const F = [], add = (cls, p, ang, L, w, bend, asym) => { n++; const j = Math.sin(n * 2.7) * 0.5 + Math.sin(n * 1.3) * 0.5; F.push({ cls, x: p[0], y: p[1], a: ang + j * (cls === 'p' ? 0.8 : 2.2), L: L * (1 + j * 0.05), w, bend, asym }); };
+    // UNDERCARRIAGE (round 7: "lacking — more feathers"), drawn first so it sits behind:
+    // a soft under-layer of down along the inner arm, filling between the shoulder and the flight feathers
+    for (let i = 0; i < 14; i++) { const t = 0.03 + 0.6 * i / 13; add('d', off(arm(t), armN(t), 40), 106 - 6 * (i / 13), 420 + 160 * (i / 13), 60, 0.1, 0.5); }
+    // an inner row of secondaries behind the main row, a little longer and further back: a fuller, ragged hem
+    for (let i = 0; i < 14; i++) { const t = 0.42 + 0.58 * i / 13; add('s2', off(arm(t), armN(t), 26), 108 - 8 * (i / 13), 470 + 150 * (i / 13), 54, 0.08, 0.6); }
+    // primaries: 10 off the hand, longest toward the tip, hanging down and curving back toward the body
+    for (let i = 0; i < 13; i++) { const t = i / 12; add('p', hand(t), 99 - 10 * t, 660 + 200 * Math.sin(Math.PI * (0.2 + 0.55 * t)), 58, -(0.07 + 0.08 * t), 0.7); }   // 13, wider: no gaps between them
+    // secondaries: 14 along the forearm
+    for (let i = 0; i < 14; i++) { const t = 0.4 + 0.6 * i / 13; add('s', off(arm(t), armN(t), 12), 104 - 8 * (i / 13), 410 + 160 * (i / 13), 52, 0.05, 0.6); }
+    // tertials: 6 by the elbow, swept back toward the body
+    for (let i = 0; i < 7; i++) { const t = 0.12 + 0.3 * i / 6; add('t', off(arm(t), armN(t), 16), 110 - 6 * (i / 6), 420 + 110 * (i / 6), 56, 0.08, 0.55); }
+    // primary coverts: over the primaries' bases
+    for (let i = 0; i < 9; i++) { const t = -0.02 + 0.98 * i / 8; add('pc', hand(t), 94 - 16 * (i / 8), 210 + 40 * (i / 8), 40, -0.05, 0.62); }
+    // greater coverts: over the secondaries' bases
+    for (let i = 0; i < 16; i++) { const t = 0.16 + 0.86 * i / 15; add('gc', off(arm(Math.min(1, t)), armN(Math.min(1, t)), 6), 104 - 10 * (i / 15), 160 + 30 * (i / 15), 40, 0.04, 0.58); }
+    // median coverts: a shorter row higher up, following the curve
+    for (let i = 0; i < 18; i++) { const t = 0.06 + 0.94 * i / 17; add('mc', off(arm(t), armN(t), 2), 100 - 12 * (i / 17), 92 + 22 * (i / 17), 32, 0.03, 0.55); }
+    // lesser coverts: small crimson scallops along the rounded leading edge, carrying on over the hand
+    for (let i = 0; i < 26; i++) { const t = i / 25; const p = t < 0.8 ? arm(t / 0.8) : hand((t - 0.8) / 0.2 * 0.35); add('lc', p, 94 - 14 * t, 38 + 10 * Math.sin(Math.PI * t), 22, 0.02, 0.5); }
+    // alula: a little tuft lying over the wrist
+    for (let i = 0; i < 3; i++) add('al', arm(0.9 + 0.04 * i), 62 - 6 * i, 110 - 18 * i, 26, 0.05, 0.62);
+    return F;
+  }
+  const WING_F = tracts();
+  function wingSvg(side) {
+    let g = '';
+    WING_F.forEach((f, k) => {
+      const P = featherPath(f.L, f.w, f.bend, f.asym);
+      g += `<g class="fth" data-k="${k}" transform="translate(${f.x.toFixed(1)} ${f.y.toFixed(1)}) rotate(${f.a.toFixed(1)})"><g class="fb" style="--d:${(k * 0.012).toFixed(3)}s">` +
+        `<path class="fv fv-${f.cls}" d="${P.d}"/><path class="fr" d="${P.rach}"/><path class="fbb" d="${P.barbs}"/></g></g>`;
+    });
+    return `<div class="mk-wingbox mk-wingbox--${side}"><svg class="mk-wing mk-wing--${side}" viewBox="-20 -560 600 1120" aria-hidden="true"><g class="mk-wing-g">${g}</g></svg></div>`;
+  }
+
+  /* ── FEATHERS → DRUMS + MIC (Eric: "scrolling makes the feathers go off and
+     fly off, perhaps forming a drum set and a mic"). Pictures are outlines in
+     the wing's own coordinates (root at 0,0, x pointing inward); each feather
+     is given a spot on the outline, shrinks to a dash and lies along it. The
+     LEFT wing becomes a drum kit, the RIGHT (mirrored) one a microphone. */
+  const ell = (cx, cy, rx, ry, a0 = 0, a1 = Math.PI * 2, n = 40) => Array.from({ length: n + 1 }, (_, i) => { const a = a0 + (a1 - a0) * i / n; return [cx + rx * Math.cos(a), cy + ry * Math.sin(a)]; });
+  const ln = (x1, y1, x2, y2) => [[x1, y1], [x2, y2]];
+  const SHAPES = {
+    drums: [
+      ell(300, 200, 120, 120),                                         // bass drum
+      ell(300, 200, 34, 34),                                           //   its logo patch
+      ell(110, 40, 70, 18), ln(40, 40, 40, 96), ln(180, 40, 180, 96), ell(110, 96, 70, 18, 0, Math.PI, 20),   // snare
+      ell(300, 6, 58, 15), ln(242, 6, 242, 54), ln(358, 6, 358, 54), ell(300, 54, 58, 15, 0, Math.PI, 20),    // rack tom
+      ell(470, -96, 88, 12), ln(470, -96, 470, 330),                   // ride cymbal + stand
+      ell(70, -86, 58, 9), ell(70, -72, 58, 9, 0, Math.PI, 20), ln(70, -72, 70, 330),   // hi-hat + stand
+    ],
+    mic: [
+      ell(300, -210, 96, 96),                                          // the head
+      ln(212, -250, 388, -250), ln(206, -210, 394, -210), ln(212, -170, 388, -170),   // grille
+      ln(262, -116, 278, 210), ln(338, -116, 322, 210), ell(300, 210, 22, 9, 0, Math.PI, 14),   // handle
+      Array.from({ length: 21 }, (_, i) => { const t = i / 20; return [300 + (-150 * t * t) + 40 * t, 219 + 230 * t]; }),  // cable
+      ell(300, -210, 150, 150, -0.5, 0.5, 12), ell(300, -210, 190, 190, -0.4, 0.4, 12),   // sound waves
+    ],
+  };
+  function sample(paths, N) {
+    const segs = [];
+    paths.forEach(p => { for (let i = 1; i < p.length; i++) { const [x1, y1] = p[i - 1], [x2, y2] = p[i]; segs.push({ x1, y1, x2, y2, len: Math.hypot(x2 - x1, y2 - y1) }); } });
+    const total = segs.reduce((s, x) => s + x.len, 0), out = [];
+    let si = 0, acc = 0;
+    for (let k = 0; k < N; k++) {
+      const d = (k + 0.5) / N * total;
+      while (si < segs.length - 1 && acc + segs[si].len < d) { acc += segs[si].len; si++; }
+      const g = segs[si], f = g.len ? (d - acc) / g.len : 0;
+      out.push({ x: g.x1 + (g.x2 - g.x1) * f, y: g.y1 + (g.y2 - g.y1) * f, a: Math.atan2(g.y2 - g.y1, g.x2 - g.x1) * 180 / Math.PI, gap: total / N });
+    }
+    return out;
+  }
+  const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  let shownPGet = () => 0, FL = [];
+  // give every feather (both wings) a landing spot on its picture
+  function layoutWings() {
+    FL = [];
+    [['l', 'drums'], ['r', 'mic']].forEach(([side, shape]) => {
+      const els = [...host.querySelectorAll(`.mk-wing--${side} .fth`)];
+      if (!els.length) return;
+      const r = SD.rand('fly-' + side), T = sample(SHAPES[shape], els.length);
+      const order = els.map((_, i) => i).sort(() => r() - 0.5);
+      els.forEach((el, i) => {
+        const f = WING_F[+el.dataset.k], g = T[order[i]];
+        let ta = g.a; while (ta - f.a > 180) ta -= 360; while (f.a - ta > 180) ta += 360;
+        // lower tips let go first, like feathers shaken loose
+        const tipY = f.y + Math.sin(f.a * Math.PI / 180) * f.L;
+        FL.push({ el, f, tx: g.x, ty: g.y, ta, ts: Math.min(0.9, g.gap * 1.2 / f.L), k: 0.6 * (1 - (tipY + 560) / 1120) + 0.4 * r(),
+          spin: (r() - 0.5) * 240, lift: 80 + r() * 160, sway: (r() - 0.5) * 70 });
+      });
+    });
+  }
+  function drawWings(sp) {
+    if (sp == null) sp = shownPGet();
+    const base = Math.max(0, Math.min(1, (sp - 0.02) / 0.78));
+    FL.forEach(p => {
+      const t = ease(Math.max(0, Math.min(1, base * 1.7 - p.k * 0.7))), arc = Math.sin(Math.PI * t), f = p.f;
+      const x = f.x + (p.tx - f.x) * t + Math.sin(t * Math.PI * 3 + p.k * 9) * p.sway * arc;
+      const y = f.y + (p.ty - f.y) * t + arc * p.lift;
+      const ang = f.a + (p.ta - f.a) * t + arc * p.spin * 0.5, sc = 1 + (p.ts - 1) * t;
+      p.el.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${ang.toFixed(1)}) scale(${sc.toFixed(3)}) translate(${(-f.L / 2 * t).toFixed(1)} 0)`);
+    });
+  }
+
+  // paper bits drifting out of the edges: little triangles and slashes
+  function bits(side, n) {
+    let s = '';
+    for (let i = 0; i < n; i++) {
+      const r = SD.rand('mk-bit-' + side + i);
+      const x = 4 + r() * 26, y = 6 + r() * 88, sz = 8 + r() * 18, rot = r() * 360, dl = r() * 6, kind = r() < 0.6 ? 'tri' : 'bar';
+      s += `<i class="mk-bit mk-bit--${kind}${r() < 0.3 ? ' is-red' : ''}" style="${side}:${x.toFixed(1)}vw;top:${y.toFixed(1)}vh;--s:${sz.toFixed(0)}px;--r:${rot.toFixed(0)}deg;--dl:${dl.toFixed(2)}s"></i>`;
+    }
+    return s;
+  }
+
+  /* torn-paper edge: a clip-path polygon with a jagged rim, seeded so it never moves */
+  function torn(seed, jag) {
+    const r = SD.rand('torn-' + seed), pts = [], J = jag || 2.2, N = 14;
+    for (let i = 0; i <= N; i++) pts.push([i / N * 100, r() * J]);                 // top
+    for (let i = 1; i <= N; i++) pts.push([100 - r() * J, i / N * 100]);           // right
+    for (let i = N - 1; i >= 0; i--) pts.push([i / N * 100, 100 - r() * J]);       // bottom
+    for (let i = N - 1; i >= 1; i--) pts.push([r() * J, i / N * 100]);             // left
+    return 'polygon(' + pts.map(p => p[0].toFixed(1) + '% ' + p[1].toFixed(1) + '%').join(',') + ')';
+  }
+
+  /* Round 2 (Eric 12-07: "integrate the release info with the bg with cool
+     graphic design"). No card: the release IS the side art. LEFT: a torn,
+     duotone (crimson → bone) halftone band photo, tilted, the |-/ mark cut
+     over it, PAPER / WINGS stacked huge in outline type running off the
+     edge, the date in big mono digits, a Pre-save tab. RIGHT: the other wing,
+     a crimson torn strip with a vertical ticker, and the real discography as
+     tilted paper prints ("the story so far"). All behind the page (z -1)
+     except the Pre-save tab. */
+  const ART = {
+    // THE MARÍAS (Eric 12-07: "moody, not edgy … use the bottom of the screen as
+    // if there's a body of water there, but you can only tell by the ripples
+    // when a drop falls into it — isometric, ~20° perspective"). Just the
+    // water for now: one canvas along the bottom (water.js below).
+    aero() {
+      // round 3: the sides are two full-height paper sheets (cloth sim, CLOTH below) with the real logo
+      // and stencil titles printed on them; promo art behind; the lanyard + pass hang over the right one
+      return `<div class="ae-wall ae-wall--l">
+          <div class="ae-art ae-art--l"><img alt=""><div class="ae-art-t"><img class="ae-art-logo" src="images/mk/aero-logo.png" alt=""><span>NIGHT</span><span>TRAIN</span><span class="sm">TO BOSTON</span><em>THE LIVE ALBUM · 10.31.27</em></div></div>
+          <canvas class="ae-cloth"></canvas>
+        </div>
+        <div class="ae-wall ae-wall--r">
+          <div class="ae-art ae-art--r"><img alt=""><div class="ae-art-t"><span class="sm">ONE NIGHT ONLY</span><span class="xl">10.31</span><em>THE NIGHT TRAIN TOUR '27</em></div></div>
+          <canvas class="ae-cloth"></canvas>
+        </div>
+        <button type="button" class="ae-presave" data-mk="presave-ae">PRE-SAVE</button>
+        <section class="mk-zone mk-zone--r ae-r" aria-label="An all-access pass">
+          <canvas class="ae-rope"></canvas>
+          <div class="ae-pass" role="img" aria-label="All access pass">
+            <i class="ae-slot"></i>
+            <div class="ae-pass-top"><span>AEROSMITH</span><b>NIGHT TRAIN TOUR '27</b></div>
+            <div class="ae-pass-aa">ALL ACCESS</div>
+            <div class="ae-pass-mid">
+              <div class="ae-pass-photo"><img alt=""></div>
+              <dl><dt>NAME</dt><dd>SPINDECK GUEST</dd><dt>ROLE</dt><dd>CREW · STAGE</dd><dt>ID No.</dt><dd>0042-1031-77</dd></dl>
+            </div>
+            <div class="ae-barcode"></div>
+            <div class="ae-pass-foot"><span>VALID 10.31.27</span><span>VOID IF DETACHED</span></div>
+            <i class="ae-holo"></i><i class="ae-glare"></i>
+          </div>
+        </section>`;
+    },
+    nina() {
+      return `<div class="nj-floor" aria-hidden="true"><i class="nj-floor-l"></i><i class="nj-floor-r"></i></div><canvas class="nj-tree" aria-hidden="true"></canvas>
+        <section class="mk-zone mk-zone--l nj-l" aria-label="Mock release: Nina Jirachi, HEARTWARE">
+          <div class="nj-win">
+            <div class="nj-bar-t"><span>nina.exe</span><i></i><i></i><i></i></div>
+            <canvas class="nj-canvas"></canvas><i class="nj-scan"></i>
+            <div class="nj-statusbar"><div class="nj-status"><b>connecting…</b><span>0%</span></div><div class="nj-bar"><i></i></div></div>
+          </div>
+          <h2 class="nj-title" data-t="HEARTWARE">HEARTWARE</h2>
+          <div class="nj-meta"><span>nina jirachi</span><span>new album</span><b>09.09.27</b></div>
+          <button type="button" class="nj-presave" data-mk="presave-nj"><span>♥</span> pre-save</button>
+          <span class="nj-mock">mockup · fictional release</span>
+          <div class="nj-game"><div class="nj-bar-t"><span>heartware.rhythm</span><i></i><i></i><i></i></div><canvas></canvas></div>
+        </section>
+        <section class="mk-zone mk-zone--r nj-r" aria-hidden="true">
+          <canvas class="nj-heart"></canvas>
+          <div class="nj-term"><div class="nj-bar-t"><span>terminal</span><i></i><i></i><i></i></div><div class="nj-term-body"><pre class="nj-term-txt"></pre><i class="nj-caret"></i></div></div>
+        </section>`;
+    },
+    marias() {
+      /* Round 3 (Eric 12-07: "add text and stuff and scroll, like Twenty One
+         Pilots but in the style of The Marías; photos sparingly"). Cinema, not
+         collage: LEFT = a letterboxed film still (the one photo: Deezer, wine
+         duotone, grain, a slow push-in on scroll) with a subtitle under it,
+         the title "agua lenta" huge and thin, pulling in and out of focus as
+         you scroll, the date, a Pre-save; RIGHT = the tracklist rolling up
+         like end credits as you scroll. MOCK: a made-up album, labelled. */
+      const tracks = ['agua lenta', 'luna en el lago', 'hair like rivers', 'slow boat', 'nenúfar', 'under the willow', 'rosa, rosa', 'te espero en la orilla', 'drift'];
+      return `<canvas class="mr-water" aria-hidden="true"></canvas><canvas class="mr-rain" aria-hidden="true"></canvas>
+        <svg class="mk-defs" aria-hidden="true"><filter id="mrDuo" color-interpolation-filters="sRGB">
+          <feColorMatrix type="matrix" values=".33 .33 .33 0 0  .33 .33 .33 0 0  .33 .33 .33 0 0  0 0 0 1 0"/>
+          <feComponentTransfer><feFuncR type="table" tableValues="0.07 0.71 0.93"/><feFuncG type="table" tableValues="0.04 0.30 0.85"/><feFuncB type="table" tableValues="0.05 0.35 0.82"/></feComponentTransfer>
+        </filter></svg>
+        <section class="mk-zone mk-zone--l mr-l" aria-label="Mock release: The Marías, agua lenta">
+          <span class="mr-band">the marías</span>
+          <figure class="mr-still"><div class="mr-still-in"><img alt="" id="mrPhoto"></div><i class="mr-grain"></i>
+            <figcaption><span>— no me dejes en el agua —</span><em>(don't leave me in the water)</em></figcaption></figure>
+          <h2 class="mr-title" aria-label="agua lenta">${'agua lenta'.split('').map((c, i) => `<span style="--i:${i}">${c === ' ' ? '&nbsp;' : c}</span>`).join('')}</h2>
+          <div class="mr-sub">the new album · <b>05 · 22 · 27</b></div>
+          <button type="button" class="mr-presave" data-mk="presave-mr">pre-save</button>
+          <span class="mr-mock">mockup · fictional release</span>
+        </section>
+        <section class="mk-zone mk-zone--r mr-r" aria-hidden="true">
+          <div class="mr-credits">
+            <span class="mr-c-h">agua lenta</span>
+            <span class="mr-c-k">a record by</span><span class="mr-c-v">the marías</span>
+            <span class="mr-c-k">side a</span>
+            ${tracks.slice(0, 5).map((t, i) => `<span class="mr-c-t"><i>${String(i + 1).padStart(2, '0')}</i>${t}</span>`).join('')}
+            <span class="mr-c-k">side b</span>
+            ${tracks.slice(5).map((t, i) => `<span class="mr-c-t"><i>${String(i + 6).padStart(2, '0')}</i>${t}</span>`).join('')}
+            <span class="mr-c-k">recorded</span><span class="mr-c-v">somewhere by the water</span>
+            <span class="mr-c-k">out</span><span class="mr-c-v">05 · 22 · 27</span>
+            <span class="mr-c-end">fin</span>
+          </div>
+        </section>`;
+    },
+    top() {
+      return `
+        <svg class="mk-defs" aria-hidden="true"><filter id="mkDuo" color-interpolation-filters="sRGB">
+          <feColorMatrix type="matrix" values=".33 .33 .33 0 0  .33 .33 .33 0 0  .33 .33 .33 0 0  0 0 0 1 0"/>
+          <feComponentTransfer><feFuncR type="table" tableValues="0.075 0.84 0.94"/><feFuncG type="table" tableValues="0.063 0.15 0.90"/><feFuncB type="table" tableValues="0.055 0.24 0.83"/></feComponentTransfer>
+        </filter></svg>
+        ${wingSvg('l')}${wingSvg('r')}
+        <div class="mk-bits">${bits('left', 7)}${bits('right', 7)}</div>
+
+        <section class="mk-zone mk-zone--l" aria-label="Mock release: twenty one pilots, Paper Wings">
+          <div class="mk-big" aria-hidden="true"><span>PAPER</span><span>WINGS</span></div>
+          <figure class="mk-photo" style="clip-path:${torn('photo', 2.6)}"><img alt="" id="mkPhoto"><i class="mk-dots"></i></figure>
+          <div class="mk-mark" aria-hidden="true">|-/</div>
+          <div class="mk-lockup mk-tape" style="clip-path:${torn('tape1', 5)}">
+            <span class="mk-band">twenty one pilots</span>
+            <span class="mk-new">the new album</span>
+          </div>
+          <div class="mk-date mk-tape mk-tape--ink" style="clip-path:${torn('tape2', 5)}" aria-label="Out March 13, 2027"><b>03</b><i>·</i><b>13</b><i>·</i><b>27</b></div>
+          <span class="mk-mock mk-tape mk-tape--bone" style="clip-path:${torn('tape3', 6)}">mockup · fictional release</span>
+        </section>
+        <button type="button" class="mk-presave" data-mk="presave">Pre-save <em>Paper Wings</em></button>
+
+        <section class="mk-zone mk-zone--r" aria-hidden="true">
+          <div class="mk-strip" style="clip-path:${torn('strip', 6)}"><div class="mk-ticker"><span>${'out 03 · 13 · 27 — pre-save on spindeck — '.repeat(6)}</span></div></div>
+          <div class="mk-story"><span class="mk-story-h">the story so far</span><div class="mk-prints"></div></div>
+        </section>`;
+    },
+  };
+
+  /* ── THE POND (The Marías) ──────────────────────────────────────────────────
+     Round 1 was just the invisible water (rings when a drop lands). Round 2
+     (Eric 12-07: "too subtle — add things that show it's a pond: cattails,
+     a small boat going across with a girl in it whose long hair drapes over the
+     boat into the water and trails behind her on the surface, foliage around,
+     and a tree on the left on the far side of the lake").
+     One canvas along the bottom 62% of the screen, behind the page. The water
+     starts at the FAR BANK (WT, 40% down the canvas) and runs to the bottom,
+     seen at ~20°: everything on it is squashed by TILT and scaled by depth
+     (`dp(y)`: small and faint at the far bank, full size at the front).
+       · BACK layer (pre-drawn on resize): mist, the far bank, far cattails,
+         the weeping willow on the left, lily pads (one or two in flower).
+       · the willow's REFLECTION, redrawn each frame in strips that shimmer.
+       · the BOAT drifting left → right (~80s a crossing), the girl, her hair
+         over the stern and trailing on the water, a wake of soft rings, its
+         reflection.
+       · RINGS: drops every 1.4–4s, the boat's wake, the cursor.
+       · FRONT layer (pre-drawn): big cattails, reeds and grass in the bottom
+         corners, in front of everything.
+     Round 3 (Eric 12-07): the land is NOT a different colour — the pond is a
+     big ROUND (elliptical, 2.5D) surface whose edge you only read from the
+     ripples: slow lapping rings run along the shore, and every ring is
+     clipped to the pond. The girl is larger; the boat now circles the pond
+     (small and far at the back, big at the front, flipping to face where
+     it's going, hair always trailing behind). The canvas fades out over the
+     reviews column (CSS mask) — nothing sits behind the reviews.
+     Moody palette: plum-black silhouettes, a dusty-rose rim light, cream.
+     The loop runs while the theme is on (the boat always moves); off with
+     reduced motion. */
+  const WATER = (function () {
+    const TILT = Math.sin(20 * Math.PI / 180);
+    const C = { sil: '#0d0609', sil2: '#170b10', far: '#251219', farHaze: '#2e161e', rim: 'rgba(214,120,128,', cream: 'rgba(236,217,210,', pad: '#1b1015', hair: '#2a0d15' };
+    let PX = 0, PY = 0, RX = 0, RY = 0;   // the pond: an ellipse, centre (PX, PY), radii RX, RY = RX·TILT
+    let cv = null, cx = null, W = 0, H = 0, WT = 0, dpr = 1, rings = [], drops = [], timer = 0, raf = 0, lastCur = 0, on = false, t0 = 0, lastWake = 0;
+    let back = null, front = null, refl = null;
+    /* WEATHER (Eric 12-07: "scrolling changes the weather from light drops to
+       rain to thunder"). `wTarget` = scroll progress (set from the scroll loop),
+       `wx` eases toward it. rain = 0→1 over 25–65% of the page; storm = 0→1 over
+       70–92%. Rain falls on a second, full-height canvas (.mr-rain, also masked
+       off the reviews): streaks slanting more as the wind picks up, each one
+       that lands in the pond leaving a small ring; the storm darkens the scene
+       and throws lightning (a jagged bolt over one side + a flicker of light). */
+    let wTarget = 0, wx = 0, rcv = null, rcx = null, RW = 0, RHt = 0, streaks = [], spawnAcc = 0, flash = 0, flash2 = 0, bolt = null, nextBolt = 0;
+    const smooth = (a, b, v) => { const k = Math.max(0, Math.min(1, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
+    function makeBolt() {
+      const left = Math.random() < 0.5, x0 = W * (left ? 0.06 + Math.random() * 0.18 : 0.76 + Math.random() * 0.18), yEnd = (innerHeight - H) + WT;
+      const pts = [[x0, -10]]; let x = x0, y = -10;
+      while (y < yEnd) { y += 18 + Math.random() * 34; x += (Math.random() - 0.5) * 46; pts.push([x, Math.min(y, yEnd)]); }
+      const forks = [];
+      for (let i = 2; i < pts.length - 2; i += 3) if (Math.random() < 0.5) { const f = [pts[i]]; let fx = pts[i][0], fy = pts[i][1]; for (let k = 0; k < 4; k++) { fy += 16 + Math.random() * 22; fx += (Math.random() - 0.5) * 50 + (left ? 10 : -10); f.push([fx, fy]); } forks.push(f); }
+      return { pts, forks };
+    }
+    const rnd = s => SD.rand('pond-' + s);
+    const dp = y => 0.3 + 0.7 * Math.max(0, Math.min(1, (y - WT) / (H - WT)));   // depth: 0.3 far → 1 near
+    const inPond = (x, y, m = 1) => ((x - PX) / (RX * m)) ** 2 + ((y - PY) / (RY * m)) ** 2 < 1;
+    const edge = th => [PX + RX * Math.cos(th), PY + RY * Math.sin(th)];   // th in (π, 2π) = the far shore
+    const clipPond = g => { g.beginPath(); g.ellipse(PX, PY, RX, RY, 0, 0, Math.PI * 2); g.clip(); };
+    const off = (w, h) => { const c = document.createElement('canvas'); c.width = w * dpr; c.height = h * dpr; const x = c.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0); return [c, x]; };
+
+    function cattail(g, x, y, h, lean, s, dark, rimA) {
+      const tipX = x + lean * h, tipY = y - h, cxp = x + lean * h * 0.3, cyp = y - h * 0.6;
+      const at = t => [(1 - t) * (1 - t) * x + 2 * (1 - t) * t * cxp + t * t * tipX, (1 - t) * (1 - t) * y + 2 * (1 - t) * t * cyp + t * t * tipY];
+      // leaves: long blades arching out, one bending over
+      const r = rnd('ct' + Math.round(x) + Math.round(y));
+      for (let k = 0; k < 3; k++) {
+        const dir = k === 1 ? -1 : 1, L = h * (0.55 + r() * 0.4), bend = (0.25 + r() * 0.5) * dir, w = 5 * s;
+        const ex = x + bend * L * 0.9, ey = y - L * (0.75 + r() * 0.2) + (k === 2 ? L * 0.35 : 0);
+        g.fillStyle = dark; g.beginPath(); g.moveTo(x - w, y);
+        g.quadraticCurveTo(x + bend * L * 0.15 - w, y - L * 0.6, ex, ey);
+        g.quadraticCurveTo(x + bend * L * 0.15 + w, y - L * 0.55, x + w, y); g.fill();
+      }
+      // stem
+      g.strokeStyle = dark; g.lineWidth = 2.2 * s; g.lineCap = 'round';
+      g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(cxp, cyp, tipX, tipY); g.stroke();
+      // the "hot dog": a fat rounded head on the upper stem, the thin spike above it
+      const a0 = at(0.7), a1 = at(0.88);
+      g.lineWidth = 9 * s; g.strokeStyle = '#2a1418'; g.beginPath(); g.moveTo(a0[0], a0[1]); g.lineTo(a1[0], a1[1]); g.stroke();
+      if (rimA) { g.lineWidth = 1.6 * s; g.strokeStyle = C.rim + rimA + ')'; g.beginPath(); g.moveTo(a0[0] + 3.5 * s, a0[1]); g.lineTo(a1[0] + 3.5 * s, a1[1]); g.stroke(); }
+      g.lineWidth = 1.4 * s; g.strokeStyle = dark; g.beginPath(); g.moveTo(a1[0], a1[1]); g.lineTo(tipX, tipY); g.stroke();
+    }
+    function grass(g, x, y, h, n, s, col, seed) {
+      const r = rnd('gr' + seed);
+      g.fillStyle = col;
+      for (let i = 0; i < n; i++) {
+        const bx = x + (r() - 0.5) * 60 * s, L = h * (0.4 + r() * 0.6), lean = (r() - 0.5) * 0.9, w = (2 + r() * 3) * s;
+        g.beginPath(); g.moveTo(bx - w, y); g.quadraticCurveTo(bx + lean * L * 0.3, y - L * 0.6, bx + lean * L, y - L); g.quadraticCurveTo(bx + lean * L * 0.3 + w, y - L * 0.55, bx + w, y); g.fill();
+      }
+    }
+    // the weeping willow: a leaning trunk, arching boughs, curtains of strands hanging to the water
+    function willow(g, x, y, h) {
+      const r = rnd('willow');
+      const top = [x + h * 0.16, y - h];
+      g.fillStyle = C.sil2;
+      g.beginPath(); g.moveTo(x - 10, y); g.quadraticCurveTo(x + h * 0.02, y - h * 0.55, top[0] - 4, top[1]); g.lineTo(top[0] + 5, top[1]); g.quadraticCurveTo(x + h * 0.08, y - h * 0.5, x + 12, y); g.fill();
+      const boughs = [];
+      for (let i = 0; i < 9; i++) {
+        const t = 0.45 + r() * 0.55, bx = x + h * 0.16 * t, by = y - h * t, dir = i % 2 ? 1 : -0.7, len = h * (0.35 + r() * 0.35);
+        const ex = bx + dir * len, ey = by - len * (0.15 + r() * 0.25);
+        g.strokeStyle = C.sil2; g.lineWidth = 3 + r() * 3; g.lineCap = 'round';
+        g.beginPath(); g.moveTo(bx, by); g.quadraticCurveTo(bx + dir * len * 0.4, ey - len * 0.25, ex, ey); g.stroke();
+        boughs.push([bx, by, ex, ey, dir, len]);
+      }
+      // strands
+      boughs.forEach(([bx, by, ex, ey, dir, len], bi) => {
+        for (let k = 0; k < 34; k++) {
+          const t = r(), px = bx + (ex - bx) * t + (r() - 0.5) * 10, py = by + (ey - by) * t - Math.sin(Math.PI * t) * len * 0.25;
+          const L = (y - py) * (0.55 + r() * 0.42), sway = (r() - 0.5) * 18;
+          const lit = r() < 0.12;
+          g.strokeStyle = lit ? C.rim + '0.28)' : `rgba(30,14,20,${0.55 + r() * 0.4})`; g.lineWidth = 1 + r() * 1.4;
+          g.beginPath(); g.moveTo(px, py); g.quadraticCurveTo(px + sway * 0.3 + dir * 4, py + L * 0.5, px + sway, py + L); g.stroke();
+        }
+      });
+    }
+    function lilyPad(g, x, y, s, flower, seed) {
+      const r = rnd('lp' + seed), rx = (16 + r() * 22) * s, ry = rx * TILT, notch = r() * Math.PI * 2;
+      g.fillStyle = C.pad; g.beginPath(); g.ellipse(x, y, rx, ry, 0, notch + 0.35, notch + Math.PI * 2 - 0.05); g.lineTo(x, y); g.closePath(); g.fill();
+      g.strokeStyle = C.cream + '0.10)'; g.lineWidth = 1; g.stroke();
+      if (flower) {
+        g.fillStyle = 'rgba(214,150,160,.75)';
+        for (let p = 0; p < 5; p++) { const a = -Math.PI / 2 + (p - 2) * 0.45; g.beginPath(); g.ellipse(x + Math.cos(a) * 4 * s, y - 3 * s + Math.sin(a) * 2 * s, 2.6 * s, 6 * s, a + Math.PI / 2, 0, Math.PI * 2); g.fill(); }
+        g.fillStyle = 'rgba(236,217,210,.8)'; g.beginPath(); g.arc(x, y - 3 * s, 1.6 * s, 0, Math.PI * 2); g.fill();
+      }
+    }
+
+    let TB = [0, 0];   // the willow's foot
+    function build() {
+      const r = rnd('bank');
+      // BACK — no bank, no fill: the land is the page itself
+      let g; [back, g] = off(W, H);
+      // cattails in clumps along the far shore, sized by depth
+      [1.08, 1.3, 1.62, 1.8, 1.92].forEach(a => {
+        for (let i = 0; i < 6; i++) { const [x, y] = edge(Math.PI * (a + (r() - 0.5) * 0.06)); const d = dp(y); cattail(g, x, y + 2, (60 + r() * 40) * d * 1.3, (r() - 0.5) * 0.3, 0.5 * d + 0.25, C.farHaze, 0); }
+      });
+      // the willow on the far-left shore
+      [refl, ] = off(W, H);
+      const rg = refl.getContext('2d'); rg.setTransform(dpr, 0, 0, dpr, 0, 0);
+      TB = edge(Math.PI * 1.2);
+      const th = Math.min(TB[1] * 0.92, H * 0.44);
+      willow(g, TB[0], TB[1] + 4, th);
+      willow(rg, TB[0], TB[1] + 4, th);
+      // lily pads, inside the pond, toward its sides
+      const R = rnd('pads');
+      for (let i = 0, n = 0; i < 80 && n < 14; i++) {
+        const x = W * (R() < 0.5 ? 0.04 + R() * 0.28 : 0.68 + R() * 0.28), y = WT + (H - WT) * (0.08 + R() * 0.85);
+        if (!inPond(x, y, 0.92)) continue;
+        lilyPad(g, x, y, dp(y), R() < 0.2, n++);
+      }
+      // FRONT: big cattails, reeds and grass in the bottom corners
+      [front, g] = off(W, H);
+      const F = rnd('front');
+      [[0, 0.13], [0.86, 1]].forEach(([a, b], side) => {
+        grass(g, W * (a + b) / 2, H + 4, H * 0.32, 26, 1.6, C.sil, 'f' + side);
+        for (let i = 0; i < 6; i++) { const x = W * (a + (b - a) * F()); cattail(g, x, H + 6, H * (0.38 + F() * 0.22), (side ? -1 : 1) * (0.05 + F() * 0.2), 1.25, C.sil, 0.45); }
+        grass(g, W * (a + b) / 2 + (side ? 30 : -30), H + 4, H * 0.18, 20, 1.2, '#120a0d', 'g' + side);
+      });
+    }
+
+    function ring(x, y, strength, n = 3) {
+      const d = dp(y);
+      if (rings.length > 300) return;   // a heavy storm makes a lot of rings: cap them
+      for (let k = 0; k < n; k++) rings.push({ x, y, d, max: (130 + Math.random() * 60) * d * strength * (1 - k * 0.22), age: -k * 24, life: 200 - k * 25, a: (0.85 - k * 0.2) * Math.min(1, strength + 0.2) });
+    }
+    function drop() {
+      if (!on) return;
+      let x, y, n = 0;
+      do { y = WT + (H - WT) * (0.06 + Math.random() * 0.9); x = W * (0.03 + Math.random() * 0.94); } while (!inPond(x, y, 0.95) && ++n < 40);
+      const d = dp(y);
+      drops.push({ x, y, t: 0, fall: 34 + 20 * d, len: 26 * d + 10, d });
+      timer = setTimeout(drop, 1400 + Math.random() * 2600);
+    }
+
+    // the boat + girl at (bx, by), scale s, facing `dir` (1 = right); `ph` animates the hair
+    function boat(g, bx, by, s, ph, dir, mirror) {
+      const L = 150 * s, hh = 20 * s, gs = s * 1.6;   // the girl at 1.6× (round 3: "the girl larger")
+      g.save(); g.translate(bx, by); g.scale(dir, mirror ? -0.55 : 1);
+      g.fillStyle = mirror ? 'rgba(20,10,14,.55)' : '#140a0e';
+      g.beginPath(); g.moveTo(-L * 0.5, -hh * 0.9); g.quadraticCurveTo(0, -hh * 0.75, L * 0.55, -hh * 1.35);
+      g.quadraticCurveTo(L * 0.42, hh * 0.1, L * 0.2, hh * 0.45); g.lineTo(-L * 0.38, hh * 0.45); g.quadraticCurveTo(-L * 0.52, hh * 0.1, -L * 0.5, -hh * 0.9); g.fill();
+      if (!mirror) { g.strokeStyle = C.rim + '0.55)'; g.lineWidth = 1.3 * s + 0.4; g.beginPath(); g.moveTo(-L * 0.5, -hh * 0.9); g.quadraticCurveTo(0, -hh * 0.75, L * 0.55, -hh * 1.35); g.stroke(); }
+      const gx = -L * 0.14, seat = -hh * 0.85, body = mirror ? 'rgba(20,10,14,.5)' : '#0e070a';
+      g.fillStyle = body;
+      g.beginPath(); g.moveTo(gx - 11 * gs, seat); g.quadraticCurveTo(gx - 9 * gs, seat - 30 * gs, gx - 2 * gs, seat - 36 * gs); g.lineTo(gx + 7 * gs, seat - 34 * gs); g.quadraticCurveTo(gx + 12 * gs, seat - 18 * gs, gx + 13 * gs, seat); g.fill();
+      g.beginPath(); g.arc(gx + 3 * gs, seat - 43 * gs, 7.5 * gs, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.moveTo(gx + 8 * gs, seat - 28 * gs); g.quadraticCurveTo(gx + 22 * gs, seat - 18 * gs, gx + 26 * gs, seat - 8 * gs); g.lineWidth = 3.4 * gs; g.strokeStyle = body; g.lineCap = 'round'; g.stroke();
+      if (!mirror) { g.strokeStyle = C.rim + '0.35)'; g.lineWidth = 1.2; g.beginPath(); g.arc(gx + 3 * gs, seat - 43 * gs, 7.5 * gs, -1.2, 0.2); g.stroke(); }   // a rim of light on her head
+      // her hair: down her back, over the stern, into the water, trailing behind on the surface
+      const hx0 = gx - 2 * gs, hy0 = seat - 46 * gs, sternX = -L * 0.5, sternY = -hh * 0.9;
+      for (let k = 0; k < 11; k++) {
+        const o = (k - 5) * 1.6 * gs, trail = (190 + k * 16) * s;
+        g.strokeStyle = mirror ? 'rgba(42,13,21,.35)' : `rgba(${42 + k * 3},${13 + k},${21 + k},${0.95 - k * 0.035})`; g.lineWidth = (2.6 - k * 0.1) * gs * 0.8 + 0.3; g.lineCap = 'round';
+        g.beginPath(); g.moveTo(hx0 + o * 0.3, hy0);
+        g.bezierCurveTo(hx0 - 12 * gs + o, hy0 + 16 * gs, gx - 18 * gs + o, seat - 8 * gs, sternX + 4 * s + o * 0.5, sternY + o * 0.2);
+        g.quadraticCurveTo(sternX - 10 * s, sternY + 10 * s, sternX - 18 * s, hh * 0.5 + o * 0.25);
+        const steps = 16;
+        for (let i = 1; i <= steps; i++) { const u = i / steps, px = sternX - 18 * s - trail * u, py = hh * 0.5 + o * (0.25 + u * 0.9) + Math.sin(u * 7 + ph + k * 0.6) * 3.4 * s * u; g.lineTo(px, py); }
+        g.stroke();
+      }
+      g.restore();
+    }
+
+    function frame(now) {
+      raf = 0; if (!on || !cx) return;
+      const t = (now - t0) / 1000;
+      cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, W, H);
+      cx.drawImage(back, 0, 0, W, H);
+      wx += (wTarget - wx) * 0.04;
+      const rain = smooth(0.25, 0.65, wx), storm = smooth(0.7, 0.92, wx);
+      if (storm > 0) { cx.fillStyle = `rgba(6,3,5,${(0.35 * storm).toFixed(3)})`; cx.fillRect(0, 0, W, H); }
+      cx.save(); clipPond(cx);
+      // the shore: slow lapping rings running out to the edge — the only sign of where the water ends
+      for (let i = 0; i < 4; i++) {
+        const k = (t * 0.06 + i / 4) % 1, m = 0.9 + 0.1 * k, a = Math.sin(Math.PI * k) * 0.22;
+        cx.strokeStyle = C.cream + a.toFixed(3) + ')'; cx.lineWidth = 1.1;
+        cx.beginPath(); cx.ellipse(PX, PY + RY * (1 - m) * 0.4, RX * m, RY * m, 0, Math.PI * 1.02, Math.PI * 1.98); cx.stroke();
+        cx.strokeStyle = C.rim + (a * 0.6).toFixed(3) + ')';
+        cx.beginPath(); cx.ellipse(PX, PY + RY * (1 - m) * 0.4 + 2, RX * m * 0.995, RY * m * 0.99, 0, Math.PI * 1.04, Math.PI * 1.96); cx.stroke();
+      }
+      // the willow's reflection, in shimmering strips below its foot
+      const RH = Math.min(TB[1], H * 0.5), strips = 36, base = TB[1] + 4;
+      cx.save(); cx.globalAlpha = 0.24;
+      for (let i = 0; i < strips; i++) {
+        const sh = RH / strips, sy = base - (i + 1) * sh, dy = base + i * sh * 0.55, wob = Math.sin(t * 1.3 + i * 0.7) * (1 + i * 0.08);
+        if (sy < 0) break;
+        cx.save(); cx.translate(wob, dy); cx.scale(1, -0.55);
+        cx.drawImage(refl, 0, sy * dpr, W * dpr, sh * dpr, 0, -sh, W, sh);
+        cx.restore();
+      }
+      cx.restore();
+      // the boat circles the pond (~90s a lap): far and small at the back, near and big at the front
+      const ang = t * (2 * Math.PI / 90) + 2.4, bx = PX + RX * 0.66 * Math.cos(ang), by = PY + RY * 0.6 * Math.sin(ang) - RY * 0.12;
+      const dir = -Math.sin(ang) >= 0 ? 1 : -1, s = dp(by) * 1.05;
+      boat(cx, bx, by + 22 * s, s, t * 1.6, dir, true);
+      boat(cx, bx, by, s, t * 1.6, dir, false);
+      if (now - lastWake > 900) { lastWake = now; ring(bx - dir * 75 * s, by + 8 * s, 0.38); ring(bx + dir * 80 * s, by + 4 * s, 0.22); }
+      // drops
+      drops = drops.filter(p => {
+        p.t++;
+        const f = p.t / p.fall, top = p.y - (1 - f * f) * (innerHeight * 0.3) * p.d;
+        const gr = cx.createLinearGradient(p.x, top - p.len, p.x, top);
+        gr.addColorStop(0, C.cream + '0)'); gr.addColorStop(1, C.cream + (0.8 * p.d) + ')');
+        cx.strokeStyle = gr; cx.lineWidth = 1.5 * p.d + 0.5; cx.lineCap = 'round';
+        cx.beginPath(); cx.moveTo(p.x, top - p.len); cx.lineTo(p.x, top); cx.stroke();
+        if (f >= 1) { ring(p.x, p.y, 1); return false; }
+        return true;
+      });
+      // rings
+      rings = rings.filter(r => {
+        r.age++; if (r.age < 0) return true;
+        const k = r.age / r.life; if (k >= 1) return false;
+        const e = 1 - Math.pow(1 - k, 2.4), rad = 2 + r.max * e, a = r.a * (1 - k) * (1 - k) * (0.4 + 0.6 * r.d);
+        cx.strokeStyle = C.cream + a.toFixed(3) + ')'; cx.lineWidth = (1.8 - k) * r.d + 0.4;
+        cx.beginPath(); cx.ellipse(r.x, r.y, rad, rad * TILT, 0, 0, Math.PI * 2); cx.stroke();
+        cx.strokeStyle = C.rim + (a * 0.7).toFixed(3) + ')'; cx.lineWidth = 1;
+        cx.beginPath(); cx.ellipse(r.x, r.y + 1.5, rad * 0.93, rad * 0.93 * TILT, 0, 0, Math.PI * 2); cx.stroke();
+        return true;
+      });
+      cx.restore();   // end of the pond clip
+      cx.drawImage(front, 0, 0, W, H);
+      if (flash > 0.01) { cx.fillStyle = `rgba(236,222,232,${(flash * 0.28).toFixed(3)})`; cx.fillRect(0, 0, W, H); }   // lightning lights the pond
+      weather(now, rain, storm);
+      raf = requestAnimationFrame(frame);
+    }
+    function weather(now, rain, storm) {
+      if (!rcx) return;
+      rcx.setTransform(dpr, 0, 0, dpr, 0, 0); rcx.clearRect(0, 0, RW, RHt);
+      const wind = 0.08 + rain * 0.12 + storm * 0.28, top = RHt - H;   // dx per dy; where the pond canvas starts
+      // spawn streaks
+      spawnAcc += rain * 6 + storm * 7;
+      while (spawnAcc >= 1) {
+        spawnAcc--;
+        const x = Math.random() * (RW + 200) - 100;
+        let tx, ty, n = 0; do { ty = WT + (H - WT) * Math.random(); tx = x + wind * (top + ty); } while (!inPond(tx, ty) && ++n < 3);
+        const lands = inPond(tx, ty);
+        streaks.push({ x, y: -30 - Math.random() * 200, v: 16 + rain * 8 + storm * 8 + Math.random() * 6, len: 12 + rain * 16 + storm * 14, end: lands ? top + ty : RHt + 40, py: ty, lands });
+      }
+      if (streaks.length) {
+        rcx.strokeStyle = `rgba(236,217,210,${(0.16 + 0.12 * rain + 0.1 * storm).toFixed(3)})`; rcx.lineWidth = 1; rcx.lineCap = 'round';
+        rcx.beginPath();
+        streaks = streaks.filter(p => {
+          p.y += p.v;
+          const x = p.x + wind * p.y;
+          rcx.moveTo(x, p.y); rcx.lineTo(x - wind * p.len, p.y - p.len);
+          if (p.y >= p.end) { if (p.lands) ring(x, p.py, 0.22 + storm * 0.15, 1); return false; }
+          return true;
+        });
+        rcx.stroke();
+      }
+      // lightning
+      if (storm > 0.05 && now > nextBolt) {
+        bolt = makeBolt(); flash = 1; flash2 = now + 110 + Math.random() * 90;
+        nextBolt = now + (2600 + Math.random() * 5200) * (1.4 - storm * 0.6);
+      }
+      if (flash2 && now > flash2) { flash = Math.max(flash, 0.8); flash2 = 0; }   // the second flicker
+      if (flash > 0.01) {
+        rcx.fillStyle = `rgba(236,222,232,${(flash * 0.16 * storm).toFixed(3)})`; rcx.fillRect(0, 0, RW, RHt - H);
+        if (bolt) {
+          rcx.save(); rcx.shadowColor = 'rgba(236,210,230,.9)'; rcx.shadowBlur = 18;
+          rcx.strokeStyle = `rgba(250,240,246,${flash.toFixed(3)})`; rcx.lineWidth = 2.2; rcx.lineJoin = 'round';
+          const line = pts => { rcx.beginPath(); pts.forEach(([x, y], i) => i ? rcx.lineTo(x, y) : rcx.moveTo(x, y)); rcx.stroke(); };
+          line(bolt.pts); rcx.lineWidth = 1.1; bolt.forks.forEach(line);
+          rcx.restore();
+        }
+        flash *= 0.88;
+      } else bolt = null;
+    }
+    function size() {
+      if (!cv) return;
+      dpr = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = Math.round(innerHeight * 0.62); WT = Math.round(H * 0.4);
+      RX = W * 0.47; RY = RX * TILT; PX = W / 2; PY = WT + RY;   // its far edge at WT; the near edge runs off the bottom
+      cv.width = W * dpr; cv.height = H * dpr; build();
+      if (rcv) { RW = innerWidth; RHt = innerHeight; rcv.width = RW * dpr; rcv.height = RHt * dpr; }
+    }
+    return {
+      start() {
+        if (reduceMotion()) return;
+        cv = host.querySelector('.mr-water'); if (!cv) return;
+        rcv = host.querySelector('.mr-rain'); rcx = rcv ? rcv.getContext('2d') : null; streaks = []; flash = 0; bolt = null; nextBolt = performance.now() + 1500;
+        cx = cv.getContext('2d'); on = true; rings = []; drops = []; size(); t0 = performance.now();
+        clearTimeout(timer); timer = setTimeout(drop, 900);
+        cancelAnimationFrame(raf); raf = requestAnimationFrame(frame);
+      },
+      stop() { on = false; clearTimeout(timer); cancelAnimationFrame(raf); raf = 0; rings = []; drops = []; streaks = []; cv = cx = rcv = rcx = null; },
+      weather(p) { wTarget = p; },
+      resize: size,
+      cursor(e) {
+        if (!on || !cv) return;
+        const y = e.clientY - (innerHeight - H), now = performance.now();
+        if (!inPond(e.clientX, y) || now - lastCur < 200) return;
+        lastCur = now; ring(e.clientX, y, 0.45);
+      },
+    };
+  })();
+  function reduceMotion() { return matchMedia('(prefers-reduced-motion: reduce)').matches; }
+  /* ── NINA JIRACHI · "HEARTWARE" (MOCK) ───────────────────────────────────────
+     Eric 12-07: "she's cyber and new — take the reins on the creative
+     direction, be creative with the interaction and visuals". Direction: a
+     Y2K desktop that's falling in love. Electric cyan + hot pink on near-black.
+       LEFT  · a "nina.exe" window: her photo (the one photo — Deezer) as a
+               4-tone ordered-dither pixel image. HOVER DECODES IT: wherever
+               the cursor passes, the real photo shows through, and the status
+               bar counts the signal up to 100% ("signal locked ♥").
+             · the album title in chrome type that RGB-splits when you scroll
+               fast, the date, a Y2K Pre-save button.
+       RIGHT · a wireframe 3D HEART turning slowly; it leans toward the cursor
+               and spins faster with the scroll.
+             · a terminal under it that TYPES ITSELF AS YOU SCROLL: the release
+               and the tracklist come out line by line.
+       BACK  · a neon perspective grid floor on both sides that slides as you
+               scroll; a pixel-glitter cursor trail on the sides.
+     All in the side zones; nothing behind the reviews. */
+  /* ── THE RHYTHM GAME (Nina; round 3 — Eric 12-07: "long presses and
+     upgrades, like Guitar Hero, bonus points when you activate").
+     Music: her real top track's 30s Deezer preview (not YouTube: ripping it
+     isn't allowed and an embed can't be analysed). The CHART IS BUILT FROM THE
+     SONG: decodeAudioData → low-passed + full-band energy novelty → adaptive
+     peak-pick (≥0.4s apart) → notes in lanes that never repeat; fallback 120
+     bpm over <audio> if it can't be decoded.
+       · HOLD notes: where the song leaves a gap ≥0.9s, some notes become holds;
+         keep the key down to the end — points tick while you hold, +bonus at
+         the end; let go early and the tail breaks (combo kept).
+       · HEART POWER (star power): every 3rd phrase of 6 notes glows pink —
+         hit the whole phrase to charge the meter +25%; at ≥50% press SPACE
+         (or tap the meter) to activate: ×2 on top of the combo multiplier,
+         draining 12.5%/s; the lanes flood pink.
+       · MULTIPLIER: ×1 → ×2 (10 combo) → ×3 (20) → ×4 (30); ×8 max in power.
+       · POWER-UPS: about every 22nd note is a diamond: SHIELD (the next 2
+         misses don't break the combo), WIDE (timing windows +60% for 8s),
+         FRENZY (+150 per hit for 8s).
+     Lanes ← ↓ ↑ → (arrow keys or A S W D, or tap). Windows PERFECT ≤75ms,
+     GREAT ≤140, GOOD ≤220. */
+  const GAME = (function () {
+    let cv = null, g = null, W = 0, H = 0, dpr = 1, state = 'idle', notes = [], chart = null, track = null, actx = null, buf = null, src = null, el = null, t0 = 0;
+    let score = 0, combo = 0, maxCombo = 0, J, fx = [], down = [0, 0, 0, 0], held = [false, false, false, false], raf = 0, on = false;
+    let power = 0, powerOn = false, powers = 0, shield = 0, wideUntil = 0, frenzyUntil = 0, holdsDone = 0, lastTs = 0, phraseHits = {};
+    const TRAVEL = 1.75, KEYS = ['arrowleft', 'arrowdown', 'arrowup', 'arrowright'], ALT = ['a', 's', 'w', 'd'], GLYPH = ['←', '↓', '↑', '→'];
+    const LC = ['#ff3df2', '#2ee9ff', '#2434ff', '#9b5cff'], PU = { S: 'SHIELD', W: 'WIDE', F: 'FRENZY' };
+    function onsets(b) {
+      const sr = b.sampleRate, d = b.getChannelData(0), hop = 512, n = Math.floor(d.length / hop), lo = new Float32Array(n), all = new Float32Array(n);
+      const a = 1 - Math.exp(-2 * Math.PI * 160 / sr); let y = 0;
+      for (let i = 0; i < n; i++) { let sl = 0, sa = 0; for (let k = 0; k < hop; k++) { const x = d[i * hop + k]; y += a * (x - y); sl += y * y; sa += x * x; } lo[i] = Math.sqrt(sl / hop); all[i] = Math.sqrt(sa / hop); }
+      const nov = new Float32Array(n);
+      for (let i = 1; i < n; i++) nov[i] = Math.max(0, lo[i] - lo[i - 1]) * 2 + Math.max(0, all[i] - all[i - 1]);
+      const out = [], W8 = 22; let last = -1;
+      for (let i = W8; i < n - W8; i++) {
+        let m = 0; for (let k = i - W8; k <= i + W8; k++) m += nov[k]; m /= (2 * W8 + 1);
+        const t = i * hop / sr;
+        if (nov[i] > m * 1.9 + 0.005 && nov[i] >= nov[i - 1] && nov[i] >= nov[i + 1] && t - last > 0.4) { out.push(t); last = t; }
+      }
+      return out;
+    }
+    function lanes(times) {
+      let prev = -1; const r = SD.rand('njlanes');
+      const ts = times.filter(t => t > 1.0 && t < 29.3);
+      return ts.map((t, i) => {
+        let l; do { l = Math.floor(r() * 4); } while (l === prev); prev = l;
+        const gap = (ts[i + 1] || 30) - t, n = { t, l, hit: 0, d: 0, star: 0, pu: null, ph: Math.floor(i / 6) };
+        if (gap >= 0.75 && r() < 0.7) n.d = Math.min(1.6, gap - 0.3);               // a hold
+        if (n.ph % 3 === 2 && t > 3) n.star = 1;                                    // a Heart Power phrase
+        if (!n.d && !n.star && i % 22 === 11) n.pu = 'SWF'[Math.floor(r() * 3)];    // a power-up
+        return n;
+      });
+    }
+    /* BEAT-GRID CHART (round 4, Eric 12-07: "the game isn't really to the
+       music — is there some procedural thing for this?"). Yes: the standard
+       beat-tracking recipe (Scheirer / Ellis; what aubio, essentia.js and
+       web-audio-beat-detector do, written out here):
+         1. an onset-strength envelope (low band + high band energy rises)
+         2. TEMPO = the lag where that envelope best repeats (autocorrelation
+            over 70–180 bpm, gently favouring ~120)
+         3. PHASE = the offset that lands the most strength on the grid
+         4. notes go ON THE BEATS where the music is actually hitting, plus
+            half-beats only where it hits hard; kick-heavy hits go to the left
+            lanes, bright hits (snares, hats) to the right; a beat that's
+            followed by quiet beats but still sounding becomes a hold. */
+    function beatChart(b) {
+      const sr = b.sampleRate, d = b.getChannelData(0), hop = 512, n = Math.floor(d.length / hop), fps = sr / hop;
+      const lo = new Float32Array(n), hi = new Float32Array(n), rms = new Float32Array(n);
+      const a = 1 - Math.exp(-2 * Math.PI * 150 / sr); let y = 0;
+      for (let i = 0; i < n; i++) { let sl = 0, sh = 0, sa = 0; for (let k = 0; k < hop; k++) { const x = d[i * hop + k]; y += a * (x - y); sl += y * y; sh += (x - y) * (x - y); sa += x * x; } lo[i] = Math.sqrt(sl / hop); hi[i] = Math.sqrt(sh / hop); rms[i] = Math.sqrt(sa / hop); }
+      const nLo = new Float32Array(n), nHi = new Float32Array(n), nov = new Float32Array(n);
+      for (let i = 1; i < n; i++) { nLo[i] = Math.max(0, lo[i] - lo[i - 1]); nHi[i] = Math.max(0, hi[i] - hi[i - 1]); nov[i] = nLo[i] * 1.5 + nHi[i]; }
+      // tempo by autocorrelation
+      let bestL = 0, bestV = -1;
+      const Lmin = Math.floor(fps * 60 / 180), Lmax = Math.ceil(fps * 60 / 70);
+      const ac = L => { let s = 0; for (let i = 0; i + L < n; i++) s += nov[i] * nov[i + L]; return s; };
+      for (let L = Lmin; L <= Lmax; L++) { const bpm = 60 * fps / L, w = Math.exp(-0.5 * Math.pow(Math.log2(bpm / 120) / 1.0, 2)), v = ac(L) * w; if (v > bestV) { bestV = v; bestL = L; } }
+      const v0 = ac(bestL - 1), v1 = ac(bestL), v2 = ac(bestL + 1), den = v0 - 2 * v1 + v2;
+      const P = bestL + (den ? 0.5 * (v0 - v2) / den : 0);                       // beat period in frames (sub-frame)
+      // phase
+      const at = f => { const i = Math.round(f); let m = 0; for (let k = i - 2; k <= i + 2; k++) if (k >= 0 && k < n) m = Math.max(m, nov[k]); return m; };
+      let bestPh = 0, bestS = -1;
+      for (let ph = 0; ph < P; ph += 0.5) { let s = 0; for (let f = ph; f < n; f += P) s += at(f); if (s > bestS) { bestS = s; bestPh = ph; } }
+      // strength scale: the 90th percentile of the envelope
+      const sorted = Array.from(nov).sort((x, y) => x - y), p90 = sorted[Math.floor(sorted.length * 0.9)] || 1, rmsMed = Array.from(rms).sort((x, y) => x - y)[Math.floor(n / 2)];
+      const S = f => at(f) / p90;
+      // snap a grid point to the strongest hit within ±4 frames (~45ms): tempo error doesn't drift
+      const snap = f => { const i = Math.round(f); let bi = i, bv = -1; for (let k = i - 4; k <= i + 4; k++) if (k >= 0 && k < n && nov[k] > bv) { bv = nov[k]; bi = k; } return bv > p90 * 0.25 ? bi : f; };
+      const out = [];
+      for (let f0 = bestPh; f0 < n; f0 += P) {
+        const f = snap(f0), t = f / fps;
+        if (t < 1.0 || t > 29.3) continue;
+        if (S(f) > 0.3) out.push({ f, t, lowish: at(f) && nLo[Math.round(f)] * 1.5 >= nHi[Math.round(f)] });
+        const h = snap(f0 + P / 2), th = h / fps;
+        if (th < 29.3 && S(h) > 0.95) out.push({ f: h, t: th, lowish: nLo[Math.round(h)] * 1.5 >= nHi[Math.round(h)] });
+      }
+      out.sort((x, y) => x.t - y.t);
+      // lanes + holds + stars + power-ups
+      const r = SD.rand('njbeat'); let prev = -1;
+      const beatSec = P / fps;
+      return out.map((o, i) => {
+        const pair = o.lowish ? [0, 1] : [2, 3];
+        let l = pair[r() < 0.5 ? 0 : 1]; if (l === prev) l = pair[0] === l ? pair[1] : pair[0]; prev = l;
+        const next = out[i + 1], gap = (next ? next.t : 30) - o.t;
+        const n2 = { t: o.t, l, hit: 0, d: 0, star: 0, pu: null, ph: Math.floor(i / 6) };
+        // a hold where the next hit is ≥1.5 beats away but the sound carries on
+        if (gap >= beatSec * 1.5) { let sus = 0, c = 0; for (let f = o.f + 2; f < o.f + P * 1.2 && f < n; f++) { sus += rms[Math.round(f)]; c++; } if (c && sus / c > rmsMed * 0.9) n2.d = Math.min(1.8, gap - beatSec * 0.5); }
+        if (n2.ph % 3 === 2 && o.t > 3) n2.star = 1;
+        if (!n2.d && !n2.star && i % 22 === 11) n2.pu = 'SWF'[Math.floor(r() * 3)];
+        return n2;
+      });
+    }
+    async function prepare() {
+      const r = await SD.dz('search/artist?limit=1&q=' + encodeURIComponent('nina jirachi'));
+      const a = r && r.data && r.data[0]; if (!a) return;
+      const top = await SD.dz('artist/' + a.id + '/top?limit=10');
+      const tr = ((top && top.data) || []).find(x => x.preview); if (!tr) return;
+      track = { title: tr.title_short || tr.title, preview: tr.preview };
+      try {
+        actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+        const ab = await (await fetch(track.preview)).arrayBuffer();
+        buf = await actx.decodeAudioData(ab);
+        chart = beatChart(buf);
+        if (chart.length < 12) chart = lanes(onsets(buf));   // a song with no clear beat: fall back to raw onsets
+      } catch (e) {
+        buf = null; const ts = []; for (let t = 1.5; t < 29; t += 0.5) ts.push(t);
+        chart = lanes(ts);
+      }
+      paint(performance.now());
+    }
+    const now = () => buf && actx ? actx.currentTime - t0 - (actx.outputLatency || actx.baseLatency || 0) : (el ? el.currentTime : 0);   // judge against what you HEAR (minus output latency)
+    const mult = () => (combo >= 30 ? 4 : combo >= 20 ? 3 : combo >= 10 ? 2 : 1) * (powerOn ? 2 : 1);
+    function start() {
+      if (!chart) return;
+      if (SD.player && SD.player.playing) SD.player.pause();
+      notes = chart.map(n => ({ ...n, hit: 0, holding: false, broken: false, done: false }));
+      score = combo = maxCombo = 0; J = { p: 0, g: 0, o: 0, m: 0 }; fx = []; power = 0; powerOn = false; powers = 0; shield = 0; wideUntil = frenzyUntil = 0; holdsDone = 0; phraseHits = {};
+      if (buf) { actx.resume(); src = actx.createBufferSource(); src.buffer = buf; src.connect(actx.destination); t0 = actx.currentTime + 1.6; src.start(t0); src.onended = () => { if (state === 'play') finish(); }; }
+      else { el = new Audio(track.preview); el.play(); el.onended = () => { if (state === 'play') finish(); }; }
+      state = 'play'; lastTs = performance.now(); loop();
+    }
+    function finish() { state = 'done'; powerOn = false; try { src && src.stop(); } catch (e) {} if (el) el.pause(); paint(performance.now()); }
+    function pop(l, text, col) { fx.push({ l, text, col, t: performance.now() }); }
+    function activate() {
+      if (state !== 'play' || powerOn || power < 0.5) return;
+      powerOn = true; powers++; pop(-1, 'HEART POWER ×2', '#ff3df2');
+    }
+    function press(l) {
+      if (state !== 'play') return;
+      down[l] = performance.now(); held[l] = true;
+      const T = now(), wide = T < wideUntil ? 1.6 : 1;
+      let best = null, bd = 0.22 * wide;
+      notes.forEach(n => { if (!n.hit && n.l === l && Math.abs(n.t - T) < bd) { bd = Math.abs(n.t - T); best = n; } });
+      if (!best) return;
+      const k = bd <= 0.075 * wide ? 'p' : bd <= 0.14 * wide ? 'g' : 'o';
+      best.hit = 1; J[k]++; combo++; maxCombo = Math.max(maxCombo, combo);
+      score += (({ p: 300, g: 200, o: 100 })[k] + (T < frenzyUntil ? 150 : 0)) * mult();
+      pop(l, ({ p: 'PERFECT', g: 'GREAT', o: 'GOOD' })[k], k === 'p' ? '#ff3df2' : '#2434ff');
+      if (best.d) best.holding = true;
+      if (best.pu) {
+        if (best.pu === 'S') shield = 2; if (best.pu === 'W') wideUntil = T + 8; if (best.pu === 'F') frenzyUntil = T + 8;
+        pop(l, PU[best.pu] + '!', '#e0a100');
+      }
+      if (best.star) {
+        const ph = best.ph, all = notes.filter(n => n.ph === ph && n.star);
+        if (all.every(n => n.hit === 1)) { power = Math.min(1, power + 0.25); pop(-1, 'HEART POWER +25%', '#ff3df2'); }
+      }
+    }
+    function release(l) { held[l] = false; }
+    function update(ts) {
+      const dt = Math.min(0.05, (ts - lastTs) / 1000); lastTs = ts;
+      const T = now();
+      if (powerOn) { power -= 0.125 * dt; if (power <= 0) { power = 0; powerOn = false; } }
+      notes.forEach(n => {
+        // missed heads
+        if (!n.hit && T - n.t > 0.22 * (T < wideUntil ? 1.6 : 1)) {
+          n.hit = -1; J.m++;
+          if (shield > 0) { shield--; pop(n.l, 'SHIELDED', '#e0a100'); } else { combo = 0; pop(n.l, 'MISS', '#7a7f99'); }
+        }
+        // holds in progress
+        if (n.holding && !n.done) {
+          if (!held[n.l] && T < n.t + n.d - 0.12) { n.holding = false; n.broken = true; pop(n.l, 'DROPPED', '#7a7f99'); }
+          else if (T >= n.t + n.d) { n.done = true; n.holding = false; holdsDone++; score += 150 * mult(); pop(n.l, 'HOLD +' + 150 * mult(), '#2ee9ff'); }
+          else score += 120 * dt * mult();
+        }
+      });
+    }
+    function rr(x, y, w, h, r) { g.beginPath(); if (g.roundRect) g.roundRect(x, y, w, h, r); else g.rect(x, y, w, h); }
+    function paint(ts) {
+      if (!g) return;
+      g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+      const lw = W / 4, top = 34, hitY = H - 54, T = state === 'play' ? now() : 0, yOf = t => hitY - (t - T) / TRAVEL * (hitY - top);
+      // lanes (pink flood while Heart Power is on)
+      for (let i = 0; i < 4; i++) {
+        const lit = Math.max(0, 1 - (ts - down[i]) / 160) + (held[i] ? 0.3 : 0);
+        const gr = g.createLinearGradient(0, top, 0, H);
+        gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(1, powerOn ? `rgba(255,61,242,${(0.22 + 0.25 * lit).toFixed(3)})` : `rgba(46,233,255,${(0.08 + 0.25 * lit).toFixed(3)})`);
+        g.fillStyle = gr; g.fillRect(i * lw + 1, top, lw - 2, H - top);
+        g.fillStyle = 'rgba(12,18,51,.08)'; g.fillRect(i * lw, top, 1, H - top);
+      }
+      // hit line
+      if (powerOn) { const hg = g.createLinearGradient(0, 0, W, 0); ['#ff3df2', '#2ee9ff', '#2434ff', '#ff3df2'].forEach((c, k) => hg.addColorStop(((k / 3) + ts / 2000) % 1, c)); g.fillStyle = hg; }
+      else g.fillStyle = '#ff3df2';
+      g.shadowColor = '#ff3df2'; g.shadowBlur = powerOn ? 20 : 12; g.fillRect(0, hitY - 1.5, W, 3); g.shadowBlur = 0;
+      g.textAlign = 'center';
+      GLYPH.forEach((k, i) => { g.fillStyle = held[i] ? '#e0249f' : 'rgba(12,18,51,.5)'; g.font = '600 16px "DM Mono", ui-monospace, monospace'; g.fillText(k, i * lw + lw / 2, H - 18); });
+      if (state === 'play') {
+        // notes (tails first, then heads)
+        notes.forEach(n => {
+          if (!n.d || n.done || n.hit === -1) return;
+          const y1 = Math.min(hitY, yOf(n.t)), y2 = Math.max(top, yOf(n.t + n.d)); if (y1 < top) return;
+          const x = n.l * lw + lw * 0.32, w = lw * 0.36;
+          g.fillStyle = n.broken ? 'rgba(122,127,153,.35)' : n.holding ? LC[n.l] : LC[n.l] + '88';
+          if (n.holding) { g.shadowColor = LC[n.l]; g.shadowBlur = 14; }
+          rr(x, y2, w, Math.max(0, (n.holding ? hitY : y1) - y2), w / 2); g.fill(); g.shadowBlur = 0;
+        });
+        notes.forEach(n => {
+          if (n.hit) return;
+          const y = yOf(n.t); if (y < top - 10 || y > H) return;
+          const x = n.l * lw + 6, w = lw - 12, cxl = n.l * lw + lw / 2;
+          if (n.pu) {   // a diamond power-up
+            g.fillStyle = '#ffd34d'; g.shadowColor = '#ffb800'; g.shadowBlur = 12;
+            g.beginPath(); g.moveTo(cxl, y - 11); g.lineTo(cxl + 11, y); g.lineTo(cxl, y + 11); g.lineTo(cxl - 11, y); g.closePath(); g.fill(); g.shadowBlur = 0;
+            g.fillStyle = '#0c1233'; g.font = '700 10px "DM Mono", ui-monospace, monospace'; g.fillText(n.pu, cxl, y + 3.5);
+            return;
+          }
+          g.fillStyle = n.star ? '#ffffff' : LC[n.l]; g.shadowColor = n.star ? '#ff3df2' : LC[n.l]; g.shadowBlur = n.star ? 16 : 10;
+          rr(x, y - 7, w, 14, 7); g.fill(); g.shadowBlur = 0;
+          if (n.star) { g.strokeStyle = '#ff3df2'; g.lineWidth = 2; rr(x, y - 7, w, 14, 7); g.stroke(); g.fillStyle = '#ff3df2'; g.font = '700 10px "DM Mono", ui-monospace, monospace'; g.fillText('♥', cxl, y + 3.5); }
+        });
+        // pops
+        fx = fx.filter(f => ts - f.t < 650);
+        fx.forEach(f => { const a = 1 - (ts - f.t) / 650; g.globalAlpha = a; g.fillStyle = f.col; g.font = f.l < 0 ? '700 13px "DM Mono", ui-monospace, monospace' : '600 10.5px "DM Mono", ui-monospace, monospace'; g.fillText(f.text, f.l < 0 ? W / 2 : f.l * lw + lw / 2, (f.l < 0 ? H * 0.5 : hitY - 18) - (1 - a) * 16); g.globalAlpha = 1; });
+        // combo
+        if (combo > 2) { g.fillStyle = 'rgba(12,18,51,.85)'; g.font = '600 32px "DM Mono", ui-monospace, monospace'; g.fillText(combo, W / 2, H * 0.36); g.font = '500 10px "DM Mono", ui-monospace, monospace'; g.fillStyle = 'rgba(12,18,51,.5)'; g.fillText('COMBO', W / 2, H * 0.36 + 15); }
+        // HUD: progress, score, multiplier, power meter, boons
+        g.fillStyle = 'rgba(12,18,51,.1)'; g.fillRect(0, 0, W, 3); g.fillStyle = '#2ee9ff'; g.fillRect(0, 0, W * Math.max(0, Math.min(1, T / 30)), 3);
+        g.textAlign = 'left'; g.fillStyle = 'rgba(12,18,51,.85)'; g.font = '600 13px "DM Mono", ui-monospace, monospace'; g.fillText(String(Math.round(score)).padStart(7, '0'), 8, 21);
+        const m = mult(); g.textAlign = 'right'; g.fillStyle = powerOn ? '#ff3df2' : '#2434ff'; g.font = '700 14px "DM Mono", ui-monospace, monospace'; g.fillText('×' + m, W - 8, 21);
+        // the Heart Power meter (tap it, or SPACE)
+        const mx = W / 2 - 46, mw = 92; g.fillStyle = 'rgba(12,18,51,.1)'; rr(mx, 12, mw, 8, 4); g.fill();
+        g.fillStyle = powerOn ? '#ff3df2' : power >= 0.5 ? '#e0249f' : '#f39ad6'; rr(mx, 12, mw * power, 8, 4); g.fill();
+        g.fillStyle = 'rgba(12,18,51,.5)'; g.fillRect(mx + mw / 2, 10, 1, 12);
+        if (power >= 0.5 && !powerOn && (ts / 300 | 0) % 2) { g.textAlign = 'center'; g.fillStyle = '#e0249f'; g.font = '600 9px "DM Mono", ui-monospace, monospace'; g.fillText('SPACE ♥', W / 2, 31); }
+        const boons = [shield ? 'SHIELD×' + shield : '', T < wideUntil ? 'WIDE' : '', T < frenzyUntil ? 'FRENZY' : ''].filter(Boolean).join(' · ');
+        if (boons) { g.textAlign = 'left'; g.fillStyle = '#c08a00'; g.font = '600 9px "DM Mono", ui-monospace, monospace'; g.fillText(boons, 8, 31); }
+      } else {
+        g.textAlign = 'center'; g.fillStyle = 'rgba(12,18,51,.85)';
+        if (state === 'done') {
+          const tot = J.p + J.g + J.o + J.m || 1, acc = Math.round((J.p + J.g * 0.7 + J.o * 0.4) / tot * 100);
+          g.font = '600 30px "DM Mono", ui-monospace, monospace'; g.fillText(String(Math.round(score)), W / 2, H * 0.28);
+          g.font = '500 11px "DM Mono", ui-monospace, monospace'; g.fillStyle = 'rgba(12,18,51,.6)';
+          g.fillText(`${acc}% · max combo ${maxCombo}`, W / 2, H * 0.28 + 22);
+          g.fillText(`perfect ${J.p}  great ${J.g}  good ${J.o}  miss ${J.m}`, W / 2, H * 0.28 + 40);
+          g.fillText(`holds ${holdsDone} · heart power ×${powers}`, W / 2, H * 0.28 + 58);
+          g.fillStyle = '#e0249f'; g.fillText('tap to play again', W / 2, H * 0.28 + 84);
+        } else {
+          g.font = '600 15px "DM Mono", ui-monospace, monospace'; g.fillText(chart ? 'tap to play' : 'loading the song…', W / 2, H * 0.26);
+          g.font = '500 10.5px "DM Mono", ui-monospace, monospace'; g.fillStyle = 'rgba(12,18,51,.6)';
+          if (track) g.fillText('♪ ' + track.title, W / 2, H * 0.26 + 20);
+          ['← ↓ ↑ →  or  A S W D', 'hold the long notes', '♥ notes charge HEART POWER', 'SPACE to activate · ×2', '◆ power-ups: shield / wide / frenzy'].forEach((l, i) => g.fillText(l, W / 2, H * 0.26 + 46 + i * 16));
+        }
+      }
+      g.textAlign = 'left';
+    }
+    function loop(ts) { raf = 0; if (!on) return; ts = ts || performance.now(); if (state === 'play') update(ts); paint(ts); if (state === 'play') raf = requestAnimationFrame(loop); }
+    function size() {
+      if (!cv) return; dpr = Math.min(2, devicePixelRatio || 1); W = cv.clientWidth; H = cv.clientHeight;
+      cv.width = W * dpr; cv.height = H * dpr; paint(performance.now());
+    }
+    const laneOf = e => { const key = e.key.toLowerCase(); let l = KEYS.indexOf(key); if (l < 0) l = ALT.indexOf(key); return l; };
+    addEventListener('keydown', e => {
+      if (!on || state !== 'play' || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) return;
+      if (e.key === ' ') { e.preventDefault(); activate(); return; }
+      const l = laneOf(e); if (l < 0) return;
+      e.preventDefault(); if (!e.repeat) press(l);
+    });
+    addEventListener('keyup', e => { if (!on) return; const l = laneOf(e); if (l >= 0) release(l); });
+    return {
+      mount(c) {
+        cv = c; g = cv.getContext('2d'); on = true; state = 'idle'; size();
+        const lane = e => { const r = cv.getBoundingClientRect(); return { l: Math.max(0, Math.min(3, Math.floor((e.clientX - r.left) / (r.width / 4)))), y: e.clientY - r.top, x: e.clientX - r.left, w: r.width }; };
+        cv.addEventListener('pointerdown', e => {
+          if (state !== 'play') { if (chart) start(); return; }
+          const p = lane(e);
+          if (p.y < 26 && Math.abs(p.x - p.w / 2) < 50) { activate(); return; }   // tap the meter
+          cv.setPointerCapture(e.pointerId); cv._lane = p.l; press(p.l);
+        });
+        const up = () => { if (cv && cv._lane != null) { release(cv._lane); cv._lane = null; } };
+        cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+        prepare();
+      },
+      stop() { on = false; cancelAnimationFrame(raf); try { src && src.stop(); } catch (e) {} if (el) el.pause(); el = null; state = 'idle'; cv = g = null; },
+      resize: size,
+    };
+  })();
+  addEventListener('resize', () => GAME.resize());
+
+  /* ── AEROSMITH · "NIGHT TRAIN TO BOSTON" (MOCK) — round 2 ───────────────────
+     Eric 12-07: "the all-access is cool — make it a real ID with a realistic
+     cord; lose the cheesy lights; the logo on the left, then a paper-like
+     background you can press-and-hold to RIP, realistically, with promo art
+     for the new album behind it; drop the turntable and use the paper on the
+     right too; rock-band stencil type for titles".
+       · LOGO      an original winged emblem around a stencil wordmark (the
+                   band's real logo is their trademark — swap the file in later)
+       · PAPER     a wall of paper on each side (`PAPER(el)`): fibre texture,
+                   speckle, creases. Hold + drag tears a strip along the drag:
+                   the hole gets a ragged, white, fibrous edge with a shadow, and
+                   each torn piece is cut out of the texture and FALLS — turning,
+                   curling (scaleX), fading. Tear most of it and the rest drops.
+                   Behind it: promo art (the Deezer band photo, duotone, with
+                   stencil titles).
+       · LANYARD   a VERLET ROPE (16 points, fixed length, gravity, damping) from
+                   the top of the right side, drawn as a woven printed strap with
+                   a metal swivel clip; the pass hangs on the end and follows the
+                   last segment. The scroll swings it; grab the pass to drag. */
+  /* ── THE PAPER WALLS (Aerosmith, round 3 — Eric 12-07: "realistic paper
+     texture from online; not slips but covering the whole thing minus the
+     middle; a CLOTH SIM effect"). Each side is one sheet of real paper (the
+     CC0 scan ambientCG Paper003, tinted to aged poster cream →
+     images/mk/aero-paper.jpg) pasted over the whole side zone, top to bottom.
+     The sheet is a TEARABLE CLOTH: a grid of verlet points (every 18px) joined
+     by links, pinned all round its edge like paste on a wall. Press and hold
+     to grab the paper under the cursor and pull: it stretches and folds, and a
+     link pulled past 2.4× its length SNAPS — so it rips along the stress,
+     flaps sag and swing under gravity and loose pieces drop away, showing the
+     promo art behind. The logo and the stencil titles are printed INTO the
+     paper's texture (multiply), so they tear with it. WebGL: one textured mesh
+     per side (+ a soft shadow pass), triangles dropped as their links break. */
+  function CLOTH(wrap, seed, print) {
+    const cv = wrap.querySelector('canvas.ae-cloth');
+    const gl = cv.getContext('webgl', { premultipliedAlpha: true, alpha: true, antialias: true });
+    if (!gl) return { size() {}, stop() {} };
+    const VS = 'attribute vec2 p;attribute vec2 uv;attribute float s;uniform vec2 res;uniform vec2 off;varying vec2 v;varying float sh;void main(){vec2 q=(p+off)/res*2.0-1.0;gl_Position=vec4(q.x,-q.y,0,1);v=uv;sh=s;}';
+    const FS = 'precision mediump float;uniform sampler2D t;uniform float shadow;varying vec2 v;varying float sh;void main(){vec4 c=texture2D(t,v);if(shadow>0.5){gl_FragColor=vec4(0.0,0.0,0.0,0.32);}else{gl_FragColor=vec4(c.rgb*sh,1.0);}}';
+    const sh = (type, src) => { const o = gl.createShader(type); gl.shaderSource(o, src); gl.compileShader(o); return o; };
+    const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(pr); gl.useProgram(pr);
+    const loc = { p: gl.getAttribLocation(pr, 'p'), uv: gl.getAttribLocation(pr, 'uv'), s: gl.getAttribLocation(pr, 's'), res: gl.getUniformLocation(pr, 'res'), off: gl.getUniformLocation(pr, 'off'), shadow: gl.getUniformLocation(pr, 'shadow') };
+    const bP = gl.createBuffer(), bU = gl.createBuffer(), bS = gl.createBuffer(), bI = gl.createBuffer(), tex = gl.createTexture();
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    let W = 0, H = 0, C = 0, Rw = 0, P, PP, REST, pin, glue, link, LR, nIdx = 0, dirty = true, raf = 0, alive = true, grab = null, mouse = null, idle = 0;
+    const SP = 18, GR = 14, TEAR = 1.6;   // paper barely stretches before it gives (1.35×; tested: a 200px pull rips a chunk free)
+    const idx = (i, j) => j * C + i;
+    function build() {
+      W = cv.clientWidth; H = cv.clientHeight; if (!W || !H) return;
+      const dpr = Math.min(2, devicePixelRatio || 1); cv.width = W * dpr; cv.height = H * dpr; gl.viewport(0, 0, cv.width, cv.height);
+      C = Math.ceil(W / SP) + 1; Rw = Math.ceil(H / SP) + 1; const n = C * Rw;
+      P = new Float32Array(n * 2); PP = new Float32Array(n * 2); REST = new Float32Array(n * 2); pin = new Uint8Array(n);
+      glue = new Uint8Array(n).fill(1);   // PASTE: every point is stuck flat to the wall until it's peeled (grabbed, stretched next to, or torn)
+      const UV = new Float32Array(n * 2);
+      for (let j = 0; j < Rw; j++) for (let i = 0; i < C; i++) {
+        const k = idx(i, j), x = Math.min(W, i * SP), y = Math.min(H, j * SP);
+        P[k * 2] = PP[k * 2] = REST[k * 2] = x; P[k * 2 + 1] = PP[k * 2 + 1] = REST[k * 2 + 1] = y;
+        UV[k * 2] = x / W; UV[k * 2 + 1] = y / H;
+        pin[k] = (i === 0 || j === 0 || i === C - 1 || j === Rw - 1) ? 1 : 0;   // pasted all round the edge
+      }
+      // links: right and down neighbours
+      const L = []; for (let j = 0; j < Rw; j++) for (let i = 0; i < C; i++) { if (i < C - 1) L.push(idx(i, j), idx(i + 1, j)); if (j < Rw - 1) L.push(idx(i, j), idx(i, j + 1)); }
+      link = new Int32Array(L); LR = new Float32Array(L.length / 2); const ok = new Uint8Array(L.length / 2).fill(1); link.ok = ok;
+      for (let m = 0; m < LR.length; m++) { const a = link[m * 2], b = link[m * 2 + 1]; LR[m] = Math.hypot(REST[b * 2] - REST[a * 2], REST[b * 2 + 1] - REST[a * 2 + 1]); }
+      // which link joins (a, b)? (for triangle survival)
+      const map = new Map(); for (let m = 0; m < LR.length; m++) map.set(link[m * 2] + ',' + link[m * 2 + 1], m); link.map = map;
+      gl.bindBuffer(gl.ARRAY_BUFFER, bU); gl.bufferData(gl.ARRAY_BUFFER, UV, gl.STATIC_DRAW);
+      dirty = true; paintTexture(); frame();
+    }
+    async function paintTexture() {
+      const c = document.createElement('canvas'), dpr = Math.min(2, devicePixelRatio || 1);
+      c.width = Math.min(2048, Math.round(W * dpr)); c.height = Math.min(4096, Math.round(H * dpr)); const g = c.getContext('2d'); g.scale(c.width / W, c.height / H);
+      const img = await AERO_IMG('images/mk/aero-paper.jpg');
+      const T = 640; for (let y = 0; y < H; y += T) for (let x = 0; x < W; x += T) g.drawImage(img, x, y, T, T);   // the scan, tiled
+      try { await document.fonts.load('40px "Saira Stencil One"'); } catch (e) {}
+      g.globalCompositeOperation = 'multiply'; await print(g, W, H); g.globalCompositeOperation = 'source-over';
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      wrap.classList.add('is-ready'); frame();
+    }
+    const L2 = (a, b) => link.map.get(a + ',' + b);
+    function indices() {
+      const I = [];
+      for (let j = 0; j < Rw - 1; j++) for (let i = 0; i < C - 1; i++) {
+        const a = idx(i, j), b = idx(i + 1, j), c = idx(i, j + 1), d = idx(i + 1, j + 1);
+        if (link.ok[L2(a, b)] && link.ok[L2(a, c)]) I.push(a, b, c);
+        if (link.ok[L2(b, d)] && link.ok[L2(c, d)]) I.push(b, d, c);
+      }
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, bI); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(I), gl.DYNAMIC_DRAW); nIdx = I.length; dirty = false;
+    }
+    function sim() {
+      const n = P.length / 2; let energy = 0;
+      for (let k = 0; k < n; k++) {
+        if (pin[k] || glue[k]) continue;
+        const x = P[k * 2], y = P[k * 2 + 1], vx = (x - PP[k * 2]) * 0.97, vy = (y - PP[k * 2 + 1]) * 0.97;
+        PP[k * 2] = x; PP[k * 2 + 1] = y;
+        if (y > H + 400) continue;                                    // long gone: stop working on it
+        P[k * 2] = x + vx; P[k * 2 + 1] = y + vy + 0.32;               // gravity
+        energy += vx * vx + vy * vy;
+      }
+      if (grab && mouse) grab.forEach(([k, ox, oy]) => { P[k * 2] += (mouse[0] + ox - P[k * 2]) * 0.5; P[k * 2 + 1] += (mouse[1] + oy - P[k * 2 + 1]) * 0.5; });
+      for (let it = 0; it < 5; it++) {
+        for (let m = 0; m < LR.length; m++) {
+          if (!link.ok[m]) continue;
+          const a = link[m * 2], b = link[m * 2 + 1], dx = P[b * 2] - P[a * 2], dy = P[b * 2 + 1] - P[a * 2 + 1], d = Math.hypot(dx, dy) || 0.0001;
+          if (d > LR[m] * TEAR) { link.ok[m] = 0; dirty = true; glue[a] = glue[b] = 0; continue; }   // SNAP — and both ends come loose
+          if (d > LR[m] * 1.03) { glue[a] = glue[b] = 0; }                                       // the peel spreads to anything being pulled on
+          const f = (d - LR[m]) / d * 0.5, pa = pin[a] || glue[a], pb = pin[b] || glue[b];
+          if (pa && pb) continue;
+          const wa = pa ? 0 : pb ? 1 : 0.5, wb = pb ? 0 : pa ? 1 : 0.5;
+          P[a * 2] += dx * f * 2 * wa; P[a * 2 + 1] += dy * f * 2 * wa; P[b * 2] -= dx * f * 2 * wb; P[b * 2 + 1] -= dy * f * 2 * wb;
+        }
+      }
+      return energy;
+    }
+    function draw() {
+      if (dirty) indices();
+      // per-point shade: paper lifted off the wall darkens a little (and its folds catch less light)
+      const n = P.length / 2, S = new Float32Array(n);
+      for (let k = 0; k < n; k++) { const d = Math.hypot(P[k * 2] - REST[k * 2], P[k * 2 + 1] - REST[k * 2 + 1]); S[k] = 1 - Math.min(0.38, d / 260); }
+      gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.uniform2f(loc.res, W, H);
+      gl.bindBuffer(gl.ARRAY_BUFFER, bP); gl.bufferData(gl.ARRAY_BUFFER, P, gl.DYNAMIC_DRAW); gl.enableVertexAttribArray(loc.p); gl.vertexAttribPointer(loc.p, 2, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, bU); gl.enableVertexAttribArray(loc.uv); gl.vertexAttribPointer(loc.uv, 2, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, bS); gl.bufferData(gl.ARRAY_BUFFER, S, gl.DYNAMIC_DRAW); gl.enableVertexAttribArray(loc.s); gl.vertexAttribPointer(loc.s, 1, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, bI);
+      gl.uniform1f(loc.shadow, 1); gl.uniform2f(loc.off, 3, 6); gl.drawElements(gl.TRIANGLES, nIdx, gl.UNSIGNED_SHORT, 0);   // the shadow it casts
+      gl.uniform1f(loc.shadow, 0); gl.uniform2f(loc.off, 0, 0); gl.drawElements(gl.TRIANGLES, nIdx, gl.UNSIGNED_SHORT, 0);
+    }
+    function frame() { if (!raf && alive) raf = requestAnimationFrame(step); }
+    function step() {
+      raf = 0; if (!alive || !P) return;
+      const e = sim(); draw();
+      idle = (e < 0.02 && !grab) ? idle + 1 : 0;
+      if (idle < 30) frame();                                          // sleeps once everything's still
+    }
+    const at = ev => { const r = cv.getBoundingClientRect(); return [ev.clientX - r.left, ev.clientY - r.top]; };
+    /* RIPPING (round 4: pulling points only plucked coin-sized holes). Press
+       and drag = the paper RIPS ALONG YOUR PATH: every link the cursor's path
+       crosses snaps (the path wobbles a little, like a real tear), and the paper
+       either side of the rip comes unstuck from the wall, so the flaps peel
+       and droop under gravity; a piece cut free all round falls away. */
+    const R = SD.rand('rip' + seed);
+    const cross = (ax, ay, bx, by, cx, cy, dx, dy) => { const d = (bx - ax) * (dy - cy) - (by - ay) * (dx - cx); if (!d) return false; const t = ((cx - ax) * (dy - cy) - (cy - ay) * (dx - cx)) / d, u = ((cx - ax) * (by - ay) - (cy - ay) * (bx - ax)) / d; return t >= 0 && t <= 1 && u >= 0 && u <= 1; };
+    let last = null;
+    function rip(a, b) {
+      const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 6)); let p = a;
+      for (let s2 = 1; s2 <= n; s2++) {   // the path in short wobbly steps
+        const t = s2 / n, q = [a[0] + (b[0] - a[0]) * t + (R() - 0.5) * 5, a[1] + (b[1] - a[1]) * t + (R() - 0.5) * 5];
+        const x0 = Math.min(p[0], q[0]) - SP, x1 = Math.max(p[0], q[0]) + SP, y0 = Math.min(p[1], q[1]) - SP, y1 = Math.max(p[1], q[1]) + SP;
+        for (let m = 0; m < LR.length; m++) {
+          if (!link.ok[m]) continue;
+          const u = link[m * 2], v = link[m * 2 + 1], ux = P[u * 2], uy = P[u * 2 + 1], vx = P[v * 2], vy = P[v * 2 + 1];
+          if (Math.max(ux, vx) < x0 || Math.min(ux, vx) > x1 || Math.max(uy, vy) < y0 || Math.min(uy, vy) > y1) continue;
+          if (cross(p[0], p[1], q[0], q[1], ux, uy, vx, vy)) { link.ok[m] = 0; dirty = true; }
+        }
+        // the flaps either side lift off the wall
+        for (let k = 0; k < P.length / 2; k++) { if (pin[k] || !glue[k]) continue; const dx = P[k * 2] - q[0], dy = P[k * 2 + 1] - q[1]; if (dx * dx + dy * dy < 34 * 34) { glue[k] = 0; PP[k * 2] -= (R() - 0.5) * 1.5; PP[k * 2 + 1] -= 0.6 + R(); } }
+        p = q;
+      }
+      idle = 0; frame();
+    }
+    cv.addEventListener('pointerdown', ev => { last = at(ev); cv.setPointerCapture(ev.pointerId); ev.preventDefault(); });
+    cv.addEventListener('pointermove', ev => { if (!last) return; const m = at(ev); if (Math.hypot(m[0] - last[0], m[1] - last[1]) < 4) return; rip(last, m); last = m; });
+    const up = () => { last = null; grab = null; mouse = null; }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+    build();
+    return { size: build, stop() { alive = false; cancelAnimationFrame(raf); }, kick(v) { if (!P) return; for (let k = 0; k < P.length / 2; k++) if (!pin[k] && !glue[k]) PP[k * 2 + 1] -= v * 0.6; idle = 0; frame(); } };
+  }
+  const AERO_IMGS = {};
+  function AERO_IMG(src) { return AERO_IMGS[src] || (AERO_IMGS[src] = new Promise(res => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; })); }
+  // what each sheet has printed on it
+  async function printLeft(g, W, H) {
+    const logo = await AERO_IMG('images/mk/aero-logo-ink.png');
+    if (logo) { const w = Math.min(W * 0.86, 360), h = w * logo.height / logo.width; g.drawImage(logo, (W - w) / 2, 70, w, h); }
+    g.fillStyle = '#1a120d'; g.textAlign = 'center';
+    const y0 = 70 + Math.min(W * 0.86, 360) * 279 / 647 + 46;
+    g.font = `400 ${Math.round(Math.min(W * 0.17, 74))}px "Saira Stencil One", sans-serif`;
+    ['NIGHT', 'TRAIN'].forEach((t, i) => g.fillText(t, W / 2, y0 + i * Math.min(W * 0.16, 70)));
+    g.font = `400 ${Math.round(Math.min(W * 0.075, 30))}px "Saira Stencil One", sans-serif`; g.fillText('TO BOSTON', W / 2, y0 + Math.min(W * 0.16, 70) * 1.62);
+    g.fillStyle = '#8a3a16'; g.font = '600 13px "DM Mono", monospace'; g.fillText('THE LIVE ALBUM  ·  10.31.27', W / 2, y0 + Math.min(W * 0.16, 70) * 1.62 + 30);
+    g.fillStyle = 'rgba(26,18,13,.62)'; g.font = '600 12px "DM Mono", monospace'; g.fillText('PRESS & DRAG TO TEAR IT DOWN', W / 2, H * 0.56);   // up near the middle (12-07); the pre-save button sits just under it
+    g.fillStyle = 'rgba(26,18,13,.45)'; g.font = '600 10px "DM Mono", monospace'; g.fillText('MOCKUP · FICTIONAL RELEASE', W / 2, H - 40);
+  }
+  async function printRight(g, W, H) {
+    g.fillStyle = '#1a120d'; g.textAlign = 'center';
+    g.font = `400 ${Math.round(Math.min(W * 0.06, 24))}px "Saira Stencil One", sans-serif`; g.fillText('ONE NIGHT ONLY', W / 2, H - 230);
+    g.font = `400 ${Math.round(Math.min(W * 0.3, 140))}px "Saira Stencil One", sans-serif`; g.fillText('10.31', W / 2, H - 110);
+    g.fillStyle = '#8a3a16'; g.font = '600 13px "DM Mono", monospace'; g.fillText("THE NIGHT TRAIN TOUR '27", W / 2, H - 80);
+  }
+  const AERO = (function () {
+    let on = false, raf = 0, sp = 0, sv = 0, papers = [];
+    // the lanyard: a verlet rope
+    let rope = [], rc = null, rg = null, pass = null, dragging = false, dragPt = null, anchor = [0, 0];
+    const N = 24, SEG = 11;   // from the very top of the screen (12-07)
+    function layoutRope() {
+      const z = host.querySelector('.ae-r'); if (!z || !rc) return;
+      const r = z.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
+      rc.width = r.width * dpr; rc.height = r.height * dpr; rg = rc.getContext('2d'); rg.setTransform(dpr, 0, 0, dpr, 0, 0);
+      anchor = [r.width * 0.5, -r.top - 8];   // above the top edge of the screen, whatever the zone's offset
+      rope = Array.from({ length: N }, (_, i) => ({ x: anchor[0] + i * 1.5, y: anchor[1] + i * SEG, px: anchor[0] + i * 1.5 - (i ? 6 : 0), py: anchor[1] + i * SEG }));
+    }
+    function stepRope() {
+      const z = host.querySelector('.ae-r'), W = z ? z.clientWidth : 300;
+      rope.forEach((p, i) => {
+        if (i === 0) { p.x = anchor[0]; p.y = anchor[1]; return; }
+        const vx = (p.x - p.px) * 0.985, vy = (p.y - p.py) * 0.985;
+        p.px = p.x; p.py = p.y;
+        p.x += vx + sv * 0.9 * (i / N); p.y += vy + 0.55;                       // gravity + the scroll's shove
+      });
+      if (dragging && dragPt) { const e = rope[N - 1]; e.x = dragPt[0]; e.y = dragPt[1]; }
+      for (let k = 0; k < 14; k++) {                                            // keep every link its length
+        for (let i = 1; i < N; i++) {
+          const a = rope[i - 1], b = rope[i], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 0.001, diff = (d - SEG) / d;
+          if (i === 1) { b.x -= dx * diff; b.y -= dy * diff; }
+          else { a.x += dx * diff * 0.5; a.y += dy * diff * 0.5; b.x -= dx * diff * 0.5; b.y -= dy * diff * 0.5; }
+        }
+        rope[0].x = anchor[0]; rope[0].y = anchor[1];
+        if (dragging && dragPt) { rope[N - 1].x = dragPt[0]; rope[N - 1].y = dragPt[1]; }
+      }
+      rope.forEach(p => { p.x = Math.max(10, Math.min(W - 10, p.x)); });
+    }
+    function drawRope() {
+      if (!rg) return;
+      const z = host.querySelector('.ae-r'); rg.clearRect(0, 0, z.clientWidth, z.clientHeight);
+      // the strap: a woven ribbon, rust with mustard edges and the name printed along it
+      for (let i = 1; i < N; i++) {
+        const a = rope[i - 1], b = rope[i], ang = Math.atan2(b.y - a.y, b.x - a.x), len = Math.hypot(b.x - a.x, b.y - a.y) + 1.2;
+        rg.save(); rg.translate(a.x, a.y); rg.rotate(ang);
+        const tw = Math.abs(Math.sin(i * 0.5 + ang)) * 0.35 + 0.65;            // a little twist
+        rg.fillStyle = '#b8441c'; rg.fillRect(0, -9 * tw, len, 18 * tw);
+        rg.fillStyle = '#e2a634'; rg.fillRect(0, -9 * tw, len, 2 * tw); rg.fillRect(0, 7 * tw, len, 2 * tw);
+        rg.fillStyle = 'rgba(0,0,0,.12)'; for (let k = 0; k < len; k += 3) rg.fillRect(k, -7 * tw, 1, 14 * tw);   // weave
+        if (i % 3 === 1) { rg.fillStyle = 'rgba(255,240,215,.85)'; rg.font = `700 ${(7 * tw).toFixed(1)}px "Saira Stencil One", "DM Sans", sans-serif`; rg.fillText('AERO', 1, 2.5 * tw); }
+        rg.restore();
+      }
+      // the swivel clip at the end
+      const e = rope[N - 1], f = rope[N - 2], ang = Math.atan2(e.y - f.y, e.x - f.x);
+      rg.save(); rg.translate(e.x, e.y); rg.rotate(ang - Math.PI / 2);
+      const mg = rg.createLinearGradient(-8, 0, 8, 0); mg.addColorStop(0, '#7d7d7d'); mg.addColorStop(0.5, '#f2f2f2'); mg.addColorStop(1, '#6b6b6b');
+      rg.fillStyle = mg; rg.fillRect(-7, -2, 14, 8);                            // the crimp
+      rg.beginPath(); rg.arc(0, 12, 5, 0, Math.PI * 2); rg.fillStyle = mg; rg.fill();   // the swivel
+      rg.strokeStyle = mg; rg.lineWidth = 2.6; rg.beginPath(); rg.moveTo(0, 16); rg.lineTo(0, 22); rg.arc(-2, 26, 4, -Math.PI / 2, Math.PI * 1.1); rg.stroke();   // the hook
+      rg.restore();
+      // the pass hangs from the hook, along the last link
+      if (pass) { const hx = e.x + Math.cos(ang) * 28, hy = e.y + Math.sin(ang) * 28; pass.style.transform = `translate(${(hx - pass.offsetWidth / 2).toFixed(1)}px, ${hy.toFixed(1)}px) rotate(${((ang - Math.PI / 2) * 57.3).toFixed(2)}deg)`; }
+    }
+    function loop() { raf = 0; if (!on) return; stepRope(); drawRope(); raf = requestAnimationFrame(loop); }
+    return {
+      start() {
+        on = true;
+        rc = host.querySelector('.ae-rope'); pass = host.querySelector('.ae-pass'); layoutRope();
+        papers = [...host.querySelectorAll('.ae-wall')].map((w, i) => CLOTH(w, i, i ? printRight : printLeft));
+        if (pass) {
+          pass.style.transformOrigin = '50% 0';
+          pass.addEventListener('pointerdown', e => { dragging = true; pass.setPointerCapture(e.pointerId); e.preventDefault(); });
+          pass.addEventListener('pointermove', e => { if (!dragging) return; const r = host.querySelector('.ae-r').getBoundingClientRect(); dragPt = [e.clientX - r.left, e.clientY - r.top - 30]; });
+          const up = () => { dragging = false; dragPt = null; }; pass.addEventListener('pointerup', up); pass.addEventListener('pointercancel', up);
+        }
+        // the promo art + the pass photo: the Deezer band picture
+        SD.dz('search/artist?limit=1&q=aerosmith').then(r => {
+          const a = r && r.data && r.data[0]; if (!a || !on) return;
+          host.querySelectorAll('.ae-art > img, .ae-pass-photo img').forEach(im => { im.src = a.picture_xl || a.picture_big; im.onload = () => im.classList.add('ok'); });
+        });
+        const bars = host.querySelector('.ae-barcode');
+        if (bars) { const r = SD.rand('barcode'); bars.innerHTML = Array.from({ length: 46 }, () => `<i style="width:${(1 + Math.floor(r() * 3))}px;margin-right:${(1 + Math.floor(r() * 2))}px"></i>`).join(''); }
+        if (!reduceMotion()) raf = requestAnimationFrame(loop); else { stepRope(); drawRope(); }
+      },
+      stop() { on = false; cancelAnimationFrame(raf); raf = 0; papers.forEach(p => p.stop()); papers = []; rc = rg = pass = null; },
+      scroll(p, v) { sp = p; sv = v; if (Math.abs(v) > 0.25) papers.forEach(q => q.kick && q.kick(v)); },
+      resize() { if (!on) return; layoutRope(); papers.forEach(p => p.size()); },
+    };
+  })();
+  addEventListener('resize', () => AERO.resize());
+
+  const NINA = (function () {
+    let on = false, raf = 0, img = null, win = null, wcx = null, low = null, mask = null, mcx = null, grid = null, done = 0, cells = 0, locked = false;
+    let hcv = null, hcx = null, term = null, typed = 0, t0 = 0, sp = 0, sv = 0, spin = 0, mx = 0, my = 0, shown = -1;
+    const GX = 20, GY = 25;
+    const LINES = [
+      'C:\\> run heartware.exe',
+      'connecting to nina_jirachi ...... ok',
+      'new album detected: HEARTWARE',
+      'release 09.09.27  //  pre-save open',
+      '',
+      '--- tracklist ---',
+      '01  heartware.wav',
+      '02  i.d.k.u.',
+      '03  rabbit in a machine',
+      '04  y2luv',
+      '05  softlock',
+      '06  ghost in the cache',
+      '07  please don\'t delete me',
+      '08  ctrl+heart',
+      '09  new signal',
+      '',
+      '--- end of transmission ♥',
+    ];
+    const TEXT = LINES.join('\n'), INTRO = LINES.slice(0, 3).join('\n').length;
+    // 4-tone palette for the dither: night, electric blue, cyan, pink-white
+    const PAL = [[5, 6, 14], [36, 52, 255], [110, 246, 255], [255, 214, 246]];
+    const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+    const PX = 3;   // dither pixel size (css px)
+
+    function cover(g, im, w, h) {   // draw an image (or canvas) cover-fit into w × h
+      const nw = im.naturalWidth || im.width, nh = im.naturalHeight || im.height;
+      const r = Math.max(w / nw, h / nh), dw = nw * r, dh = nh * r;
+      g.drawImage(im, (w - dw) / 2, (h - dh) / 2.6, dw, dh);
+    }
+    /* the decode picture is a COLLAGE (round 2: "mishmash more images of her"):
+       her photo as the base, then her other pictures + covers cut into tiles and
+       slices laid over it at odd offsets, a few glitch strips shifted sideways. */
+    let pics = [], col = null;
+    function collage(cw, ch) {
+      const c = document.createElement('canvas'), dpr = Math.min(2, devicePixelRatio || 1);
+      c.width = cw * dpr; c.height = ch * dpr; const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const r = SD.rand('njcol' + pics.length);
+      cover(g, pics[0], cw, ch);
+      pics.slice(1).forEach((im, i) => {
+        const w = cw * (0.38 + r() * 0.3), h = w * (0.6 + r() * 0.6), x = r() * (cw - w * 0.6) - w * 0.2, y = r() * (ch - h * 0.6) - h * 0.2;
+        g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x, y); cover(g, im, w, h); g.restore();
+        g.strokeStyle = i % 2 ? 'rgba(255,61,242,.9)' : 'rgba(110,246,255,.9)'; g.lineWidth = 1.5; g.strokeRect(x + 0.75, y + 0.75, w - 1.5, h - 1.5);
+      });
+      // glitch strips: horizontal slices copied and shifted
+      for (let k = 0; k < 7; k++) {
+        const y = r() * ch, h = 3 + r() * 14, dx = (r() - 0.5) * 40;
+        g.drawImage(c, 0, y * dpr, c.width, h * dpr, dx, y, cw, h);
+      }
+      return c;
+    }
+    function buildDither() {
+      const cw = win.clientWidth, ch = win.clientHeight; if (!cw || !ch || !pics.length) return;
+      col = document.createElement('canvas'); { const d2 = Math.min(2, devicePixelRatio || 1); col.width = cw * d2; col.height = ch * d2; const cg = col.getContext('2d'); cg.setTransform(d2, 0, 0, d2, 0, 0); cover(cg, pics[0], cw, ch); }   // round 3: the plain photo (collage() kept, unused)
+      const dpr = Math.min(2, devicePixelRatio || 1);
+      win.width = cw * dpr; win.height = ch * dpr; wcx = win.getContext('2d'); wcx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const lw = Math.ceil(cw / PX), lh = Math.ceil(ch / PX);
+      low = document.createElement('canvas'); low.width = lw; low.height = lh;
+      const lg = low.getContext('2d'); lg.drawImage(col, 0, 0, lw, lh);
+      try {
+        const d = lg.getImageData(0, 0, lw, lh), p = d.data;
+        for (let y = 0; y < lh; y++) for (let x = 0; x < lw; x++) {
+          const i = (y * lw + x) * 4, L = (0.3 * p[i] + 0.59 * p[i + 1] + 0.11 * p[i + 2]) / 255;
+          const v = Math.min(2.999, Math.pow(L, 0.9) * 3), base = Math.floor(v), frac = v - base;
+          const c = PAL[base + (frac > (BAYER[(y % 4) * 4 + (x % 4)] + 0.5) / 16 ? 1 : 0)];
+          p[i] = c[0]; p[i + 1] = c[1]; p[i + 2] = c[2]; p[i + 3] = 255;
+        }
+        lg.putImageData(d, 0, 0);
+      } catch (e) { /* cross-origin (file://): keep the low-res pixels, undithered */ }
+      mask = document.createElement('canvas'); mask.width = cw * dpr; mask.height = ch * dpr; mcx = mask.getContext('2d'); mcx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (!locked) { grid = new Uint8Array(GX * GY); done = 0; } cells = GX * GY;   // a resize after the unlock must not re-lock it
+      paintWin();
+    }
+    /* round 3: decoded → the window switches off like an old CRT, the page goes
+       light, HEARTWARE and the rest float up, and the rhythm game appears. */
+    function unlock() {
+      const w = host.querySelector('.nj-win'); if (w) w.classList.add('is-gone');
+      setTimeout(() => {
+        if (!on) return;
+        light = true; document.documentElement.classList.add('nj-light'); host.classList.add('nj-unlocked');
+        const gc = host.querySelector('.nj-game canvas'); if (gc) setTimeout(() => GAME.mount(gc), 700);
+      }, 650);
+    }
+    function paintWin() {
+      if (!wcx || !low) return;
+      const cw = win.clientWidth, ch = win.clientHeight;
+      wcx.imageSmoothingEnabled = false;
+      wcx.clearRect(0, 0, cw, ch);
+      wcx.drawImage(low, 0, 0, cw, ch);
+      // the decoded parts: the real photo through the mask
+      const tmp = paintWin.tmp || (paintWin.tmp = document.createElement('canvas'));
+      tmp.width = mask.width; tmp.height = mask.height;
+      const tg = tmp.getContext('2d'); const dpr = mask.width / cw; tg.setTransform(dpr, 0, 0, dpr, 0, 0);
+      tg.imageSmoothingEnabled = true; tg.drawImage(col, 0, 0, cw, ch);
+      tg.setTransform(1, 0, 0, 1, 0, 0); tg.globalCompositeOperation = 'destination-in'; tg.drawImage(mask, 0, 0);
+      wcx.setTransform(1, 0, 0, 1, 0, 0); wcx.drawImage(tmp, 0, 0); wcx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const pct = Math.min(100, Math.round(done / cells * 100 / 0.9));
+      const st = host.querySelector('.nj-status');
+      if (st) st.innerHTML = locked ? '<b>signal locked ♥ — now scroll</b><span>100%</span>' : `<b>${pct ? 'decoding signal' : 'hover to decode'}</b><span>${pct}%</span>`;
+      const bar = host.querySelector('.nj-bar i'); if (bar) bar.style.width = (locked ? 100 : pct) + '%';
+    }
+    function decode(e) {
+      if (!mcx || locked) return;
+      const r = win.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+      if (x < -20 || y < -20 || x > r.width + 20 || y > r.height + 20) return;
+      const R = 34, g = mcx.createRadialGradient(x, y, 0, x, y, R);
+      g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(0.65, 'rgba(0,0,0,.9)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+      mcx.fillStyle = g; mcx.beginPath(); mcx.arc(x, y, R, 0, Math.PI * 2); mcx.fill();
+      for (let gy = 0; gy < GY; gy++) for (let gx = 0; gx < GX; gx++) {
+        const cx = (gx + 0.5) * r.width / GX, cy = (gy + 0.5) * r.height / GY;
+        if (!grid[gy * GX + gx] && Math.hypot(cx - x, cy - y) < R * 0.8) { grid[gy * GX + gx] = 1; done++; }
+      }
+      if (done / cells >= 0.9) { locked = true; unlock(); mcx.fillStyle = '#000'; mcx.fillRect(0, 0, r.width, r.height); host.querySelector('.nj-win') && host.querySelector('.nj-win').classList.add('is-locked'); }
+      paintWin();
+    }
+
+    // the wireframe heart: heart-curve rings stacked in depth + lines joining them
+    const heart = t => [16 * Math.pow(Math.sin(t), 3) / 17, -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) / 17];
+    const RINGS = 9, SEG = 48, LON = 16;
+    const MODEL = [];
+    for (let i = 0; i < RINGS; i++) {
+      const z = -1 + 2 * i / (RINGS - 1), k = Math.pow(Math.max(0, 1 - z * z), 0.55);
+      MODEL.push(Array.from({ length: SEG }, (_, j) => { const [x, y] = heart(j / SEG * Math.PI * 2); return [x * k, y * k + 0.08, z * 0.42]; }));
+    }
+    function drawHeart(now) {
+      if (!hcx) return;
+      const w = hcv.clientWidth, h = hcv.clientHeight, dpr = Math.min(2, devicePixelRatio || 1);
+      if (hcv.width !== Math.round(w * dpr)) { hcv.width = w * dpr; hcv.height = h * dpr; }
+      hcx.setTransform(dpr, 0, 0, dpr, 0, 0); hcx.clearRect(0, 0, w, h);
+      spin += 0.008 + Math.abs(sv) * 0.06;
+      const ay = spin + mx * 0.6, ax = 0.25 + my * 0.5, ca = Math.cos(ay), sa = Math.sin(ay), cb = Math.cos(ax), sb = Math.sin(ax);
+      const S = Math.min(w, h) * 0.42, beat = 1 + 0.035 * Math.pow(Math.max(0, Math.sin(now / 1000 * 2.4 * Math.PI)), 12);   // a heartbeat
+      const P = ([x, y, z]) => { const X = x * ca + z * sa, Z0 = -x * sa + z * ca, Y = y * cb - Z0 * sb, Z = y * sb + Z0 * cb, f = 3 / (3 + Z); return [w / 2 + X * S * f * beat, h / 2 + Y * S * f * beat, Z]; };
+      const proj = MODEL.map(r => r.map(P));
+      const split = Math.max(-1, Math.min(1, sv)) * 5;
+      [[split, 'rgba(255,61,242,'], [-split, 'rgba(46,233,255,'], [0, light ? 'rgba(36,52,255,' : 'rgba(210,252,255,']].forEach(([dx, col], pass) => {
+        if (pass < 2 && Math.abs(split) < 0.3) return;
+        hcx.lineWidth = pass === 2 ? 1.2 : 1;
+        // rings
+        proj.forEach(r => { for (let j = 0; j < SEG; j++) { const a = r[j], b = r[(j + 1) % SEG], z = (a[2] + b[2]) / 2; hcx.strokeStyle = col + (0.25 + 0.55 * (1 - (z + 1.2) / 2.4)).toFixed(3) + ')'; hcx.beginPath(); hcx.moveTo(a[0] + dx, a[1]); hcx.lineTo(b[0] + dx, b[1]); hcx.stroke(); } });
+        // longitude lines
+        for (let l = 0; l < LON; l++) { const j = Math.round(l * SEG / LON); hcx.strokeStyle = col + '0.28)'; hcx.beginPath(); proj.forEach((r, i) => i ? hcx.lineTo(r[j][0] + dx, r[j][1]) : hcx.moveTo(r[j][0] + dx, r[j][1])); hcx.stroke(); }
+      });
+    }
+    function typeTerm(now) {
+      if (!term) return;
+      const byTime = Math.min(INTRO, Math.floor((now - t0) / 28));
+      const byScroll = INTRO + Math.floor((TEXT.length - INTRO) * Math.min(1, sp / 0.75));
+      const n = Math.max(byTime, (now - t0) > INTRO * 28 ? byScroll : 0);
+      if (n !== shown) { shown = n; term.textContent = TEXT.slice(0, n); }
+    }
+    /* ── MYCELIUM + MUSHROOMS (round 2, Eric 12-07: the code tree was "a bit
+       basic … I want it coming out from the sides, fractal maths, natural
+       shapes, look real — maybe mushrooms"; and it should only appear AFTER
+       the photo is decoded to 100%).
+       Growth is SPACE COLONIZATION (Runions et al. 2007, the algorithm behind
+       most natural-looking generative roots/veins): ~520 attractor points are
+       scattered over each side; roots start on the screen's outer edge; every
+       step each attractor pulls its nearest node (within INFL px) and each
+       pulled node grows one STEP toward the average pull; attractors within
+       KILL px are consumed. The result branches and thins like real hyphae.
+       Thickness follows the pipe model (a parent ≈ the root-sum-square of its
+       children), so trunks swell and tips are hair-fine. Mushrooms fruit at
+       well-spaced far tips, stem along the hypha, a cap with gills, glowing.
+       After the lock, the life cycle is the scroll (`gp`, eased; reverses):
+         0.00–0.38  the mycelium creeps in from the edge
+         0.30–0.52  mushrooms push out and open their caps
+         0.50–0.70  they glow hardest and drop spores that drift
+         0.70–0.86  decay: caps darken and droop, the threads grey and dim
+         0.86–1.00  a second flush: colour back, small new caps
+       Before the lock nothing grows; at the lock it bursts to a first stage
+       on its own (so there's a reward) and scroll takes over. */
+    let tcv = null, tcx = null, myc = [], gp = 0, lockedAt = 0, spores = [], light = false;
+    const INFL = 74, KILL = 8, STEP = 5;
+    function colonize(side, isLeft, seed) {
+      const H = innerHeight, r = SD.rand('myc' + seed), top = 70, bot = H - 20;
+      const ex = x => isLeft ? x : innerWidth - x;   // distance-from-edge → screen x
+      // attractors: denser near the edge, thinning toward the reviews
+      const att = [];
+      for (let i = 0; i < 950; i++) { const d = Math.pow(r(), 1.2) * side * 0.96; att.push({ x: ex(d), y: top + r() * (bot - top), live: true }); }
+      // roots on the outer edge
+      const nodes = [];
+      [0.16, 0.45, 0.78].forEach(f => nodes.push({ x: ex(0), y: top + (bot - top) * (f + (r() - 0.5) * 0.06), p: -1, it: 0, kids: 0 }));
+      const CS = INFL, key = (x, y) => (Math.floor(x / CS)) + ',' + (Math.floor(y / CS));
+      const grid = new Map(), put = (n, i) => { const k = key(n.x, n.y); (grid.get(k) || grid.set(k, []).get(k)).push(i); };
+      nodes.forEach(put);
+      for (let it = 1; it < 320 && nodes.length < 3400; it++) {
+        const pull = new Map();
+        for (const a of att) {
+          if (!a.live) continue;
+          const gx = Math.floor(a.x / CS), gy = Math.floor(a.y / CS);
+          let best = -1, bd = INFL * INFL;
+          for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
+            const c = grid.get((gx + dx) + ',' + (gy + dy)); if (!c) continue;
+            for (const i of c) { const n = nodes[i], d = (n.x - a.x) ** 2 + (n.y - a.y) ** 2; if (d < bd) { bd = d; best = i; } }
+          }
+          if (best < 0) continue;
+          if (bd < KILL * KILL) { a.live = false; continue; }
+          const n = nodes[best], d = Math.sqrt(bd), v = pull.get(best) || [0, 0, 0];
+          v[0] += (a.x - n.x) / d; v[1] += (a.y - n.y) / d; v[2]++; pull.set(best, v);
+        }
+        if (!pull.size) break;
+        for (const [i, v] of pull) {
+          const n = nodes[i], l = Math.hypot(v[0], v[1]) || 1;
+          const jx = (r() - 0.5) * 0.7, jy = (r() - 0.5) * 0.7;               // wander: hyphae aren't straight
+          const nx = n.x + (v[0] / l + jx) * STEP, ny = n.y + (v[1] / l + jy) * STEP;
+          const m = { x: nx, y: ny, p: i, it, kids: 0 };
+          n.kids++; nodes.push(m); put(m, nodes.length - 1);
+        }
+      }
+      // prune the comb: spurs only 1–3 steps long that stick off a branch (a space-colonization artifact)
+      const kids = nodes.map(() => []); nodes.forEach((n, i) => { if (n.p >= 0) kids[n.p].push(i); });
+      const dead = new Uint8Array(nodes.length);
+      nodes.forEach((n, i) => {
+        if (kids[i].length) return;
+        let len = 0, j = i; while (j >= 0 && kids[nodes[j].p] && kids[nodes[j].p].length === 1 && len < 4) { len++; j = nodes[j].p; }
+        if (len < 3 && nodes[j] && nodes[j].p >= 0 && kids[nodes[j].p] && kids[nodes[j].p].length > 1) { let k = i; for (let q = 0; q <= len && k >= 0; q++) { dead[k] = 1; k = nodes[k].p; if (k === nodes[j].p) break; } }
+      });
+      { const keep = [], map = new Int32Array(nodes.length).fill(-1);
+        nodes.forEach((n, i) => { if (!dead[i]) { map[i] = keep.length; keep.push(n); } });
+        keep.forEach(n => { n.p = n.p >= 0 ? map[n.p] : -1; n.kids = 0; }); keep.forEach(n => { if (n.p >= 0) keep[n.p].kids++; });
+        nodes.length = 0; nodes.push(...keep); }
+      // pipe model thickness, tips → root
+      const th = new Float32Array(nodes.length).fill(0);
+      for (let i = nodes.length - 1; i >= 0; i--) { if (!th[i]) th[i] = 0.55; const p = nodes[i].p; if (p >= 0) th[p] = Math.sqrt(th[p] * th[p] + th[i] * th[i]); }
+      const maxIt = nodes.reduce((m, n) => Math.max(m, n.it), 1);
+      nodes.forEach((n, i) => { n.w = Math.min(7, th[i]); n.b = n.it / maxIt; });
+      // mushrooms on well-spaced far tips
+      const tips = nodes.map((n, i) => [n, i]).filter(([n]) => !n.kids && n.p >= 0).sort(() => r() - 0.5);
+      const shrooms = [];
+      for (const [n] of tips) {
+        if (shrooms.length >= 9) break;
+        const d = isLeft ? n.x : innerWidth - n.x; if (d < side * 0.25) continue;
+        if (shrooms.some(s => Math.hypot(s.x - n.x, s.y - n.y) < 85)) continue;
+        const par = nodes[n.p];
+        shrooms.push({ x: n.x, y: n.y, ang: Math.atan2(n.y - par.y, n.x - par.x), size: 16 + r() * 22, b: 0.3 + r() * 0.14, hue: r() < 0.5 ? 0 : 1, lean: (r() - 0.5) * 0.5, seed: r() * 10, second: r() < 0.6 });
+      }
+      return { nodes, shrooms };
+    }
+    function buildTrees() {
+      if (!tcv) return;
+      const dpr = Math.min(2, devicePixelRatio || 1), W = innerWidth, H = innerHeight;
+      tcv.width = W * dpr; tcv.height = H * dpr; tcx = tcv.getContext('2d');
+      const side = (W - 940) / 2; myc = [];
+      if (side < 160) return;
+      myc.push(colonize(side, true, 'L'), colonize(side, false, 'R'));
+    }
+    const cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+    const mixc = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
+    function mushroom(g, m, grow, open, decay, glow, now) {
+      const s = m.size * grow; if (s < 1) return;
+      g.save(); g.translate(m.x, m.y); g.rotate(m.ang + m.lean * (1 + decay));
+      // stem along the hypha
+      const L = s * 1.6, capR = s * (0.45 + 0.55 * open), droop = decay * 0.5;
+      const stemC = mixc([233, 246, 255], [90, 84, 104], decay);
+      g.strokeStyle = `rgb(${stemC})`; g.lineWidth = Math.max(1.5, s * 0.22); g.lineCap = 'round';
+      g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(L * 0.5, Math.sin(m.seed) * s * 0.25, L, 0); g.stroke();
+      // cap: perpendicular to the stem, a dome with a wavy rim; gills underneath
+      g.translate(L, 0); g.rotate(droop);
+      const capC = m.hue ? mixc([255, 61, 242], [70, 40, 72], decay) : mixc([110, 246, 255], [60, 70, 90], decay);
+      const gr = g.createRadialGradient(capR * 0.4, 0, 0, capR * 0.2, 0, capR * 1.2);
+      gr.addColorStop(0, `rgba(255,255,255,${(0.9 * glow).toFixed(3)})`); gr.addColorStop(0.35, `rgb(${capC})`); gr.addColorStop(1, `rgba(${capC},0.85)`);
+      g.fillStyle = gr; g.beginPath();
+      g.moveTo(0, -capR);
+      g.bezierCurveTo(capR * 1.05, -capR * 0.9, capR * 1.05, capR * 0.9, 0, capR);
+      for (let k = 0; k <= 8; k++) { const t = k / 8, y = capR - t * 2 * capR; g.lineTo(-Math.sin(t * Math.PI * 8 + m.seed) * capR * 0.06 - capR * 0.08, y); }   // the frilly rim
+      g.closePath(); g.fill();
+      // gills
+      g.strokeStyle = `rgba(5,6,14,${(0.45 * open).toFixed(3)})`; g.lineWidth = 0.8;
+      for (let k = -4; k <= 4; k++) { g.beginPath(); g.moveTo(-capR * 0.08, k * capR * 0.2); g.lineTo(capR * 0.35, k * capR * 0.12); g.stroke(); }
+      // spots
+      g.fillStyle = `rgba(255,255,255,${(0.7 * (1 - decay)).toFixed(3)})`;
+      for (let k = 0; k < 4; k++) { g.beginPath(); g.arc(capR * (0.45 + 0.2 * Math.sin(m.seed + k)), capR * (k - 1.5) * 0.4, capR * 0.07, 0, Math.PI * 2); g.fill(); }
+      g.restore();
+    }
+    function drawTrees(now) {
+      if (!tcx) return;
+      const dpr = tcv.width / innerWidth;
+      tcx.setTransform(dpr, 0, 0, dpr, 0, 0); tcx.clearRect(0, 0, innerWidth, innerHeight);
+      if (!myc.length) return;
+      const p = gp;
+      const grow = cl(p / 0.38), decay = cl((p - 0.7) / 0.16) * (1 - cl((p - 0.86) / 0.1)), second = cl((p - 0.86) / 0.14);
+      const glow = cl((p - 0.42) / 0.12) * (1 - decay) * (0.75 + 0.25 * Math.sin(now / 700));
+      const threadC = light ? mixc([36, 52, 255], [120, 120, 150], decay) : mixc([200, 250, 255], [80, 76, 96], decay);
+      myc.forEach(M => {
+        // threads: batched by width so it's a handful of strokes, not thousands
+        const B = [0.6, 1.2, 2.2, 3.5, 5.5, 99];
+        B.forEach((maxW, bi) => {
+          const minW = bi ? B[bi - 1] : 0;
+          tcx.beginPath();
+          for (const n of M.nodes) {
+            if (n.p < 0 || n.w <= minW || n.w > maxW || n.b > grow) continue;
+            const q = M.nodes[n.p]; tcx.moveTo(q.x, q.y); tcx.lineTo(n.x, n.y);
+          }
+          tcx.lineWidth = Math.min(maxW, 7) * (1 - decay * 0.25); tcx.lineCap = 'round'; tcx.lineJoin = 'round';
+          tcx.strokeStyle = `rgba(${threadC},${(0.35 + 0.1 * bi + 0.15 * glow - decay * 0.2).toFixed(3)})`;
+          tcx.stroke();
+        });
+        // growing tips glow
+        if (grow < 1) { tcx.fillStyle = 'rgba(255,61,242,.85)'; for (const n of M.nodes) if (Math.abs(n.b - grow) < 0.012) tcx.fillRect(n.x - 1.5, n.y - 1.5, 3, 3); }
+        // mushrooms
+        M.shrooms.forEach(m => {
+          const g1 = cl((p - m.b) / 0.1), open = cl((p - m.b - 0.06) / 0.1);
+          if (g1 > 0 && p < 0.9) mushroom(tcx, m, g1, open, decay, glow, now);
+          if (m.second && second > 0) mushroom(tcx, { ...m, size: m.size * 0.55, seed: m.seed + 3, hue: 1 - m.hue, lean: -m.lean }, cl(second * 1.4), cl(second * 1.4 - 0.3), 0, 0.6, now);
+          // spores while they're at their brightest
+          if (glow > 0.3 && Math.random() < 0.05 * glow && spores.length < 160) spores.push({ x: m.x + Math.cos(m.ang) * m.size * 1.7, y: m.y + Math.sin(m.ang) * m.size * 1.7, vx: (Math.random() - 0.5) * 0.4, vy: -0.2 - Math.random() * 0.4, life: 120 + Math.random() * 80, c: m.hue ? '#ff9cf0' : '#bff9ff' });
+        });
+      });
+      spores = spores.filter(s => { s.x += s.vx + Math.sin((s.life + s.x) * 0.05) * 0.25; s.y += s.vy; s.life--; tcx.globalAlpha = Math.min(1, s.life / 60) * 0.8; tcx.fillStyle = s.c; tcx.fillRect(s.x, s.y, 2, 2); return s.life > 0; });
+      tcx.globalAlpha = 1;
+    }
+    function loop(now) {
+      raf = 0; if (!on) return;
+      // round 3: grows ON LOAD (a first burst by itself, then the scroll); once decoded it pulls back to the edges
+      if (!locked) { const burst = 0.24 * cl((now - t0) / 2600); gp += (Math.max(burst, sp) - gp) * 0.06; }
+      else gp += (0.1 - gp) * 0.025;
+      drawTrees(now); drawHeart(now); typeTerm(now); raf = requestAnimationFrame(loop);
+    }
+
+    return {
+      start() {
+        on = true; t0 = performance.now(); shown = -1; spin = 0;
+        tcv = host.querySelector('.nj-tree'); gp = 0; lockedAt = 0; spores = []; buildTrees();
+        win = host.querySelector('.nj-canvas'); hcv = host.querySelector('.nj-heart'); term = host.querySelector('.nj-term-txt');
+        hcx = hcv ? hcv.getContext('2d') : null;
+        const load = src => new Promise(res => { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => res(im); im.onerror = () => { const p = new Image(); p.onload = () => res(p); p.onerror = () => res(null); p.src = src; }; im.src = src; });
+        SD.dz('search/artist?limit=1&q=' + encodeURIComponent('nina jirachi')).then(r => {
+          const a = r && r.data && r.data[0]; if (!a || !on) return;
+          // round 3: just the one photo of her ("the multiple is crazy")
+          load(a.picture_xl || a.picture_big).then(im => { if (!on || !im) return; pics = [im]; img = im; buildDither(); });
+        });
+        if (!reduceMotion()) raf = requestAnimationFrame(loop); else { drawHeart(0); if (term) term.textContent = TEXT; }
+      },
+      stop() { on = false; cancelAnimationFrame(raf); raf = 0; img = win = wcx = low = mask = mcx = hcv = hcx = term = tcv = tcx = null; myc = []; spores = []; light = false; locked = false; document.documentElement.classList.remove('nj-light'); GAME.stop(); },
+      scroll(p, v) { sp = p; sv = v; },
+      move(e) {
+        if (!on) return;
+        mx = (e.clientX / innerWidth - 0.5) * 2; my = (e.clientY / innerHeight - 0.5) * 2;
+        decode(e);
+      },
+      resize() { if (on) buildTrees(); if (on && img) buildDither(); },
+    };
+  })();
+  addEventListener('resize', () => NINA.resize());
+
+
+  addEventListener('resize', () => WATER.resize());
+
+  /* ── mount ─────────────────────────────────────────────────────────────── */
+  const host = document.createElement('div');
+  host.id = 'mkt';
+  document.body.insertBefore(host, document.body.firstChild);
+
+  function apply(id) {
+    const t = THEMES.find(x => x.id === id) ? id : '';
+    if (document.documentElement.dataset.theme === t && (t === '' || host.firstChild)) return;   // already showing it
+    document.documentElement.dataset.theme = t;   // on <html>, so the page background itself can change
+    host.innerHTML = t && ART[t] ? ART[t]() : '';
+    host.className = t ? 'mk-on' : '';
+    if (t === 'top') { layoutWings(); drawWings(); }
+    WATER[t === 'marias' ? 'start' : 'stop']();
+    NINA[t === 'nina' ? 'start' : 'stop']();
+    AERO[t === 'aero' ? 'start' : 'stop']();
+    if (t === 'aero') requestAnimationFrame(() => { host.classList.add('mk-in'); if (typeof kick === 'function') kick(); });
+    if (t === 'nina') requestAnimationFrame(() => { host.classList.add('mk-in'); if (typeof kick === 'function') kick(); });
+    if (t === 'marias') {
+      requestAnimationFrame(() => { host.classList.add('mk-in'); if (typeof kick === 'function') kick(); });
+      SD.dz('search/artist?limit=1&q=' + encodeURIComponent('the marias')).then(r => {
+        const a = r && r.data && r.data[0], img = document.getElementById('mrPhoto');
+        if (a && img) { img.src = a.picture_xl || a.picture_big; img.onload = () => img.classList.add('ok'); }
+      });
+    }
+    document.querySelectorAll('.mkb-opt').forEach(o => o.classList.toggle('on', o.dataset.theme === saved));
+    if (t === 'top') {
+      requestAnimationFrame(() => { host.classList.add('mk-in'); if (typeof kick === 'function') kick(); });
+      SD.dz('search/artist?limit=1&q=' + encodeURIComponent('twenty one pilots')).then(r => {
+        const a = r && r.data && r.data[0], img = document.getElementById('mkPhoto');
+        if (a && img) { img.src = a.picture_xl || a.picture_big; img.onload = () => img.classList.add('ok'); }
+        if (!a) return;
+        // the real discography as tilted paper prints, newest first
+        SD.dz('artist/' + a.id + '/albums?limit=40').then(al => {
+          const box = document.querySelector('.mk-prints'); if (!box) return;
+          const seen = new Set();
+          const list = ((al && al.data) || []).filter(x => x.record_type === 'album' && !seen.has(x.title.toLowerCase()) && seen.add(x.title.toLowerCase()))
+            .sort((x, y) => (y.release_date || '').localeCompare(x.release_date || '')).slice(0, 4);
+          box.innerHTML = list.map((x, i) => `<figure class="mk-print" style="--t:${[-5, 4, -2, 6][i]}deg;--dl:${(0.5 + i * 0.12).toFixed(2)}s;clip-path:${torn('print' + i, 1.6)}"><img src="${esc(x.cover_big || x.cover_medium)}" alt=""><figcaption>${esc(x.title)} · ${esc((x.release_date || '').slice(0, 4))}</figcaption></figure>`).join('');
+        });
+      });
+    }
+  }
+
+  /* ── the Marketing button, top-left of the top bar ─────────────────────── */
+  const tb = document.querySelector('.tb');
+  const wrap = document.createElement('div');
+  wrap.className = 'mkb';
+  wrap.innerHTML = `
+    <button type="button" class="mkb-btn" aria-haspopup="true" aria-expanded="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15 9a4 4 0 0 1 0 6M18 6a8 8 0 0 1 0 12"/></svg>
+      <span>Marketing</span>
+    </button>
+    <div class="mkb-menu" hidden>
+      <div class="mkb-h">Page theme</div>
+      ${THEMES.map(t => `<button type="button" class="mkb-opt" data-theme="${t.id}">
+        <span class="mkb-sw">${(t.sw || ['#e8a83c', '#e8e2d6', '#111116']).map(c => `<i style="background:${c}"></i>`).join('')}</span>
+        <span class="mkb-t"><b>${esc(t.name)}</b><span>${esc(t.sub)}</span></span></button>`).join('')}
+    </div>`;
+  tb.insertBefore(wrap, tb.firstChild);
+  const btn = wrap.querySelector('.mkb-btn'), menu = wrap.querySelector('.mkb-menu');
+  const open = v => { menu.hidden = !v; btn.setAttribute('aria-expanded', v); };
+  btn.addEventListener('click', e => { e.stopPropagation(); open(menu.hidden); });
+  /* HOME ONLY (Eric 12-07: "all this promo stuff is only on the homepage — open a review or any other
+     page and it goes away"). The chosen theme is remembered (sdweb:theme) but only SHOWN on #/;
+     everywhere else the page is the plain site. Picking one from another page takes you home to see it. */
+  const isHome = () => (document.body.dataset.page || 'home') === 'home';
+  // keep the side art above the footer: lift #mkt by how much of the footer is on screen
+  function lift() { const ft = document.querySelector('.ft'); const v = ft ? Math.max(0, innerHeight - ft.getBoundingClientRect().top) : 0; host.style.setProperty('--ftlift', v.toFixed(1) + 'px'); }
+  addEventListener('scroll', lift, { passive: true }); addEventListener('resize', lift); addEventListener('hashchange', () => setTimeout(lift, 50));
+  function sync() { apply(isHome() ? saved : ''); document.querySelectorAll('.mkb-opt').forEach(o => o.classList.toggle('on', o.dataset.theme === saved)); }
+  addEventListener('hashchange', () => setTimeout(sync, 0));   // after the router has set body[data-page]
+  menu.addEventListener('click', e => {
+    const o = e.target.closest('.mkb-opt'); if (!o) return;
+    saved = o.dataset.theme; try { localStorage.setItem('sdweb:theme', saved); } catch (er) {}
+    open(false);
+    if (!isHome() && saved) location.hash = '#/'; else sync();
+  });
+  document.addEventListener('click', e => { if (!wrap.contains(e.target)) open(false); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') open(false); });
+  host.addEventListener('click', e => { if (e.target.closest('[data-mk="presave-ae"]')) SD.toast('Mockup — there is no Night Train to Boston album'); });
+  host.addEventListener('click', e => { if (e.target.closest('[data-mk="presave-nj"]')) SD.toast('Mockup — there is no HEARTWARE album'); });
+  host.addEventListener('click', e => { if (e.target.closest('[data-mk="presave-mr"]')) SD.toast('Mockup — there is no agua lenta album'); });
+  host.addEventListener('click', e => { if (e.target.closest('[data-mk="presave"]')) SD.toast('Mockup — there is no Paper Wings album'); });
+
+  /* ── MOTION (Eric 12-07: "when you scroll it dynamically changes and
+     animates … and an effect with your cursor, very lightweight but cool").
+     No library: scroll writes three CSS vars on #mkt each frame —
+       --sp  scroll progress 0..1 (wings open wider, type and photo drift),
+       --sy  scroll px (parallax),
+       --sv  scroll velocity, eased (things lean into a fast scroll, settle after)
+     — and the cursor sheds little paper flakes (bone / crimson triangles) on a
+     canvas that flutter down and fade. Nothing runs while nothing moves, max 60
+     flakes, off with reduced motion and when no theme is on. */
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const root = document.scrollingElement || document.documentElement;
+  let vel = 0, lastY = root.scrollTop, raf = 0, shownP = 0;
+  shownPGet = () => shownP;
+  const cv = document.createElement('canvas');
+  cv.className = 'mk-flakes';
+  document.body.appendChild(cv);
+  const cx = cv.getContext('2d');
+  let flakes = [], lastM = null, dpr = 1;
+  function size() { dpr = Math.min(2, devicePixelRatio || 1); cv.width = innerWidth * dpr; cv.height = innerHeight * dpr; }
+  size(); addEventListener('resize', size);
+  const themed = () => !!document.documentElement.dataset.theme && !reduce;
+  const paperTheme = () => document.documentElement.dataset.theme === 'top' && !reduce;   // cursor flakes: Twenty One Pilots only
+
+  function frame() {
+    raf = 0;
+    if (!themed()) { cx.clearRect(0, 0, cv.width, cv.height); flakes = []; return; }
+    // scroll → vars
+    const y = root.scrollTop, max = Math.max(1, root.scrollHeight - innerHeight);
+    vel += ((y - lastY) - vel) * 0.18; lastY = y;
+    host.style.setProperty('--sp', (y / max).toFixed(4));
+    shownP += (y / max - shownP) * 0.12;                 // ease toward the real scroll
+    WATER.weather(y / max);                              // The Marías: the weather follows the scroll
+    NINA.scroll(y / max, Math.max(-1, Math.min(1, vel / 40)));
+    AERO.scroll(y / max, Math.max(-1, Math.min(1, vel / 40)));   // Nina: the heart's spin, the terminal's typing
+    drawWings(shownP);
+    host.style.setProperty('--sy', y.toFixed(1));
+    host.style.setProperty('--sv', Math.max(-1, Math.min(1, vel / 40)).toFixed(3));
+    // flakes
+    cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    cx.clearRect(0, 0, innerWidth, innerHeight);
+    const SW = Math.max(0, (innerWidth - 940) / 2);
+    cx.save(); cx.beginPath(); cx.rect(0, 0, SW, innerHeight); cx.rect(innerWidth - SW, 0, SW, innerHeight); cx.clip();   // flakes stay in the side zones
+    flakes = flakes.filter(f => f.life > 0);
+    flakes.forEach(f => {
+      if (f.spark) {   // Aerosmith: amber sparks that fall and fade
+        f.vy += 0.09; f.x += f.vx; f.y += f.vy; f.life -= 2.2; f.t++;
+        cx.globalAlpha = Math.max(0, Math.min(1, f.life / 40)); cx.fillStyle = f.t % 6 < 3 ? '#ffd98a' : '#e2a634';
+        cx.fillRect(f.x, f.y, 2, 2); cx.globalAlpha = 1;
+        return;
+      }
+      if (f.pix) {   // Nina: square pixels that drift up and blink out
+        f.x += f.vx * 0.5; f.y += -0.35 - f.t * 0.002; f.t++; f.life -= 1.6;
+        cx.globalAlpha = Math.min(1, f.life / 30) * (f.t % 8 < 6 ? 1 : 0.35); cx.fillStyle = f.c;
+        const q = Math.round(f.s * 0.8); cx.fillRect(Math.round(f.x), Math.round(f.y), q, q); cx.globalAlpha = 1;
+        return;
+      }
+      f.vy += 0.035; f.vx *= 0.985; f.vy *= 0.985;
+      f.x += f.vx + Math.sin(f.t * 0.09) * 0.6; f.y += f.vy - vel * 0.04; f.t++; f.rot += f.vr; f.life -= 1;
+      const a = Math.min(1, f.life / 40);
+      cx.save(); cx.translate(f.x, f.y); cx.rotate(f.rot); cx.scale(1, Math.cos(f.t * 0.12));   // the flip of falling paper
+      cx.globalAlpha = a * 0.9; cx.fillStyle = f.red ? '#d7263d' : '#efe6d4';
+      cx.beginPath(); cx.moveTo(0, -f.s); cx.lineTo(f.s * 0.9, f.s * 0.7); cx.lineTo(-f.s * 0.9, f.s * 0.7); cx.closePath(); cx.fill();
+      cx.restore();
+    });
+    cx.restore();
+    if (flakes.length || Math.abs(vel) > 0.05 || Math.abs(y / max - shownP) > 0.0005) raf = requestAnimationFrame(frame);
+    else host.style.setProperty('--sv', '0');
+  }
+  const kick = () => { if (!raf && themed()) raf = requestAnimationFrame(frame); };
+  addEventListener('scroll', kick, { passive: true });
+  addEventListener('pointermove', e => {
+    if (e.pointerType !== 'touch') { WATER.cursor(e); NINA.move(e); }
+    const pixTheme = (document.documentElement.dataset.theme === 'nina' || document.documentElement.dataset.theme === 'aero') && !reduce;   // Nina: a pixel-glitter trail · Aerosmith: amber sparks
+    if ((!paperTheme() && !pixTheme) || e.pointerType === 'touch') return;
+    if (lastM) {
+      const d = Math.hypot(e.clientX - lastM.x, e.clientY - lastM.y);
+      const side = Math.max(0, (innerWidth - 940) / 2);
+      const onSide = e.clientX < side || e.clientX > innerWidth - side;   // never over the reviews (Eric 12-07)
+      if (d > 14 && onSide && flakes.length < 60) {                          // one flake per ~14px of travel
+        const r = Math.random;
+        flakes.push({ x: e.clientX, y: e.clientY, vx: (e.clientX - lastM.x) * 0.06 + (r() - .5) * 1.2, vy: (e.clientY - lastM.y) * 0.06 - 0.6 - r(),
+          s: 3 + r() * 4, rot: r() * 6.3, vr: (r() - .5) * 0.12, t: r() * 50, life: 70 + r() * 50, red: r() < 0.35, pix: pixTheme && document.documentElement.dataset.theme === 'nina', spark: document.documentElement.dataset.theme === 'aero', c: ['#6ef6ff', '#ff3df2', '#ffffff', '#2434ff'][Math.floor(r() * 4)] });
+        lastM = { x: e.clientX, y: e.clientY };
+        kick();
+      }
+    } else lastM = { x: e.clientX, y: e.clientY };
+  }, { passive: true });
+
+  try { saved = localStorage.getItem('sdweb:theme') || ''; } catch (e) {}
+  sync();
+  setTimeout(lift, 50);
+})();

@@ -15,6 +15,8 @@
    for the real logo.
    ════════════════════════════════════════════════════════════════════════════ */
 (function () {
+  // 12-09: the centre column the side art leaves clear — read from desk.css --mk-col (1120px; 1320px on 4K)
+  const mkcol = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--mk-col')) || 1220;
   const SD = window.SD, esc = SD.esc;
 
   let saved = '';   // the chosen theme (shown on the homepage only)
@@ -320,7 +322,7 @@
          you scroll, the date, a Pre-save; RIGHT = the tracklist rolling up
          like end credits as you scroll. MOCK: a made-up album, labelled. */
       const tracks = ['agua lenta', 'luna en el lago', 'hair like rivers', 'slow boat', 'nenúfar', 'under the willow', 'rosa, rosa', 'te espero en la orilla', 'drift'];
-      return `<canvas class="mr-water" aria-hidden="true"></canvas><canvas class="mr-rain" aria-hidden="true"></canvas>
+      return `<canvas class="mr-water" aria-hidden="true"></canvas><canvas class="mr-plants" aria-hidden="true"></canvas><canvas class="mr-rain" aria-hidden="true"></canvas>
         <svg class="mk-defs" aria-hidden="true"><filter id="mrDuo" color-interpolation-filters="sRGB">
           <feColorMatrix type="matrix" values=".33 .33 .33 0 0  .33 .33 .33 0 0  .33 .33 .33 0 0  0 0 0 1 0"/>
           <feComponentTransfer><feFuncR type="table" tableValues="0.07 0.71 0.93"/><feFuncG type="table" tableValues="0.04 0.30 0.85"/><feFuncB type="table" tableValues="0.05 0.35 0.82"/></feComponentTransfer>
@@ -404,8 +406,10 @@
      it's going, hair always trailing behind). The canvas fades out over the
      reviews column (CSS mask) — nothing sits behind the reviews.
      Moody palette: plum-black silhouettes, a dusty-rose rim light, cream.
-     The loop runs while the theme is on (the boat always moves); off with
-     reduced motion. */
+     The loop runs while the theme is on; off with reduced motion.
+     12-09: the BOAT + girl and the WILLOW are gone; the cattails / grass are replaced by 2.5D PLANT clumps
+     (below) — after a WebGL grass meadow and a flat 2D shore were both tried and dropped, Eric: "keep the
+     warm ring format, just replace the plants and place them in a more 2.5D manner". */
   const WATER = (function () {
     const TILT = Math.sin(20 * Math.PI / 180);
     const C = { sil: '#0d0609', sil2: '#170b10', far: '#251219', farHaze: '#2e161e', rim: 'rgba(214,120,128,', cream: 'rgba(236,217,210,', pad: '#1b1015', hair: '#2a0d15' };
@@ -436,60 +440,78 @@
     const clipPond = g => { g.beginPath(); g.ellipse(PX, PY, RX, RY, 0, 0, Math.PI * 2); g.clip(); };
     const off = (w, h) => { const c = document.createElement('canvas'); c.width = w * dpr; c.height = h * dpr; const x = c.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0); return [c, x]; };
 
-    function cattail(g, x, y, h, lean, s, dark, rimA) {
-      const tipX = x + lean * h, tipY = y - h, cxp = x + lean * h * 0.3, cyp = y - h * 0.6;
-      const at = t => [(1 - t) * (1 - t) * x + 2 * (1 - t) * t * cxp + t * t * tipX, (1 - t) * (1 - t) * y + 2 * (1 - t) * t * cyp + t * t * tipY];
-      // leaves: long blades arching out, one bending over
-      const r = rnd('ct' + Math.round(x) + Math.round(y));
-      for (let k = 0; k < 3; k++) {
-        const dir = k === 1 ? -1 : 1, L = h * (0.55 + r() * 0.4), bend = (0.25 + r() * 0.5) * dir, w = 5 * s;
-        const ex = x + bend * L * 0.9, ey = y - L * (0.75 + r() * 0.2) + (k === 2 ? L * 0.35 : 0);
-        g.fillStyle = dark; g.beginPath(); g.moveTo(x - w, y);
-        g.quadraticCurveTo(x + bend * L * 0.15 - w, y - L * 0.6, ex, ey);
-        g.quadraticCurveTo(x + bend * L * 0.15 + w, y - L * 0.55, x + w, y); g.fill();
-      }
-      // stem
-      g.strokeStyle = dark; g.lineWidth = 2.2 * s; g.lineCap = 'round';
-      g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(cxp, cyp, tipX, tipY); g.stroke();
-      // the "hot dog": a fat rounded head on the upper stem, the thin spike above it
-      const a0 = at(0.7), a1 = at(0.88);
-      g.lineWidth = 9 * s; g.strokeStyle = '#2a1418'; g.beginPath(); g.moveTo(a0[0], a0[1]); g.lineTo(a1[0], a1[1]); g.stroke();
-      if (rimA) { g.lineWidth = 1.6 * s; g.strokeStyle = C.rim + rimA + ')'; g.beginPath(); g.moveTo(a0[0] + 3.5 * s, a0[1]); g.lineTo(a1[0] + 3.5 * s, a1[1]); g.stroke(); }
-      g.lineWidth = 1.4 * s; g.strokeStyle = dark; g.beginPath(); g.moveTo(a1[0], a1[1]); g.lineTo(tipX, tipY); g.stroke();
+    /* PLANTS, 2.5D (12-09 — Eric: "keep the warm ring format, just replace the plants and place them in a more 2.5D
+       manner", and earlier "get rid of the boat with the girl"): clumps of REEDS (a few with small seed heads),
+       RUSHES and GRASS set round the pond's edge — the far bank, the sides, and up close in the bottom corners.
+       Each clump is scaled by its depth (dp: small and hazy at the back → big and dark in front), drawn back to
+       front so the near ones overlap the far ones, swaying on its own; the far-bank clumps throw a faint,
+       wobbling reflection into the water; the near corners slide a touch with the cursor (parallax). */
+    let plants = [], parX = 0;
+    /* HYDRA ON THE WATER (12-09 — Eric: "can we use stuff from this library instead, it's way cooler", hy5live: Hydra +
+       p5). hydra-synth (vendor/hydra-synth.js, v1.4.0, AGPL-3.0 — hy5's engine; p5 isn't needed, our own canvas is
+       the source) runs on .mr-water: the pond's WATER (lapping shore, drops, ripples — drawn to an offscreen canvas,
+       `pond`) is its source s0, wobbled by noise and fed back on itself so every ring leaves warm, drifting echoes.
+       .mr-water is screen-blended (black = see-through); the lily pads, plants and reflections stay crisp on
+       .mr-plants above it. No autoLoop — `frame` ticks it, so it stops with the theme. Can't load → all on .mr-plants. */
+    let hyd = null, pond = null, pcv = null, pcx = null;
+    function loadHydra() {
+      if (window.Hydra) return Promise.resolve();
+      return loadHydra.p || (loadHydra.p = new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'vendor/hydra-synth.js?v=1'; sc.onload = res; sc.onerror = rej; document.head.appendChild(sc); }));
     }
-    function grass(g, x, y, h, n, s, col, seed) {
-      const r = rnd('gr' + seed);
-      g.fillStyle = col;
-      for (let i = 0; i < n; i++) {
-        const bx = x + (r() - 0.5) * 60 * s, L = h * (0.4 + r() * 0.6), lean = (r() - 0.5) * 0.9, w = (2 + r() * 3) * s;
-        g.beginPath(); g.moveTo(bx - w, y); g.quadraticCurveTo(bx + lean * L * 0.3, y - L * 0.6, bx + lean * L, y - L); g.quadraticCurveTo(bx + lean * L * 0.3 + w, y - L * 0.55, bx + w, y); g.fill();
-      }
+    function hydraUp() {
+      loadHydra().then(() => {
+        if (!on || !cv || hyd) return;
+        pond = document.createElement('canvas'); pond.width = W; pond.height = H;
+        cv.width = W; cv.height = H;
+        hyd = new window.Hydra({ canvas: cv, width: W, height: H, makeGlobal: false, detectAudio: false, autoLoop: false, enableStreamCapture: false });
+        const h = hyd.synth;
+        h.s0.init({ src: pond, dynamic: true });
+        h.src(h.o0)                                     // last frame, decaying warm IN PLACE: the echoes (no wobble, no drift — 12-09)
+          .color(0.93, 0.87, 0.9)
+          .add(h.src(h.s0).modulate(h.noise(1.5, 0.01), 0.002), 1)   // + this frame's water, barely stirred
+          .out(h.o0);
+        h.src(h.o0).luma(0.02, 0.06).out(h.o1);           // shown: dark → transparent, so only the light sits on the page
+        h.render(h.o1);
+        cx = pond.getContext('2d');
+      }).catch(e => { console.warn('hydra', e); hyd = null; cx = pcx; });
     }
-    // the weeping willow: a leaning trunk, arching boughs, curtains of strands hanging to the water
-    function willow(g, x, y, h) {
-      const r = rnd('willow');
-      const top = [x + h * 0.16, y - h];
-      g.fillStyle = C.sil2;
-      g.beginPath(); g.moveTo(x - 10, y); g.quadraticCurveTo(x + h * 0.02, y - h * 0.55, top[0] - 4, top[1]); g.lineTo(top[0] + 5, top[1]); g.quadraticCurveTo(x + h * 0.08, y - h * 0.5, x + 12, y); g.fill();
-      const boughs = [];
-      for (let i = 0; i < 9; i++) {
-        const t = 0.45 + r() * 0.55, bx = x + h * 0.16 * t, by = y - h * t, dir = i % 2 ? 1 : -0.7, len = h * (0.35 + r() * 0.35);
-        const ex = bx + dir * len, ey = by - len * (0.15 + r() * 0.25);
-        g.strokeStyle = C.sil2; g.lineWidth = 3 + r() * 3; g.lineCap = 'round';
-        g.beginPath(); g.moveTo(bx, by); g.quadraticCurveTo(bx + dir * len * 0.4, ey - len * 0.25, ex, ey); g.stroke();
-        boughs.push([bx, by, ex, ey, dir, len]);
+    function layoutPlants() {
+      const r = rnd('plants'); plants = [];
+      // round the far bank and the sides: angle along the ellipse's back half (π … 2π), clumped
+      for (let i = 0; i < 26; i++) {
+        const th = Math.PI * (1.02 + r() * 0.96), [x, y] = edge(th), d = dp(y);
+        plants.push({ x: x + (r() - 0.5) * 30 * d, y: y + 2 + r() * 6 * d, d: d * (0.9 + r() * 0.25), kind: r() < 0.45 ? 'reed' : r() < 0.6 ? 'rush' : 'grass', seed: i, refl: true });
       }
-      // strands
-      boughs.forEach(([bx, by, ex, ey, dir, len], bi) => {
-        for (let k = 0; k < 34; k++) {
-          const t = r(), px = bx + (ex - bx) * t + (r() - 0.5) * 10, py = by + (ey - by) * t - Math.sin(Math.PI * t) * len * 0.25;
-          const L = (y - py) * (0.55 + r() * 0.42), sway = (r() - 0.5) * 18;
-          const lit = r() < 0.12;
-          g.strokeStyle = lit ? C.rim + '0.28)' : `rgba(30,14,20,${0.55 + r() * 0.4})`; g.lineWidth = 1 + r() * 1.4;
-          g.beginPath(); g.moveTo(px, py); g.quadraticCurveTo(px + sway * 0.3 + dir * 4, py + L * 0.5, px + sway, py + L); g.stroke();
+      // the sides, nearer, where the shore runs off the bottom
+      for (const sd of [-1, 1]) for (let i = 0; i < 5; i++) {
+        const x = PX + sd * RX * (0.86 + r() * 0.2), y = WT + (H - WT) * (0.45 + r() * 0.45);
+        plants.push({ x, y, d: dp(y) * 1.1, kind: r() < 0.5 ? 'reed' : 'rush', seed: 100 + i + (sd > 0 ? 50 : 0), refl: false });
+      }
+      // up close in the bottom corners: big, dark, overlapping
+      for (const [x0, sd] of [[W * 0.06, 1], [W * 0.94, -1]]) for (let i = 0; i < 4; i++)
+        plants.push({ x: x0 + sd * (r() - 0.3) * W * 0.07, y: H + 6, d: 1.9 + r() * 0.8, kind: i % 2 ? 'grass' : 'reed', seed: 200 + i + (sd > 0 ? 0 : 20), refl: false, near: true });
+      plants.sort((a, b) => a.d - b.d);   // back to front
+      plants.forEach(p => { const q = rnd('pl' + p.seed); p.blades = []; const n = p.kind === 'grass' ? 12 : p.kind === 'rush' ? 9 : 7;
+        for (let k = 0; k < n; k++) p.blades.push({ dx: (q() - 0.5) * 22, h: (p.kind === 'grass' ? 22 : p.kind === 'rush' ? 40 : 58) * (0.55 + q() * 0.6), lean: (q() - 0.5) * (p.kind === 'grass' ? 0.9 : 0.45), ph: q() * 6, head: p.kind === 'reed' && q() < 0.35, lit: q() < 0.3 }); });
+    }
+    // one clump at (x, y), scale s; mirror = draw it upside down (its reflection)
+    function drawPlant(g, p, t, wind, mirror) {
+      const s = p.d * 1.15, x = p.x + (p.near ? parX * p.d : 0), y = p.y, far = Math.max(0, Math.min(1, 1 - (p.d - 0.3) / 0.9));
+      const dark = p.near ? C.sil : `rgba(${Math.round(13 + far * 24)},${Math.round(6 + far * 12)},${Math.round(9 + far * 16)},${(0.95 - far * 0.25).toFixed(2)})`;
+      g.lineCap = 'round';
+      for (const b of p.blades) {
+        const h = b.h * s, sw = (Math.sin(t * 1.1 + b.ph) * 0.06 + Math.sin(t * 0.37 + p.seed) * 0.04) * (1 + wind * 1.5) + b.lean;
+        const bx = x + b.dx * s, ty = mirror ? y + h * 0.55 : y - h, tx = bx + sw * h, cy = mirror ? y + h * 0.33 : y - h * 0.6;
+        g.strokeStyle = dark; g.lineWidth = (p.kind === 'grass' ? 1.1 : 1.6) * Math.max(0.6, s);
+        g.beginPath(); g.moveTo(bx, y); g.quadraticCurveTo(bx + sw * h * 0.3, cy, tx, ty); g.stroke();
+        if (b.lit && !mirror) { g.strokeStyle = C.rim + (0.22 + 0.25 * (1 - far)).toFixed(2) + ')'; g.lineWidth = 0.8; g.beginPath(); g.moveTo(bx + 1.2, y - h * 0.15); g.quadraticCurveTo(bx + sw * h * 0.3 + 1.2, cy, tx + 1, ty); g.stroke(); }
+        if (b.head && !mirror) {   // a small seed head near the top of a reed
+          const hx = bx + sw * h * 0.82, hy = y - h * 0.85;
+          g.strokeStyle = '#2a1418'; g.lineWidth = 4.5 * Math.max(0.5, s); g.beginPath(); g.moveTo(hx, hy); g.lineTo(hx + sw * h * 0.1, hy - h * 0.13); g.stroke();
         }
-      });
+      }
     }
+
     function lilyPad(g, x, y, s, flower, seed) {
       const r = rnd('lp' + seed), rx = (16 + r() * 22) * s, ry = rx * TILT, notch = r() * Math.PI * 2;
       g.fillStyle = C.pad; g.beginPath(); g.ellipse(x, y, rx, ry, 0, notch + 0.35, notch + Math.PI * 2 - 0.05); g.lineTo(x, y); g.closePath(); g.fill();
@@ -501,43 +523,23 @@
       }
     }
 
-    let TB = [0, 0];   // the willow's foot
     function build() {
-      const r = rnd('bank');
-      // BACK — no bank, no fill: the land is the page itself
+      // BACK — no bank, no fill: the land is the page itself; just the lily pads, pre-drawn
       let g; [back, g] = off(W, H);
-      // cattails in clumps along the far shore, sized by depth
-      [1.08, 1.3, 1.62, 1.8, 1.92].forEach(a => {
-        for (let i = 0; i < 6; i++) { const [x, y] = edge(Math.PI * (a + (r() - 0.5) * 0.06)); const d = dp(y); cattail(g, x, y + 2, (60 + r() * 40) * d * 1.3, (r() - 0.5) * 0.3, 0.5 * d + 0.25, C.farHaze, 0); }
-      });
-      // the willow on the far-left shore
-      [refl, ] = off(W, H);
-      const rg = refl.getContext('2d'); rg.setTransform(dpr, 0, 0, dpr, 0, 0);
-      TB = edge(Math.PI * 1.2);
-      const th = Math.min(TB[1] * 0.92, H * 0.44);
-      willow(g, TB[0], TB[1] + 4, th);
-      willow(rg, TB[0], TB[1] + 4, th);
-      // lily pads, inside the pond, toward its sides
       const R = rnd('pads');
       for (let i = 0, n = 0; i < 80 && n < 14; i++) {
         const x = W * (R() < 0.5 ? 0.04 + R() * 0.28 : 0.68 + R() * 0.28), y = WT + (H - WT) * (0.08 + R() * 0.85);
         if (!inPond(x, y, 0.92)) continue;
         lilyPad(g, x, y, dp(y), R() < 0.2, n++);
       }
-      // FRONT: big cattails, reeds and grass in the bottom corners
-      [front, g] = off(W, H);
-      const F = rnd('front');
-      [[0, 0.13], [0.86, 1]].forEach(([a, b], side) => {
-        grass(g, W * (a + b) / 2, H + 4, H * 0.32, 26, 1.6, C.sil, 'f' + side);
-        for (let i = 0; i < 6; i++) { const x = W * (a + (b - a) * F()); cattail(g, x, H + 6, H * (0.38 + F() * 0.22), (side ? -1 : 1) * (0.05 + F() * 0.2), 1.25, C.sil, 0.45); }
-        grass(g, W * (a + b) / 2 + (side ? 30 : -30), H + 4, H * 0.18, 20, 1.2, '#120a0d', 'g' + side);
-      });
+      layoutPlants();
     }
 
     function ring(x, y, strength, n = 3) {
       const d = dp(y);
       if (rings.length > 300) return;   // a heavy storm makes a lot of rings: cap them
-      for (let k = 0; k < n; k++) rings.push({ x, y, d, max: (130 + Math.random() * 60) * d * strength * (1 - k * 0.22), age: -k * 24, life: 200 - k * 25, a: (0.85 - k * 0.2) * Math.min(1, strength + 0.2) });
+      // 12-09: the drop rings go much FURTHER (×2) and live longer (×1.8), opening at a steady pace like the big centre rings
+      for (let k = 0; k < n; k++) rings.push({ x, y, d, max: (260 + Math.random() * 120) * d * strength * (1 - k * 0.22), age: -k * 30, life: 360 - k * 40, a: (0.85 - k * 0.2) * Math.min(1, strength + 0.2) });
     }
     function drop() {
       if (!on) return;
@@ -545,72 +547,34 @@
       do { y = WT + (H - WT) * (0.06 + Math.random() * 0.9); x = W * (0.03 + Math.random() * 0.94); } while (!inPond(x, y, 0.95) && ++n < 40);
       const d = dp(y);
       drops.push({ x, y, t: 0, fall: 34 + 20 * d, len: 26 * d + 10, d });
-      timer = setTimeout(drop, 1400 + Math.random() * 2600);
-    }
-
-    // the boat + girl at (bx, by), scale s, facing `dir` (1 = right); `ph` animates the hair
-    function boat(g, bx, by, s, ph, dir, mirror) {
-      const L = 150 * s, hh = 20 * s, gs = s * 1.6;   // the girl at 1.6× (round 3: "the girl larger")
-      g.save(); g.translate(bx, by); g.scale(dir, mirror ? -0.55 : 1);
-      g.fillStyle = mirror ? 'rgba(20,10,14,.55)' : '#140a0e';
-      g.beginPath(); g.moveTo(-L * 0.5, -hh * 0.9); g.quadraticCurveTo(0, -hh * 0.75, L * 0.55, -hh * 1.35);
-      g.quadraticCurveTo(L * 0.42, hh * 0.1, L * 0.2, hh * 0.45); g.lineTo(-L * 0.38, hh * 0.45); g.quadraticCurveTo(-L * 0.52, hh * 0.1, -L * 0.5, -hh * 0.9); g.fill();
-      if (!mirror) { g.strokeStyle = C.rim + '0.55)'; g.lineWidth = 1.3 * s + 0.4; g.beginPath(); g.moveTo(-L * 0.5, -hh * 0.9); g.quadraticCurveTo(0, -hh * 0.75, L * 0.55, -hh * 1.35); g.stroke(); }
-      const gx = -L * 0.14, seat = -hh * 0.85, body = mirror ? 'rgba(20,10,14,.5)' : '#0e070a';
-      g.fillStyle = body;
-      g.beginPath(); g.moveTo(gx - 11 * gs, seat); g.quadraticCurveTo(gx - 9 * gs, seat - 30 * gs, gx - 2 * gs, seat - 36 * gs); g.lineTo(gx + 7 * gs, seat - 34 * gs); g.quadraticCurveTo(gx + 12 * gs, seat - 18 * gs, gx + 13 * gs, seat); g.fill();
-      g.beginPath(); g.arc(gx + 3 * gs, seat - 43 * gs, 7.5 * gs, 0, Math.PI * 2); g.fill();
-      g.beginPath(); g.moveTo(gx + 8 * gs, seat - 28 * gs); g.quadraticCurveTo(gx + 22 * gs, seat - 18 * gs, gx + 26 * gs, seat - 8 * gs); g.lineWidth = 3.4 * gs; g.strokeStyle = body; g.lineCap = 'round'; g.stroke();
-      if (!mirror) { g.strokeStyle = C.rim + '0.35)'; g.lineWidth = 1.2; g.beginPath(); g.arc(gx + 3 * gs, seat - 43 * gs, 7.5 * gs, -1.2, 0.2); g.stroke(); }   // a rim of light on her head
-      // her hair: down her back, over the stern, into the water, trailing behind on the surface
-      const hx0 = gx - 2 * gs, hy0 = seat - 46 * gs, sternX = -L * 0.5, sternY = -hh * 0.9;
-      for (let k = 0; k < 11; k++) {
-        const o = (k - 5) * 1.6 * gs, trail = (190 + k * 16) * s;
-        g.strokeStyle = mirror ? 'rgba(42,13,21,.35)' : `rgba(${42 + k * 3},${13 + k},${21 + k},${0.95 - k * 0.035})`; g.lineWidth = (2.6 - k * 0.1) * gs * 0.8 + 0.3; g.lineCap = 'round';
-        g.beginPath(); g.moveTo(hx0 + o * 0.3, hy0);
-        g.bezierCurveTo(hx0 - 12 * gs + o, hy0 + 16 * gs, gx - 18 * gs + o, seat - 8 * gs, sternX + 4 * s + o * 0.5, sternY + o * 0.2);
-        g.quadraticCurveTo(sternX - 10 * s, sternY + 10 * s, sternX - 18 * s, hh * 0.5 + o * 0.25);
-        const steps = 16;
-        for (let i = 1; i <= steps; i++) { const u = i / steps, px = sternX - 18 * s - trail * u, py = hh * 0.5 + o * (0.25 + u * 0.9) + Math.sin(u * 7 + ph + k * 0.6) * 3.4 * s * u; g.lineTo(px, py); }
-        g.stroke();
-      }
-      g.restore();
+      timer = setTimeout(drop, 500 + Math.random() * 1100);   // 12-09: rain falls onto the pond (no more hover rings)
     }
 
     function frame(now) {
       raf = 0; if (!on || !cx) return;
       const t = (now - t0) / 1000;
-      cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, W, H);
-      cx.drawImage(back, 0, 0, W, H);
+      pcx.setTransform(dpr, 0, 0, dpr, 0, 0); pcx.clearRect(0, 0, W, H);
+      if (cx !== pcx) { cx.setTransform(1, 0, 0, 1, 0, 0); cx.clearRect(0, 0, W, H); }
+      pcx.drawImage(back, 0, 0, W, H);
       wx += (wTarget - wx) * 0.04;
-      const rain = smooth(0.25, 0.65, wx), storm = smooth(0.7, 0.92, wx);
-      if (storm > 0) { cx.fillStyle = `rgba(6,3,5,${(0.35 * storm).toFixed(3)})`; cx.fillRect(0, 0, W, H); }
+      const rain = smooth(0.25, 0.65, wx), storm = smooth(0.7, 0.92, wx), wind = rain * 0.5 + storm * 0.6;
+      if (storm > 0) { pcx.fillStyle = `rgba(6,3,5,${(0.35 * storm).toFixed(3)})`; pcx.fillRect(0, 0, W, H); }
       cx.save(); clipPond(cx);
-      // the shore: slow lapping rings running out to the edge — the only sign of where the water ends
-      for (let i = 0; i < 4; i++) {
-        const k = (t * 0.06 + i / 4) % 1, m = 0.9 + 0.1 * k, a = Math.sin(Math.PI * k) * 0.22;
+      // the shore rings (12-09: "constant, smoother, slower, emanating outwards — not just to the sides"): whole rings
+      // opening out from the middle of the pond to its edge, evenly spaced, at one slow steady pace; each fades in as
+      // it leaves the middle and out as it reaches the shore (no pulsing)
+      const RN = 5;
+      for (let i = 0; i < RN; i++) {
+        const k = (t * 0.022 + i / RN) % 1, m = 0.06 + 0.94 * k, a = Math.pow(Math.sin(Math.PI * k), 1.6) * 0.2;
         cx.strokeStyle = C.cream + a.toFixed(3) + ')'; cx.lineWidth = 1.1;
-        cx.beginPath(); cx.ellipse(PX, PY + RY * (1 - m) * 0.4, RX * m, RY * m, 0, Math.PI * 1.02, Math.PI * 1.98); cx.stroke();
+        cx.beginPath(); cx.ellipse(PX, PY, RX * m, RY * m, 0, 0, Math.PI * 2); cx.stroke();
         cx.strokeStyle = C.rim + (a * 0.6).toFixed(3) + ')';
-        cx.beginPath(); cx.ellipse(PX, PY + RY * (1 - m) * 0.4 + 2, RX * m * 0.995, RY * m * 0.99, 0, Math.PI * 1.04, Math.PI * 1.96); cx.stroke();
+        cx.beginPath(); cx.ellipse(PX, PY + 2, RX * m * 0.995, RY * m * 0.99, 0, 0, Math.PI * 2); cx.stroke();
       }
-      // the willow's reflection, in shimmering strips below its foot
-      const RH = Math.min(TB[1], H * 0.5), strips = 36, base = TB[1] + 4;
-      cx.save(); cx.globalAlpha = 0.24;
-      for (let i = 0; i < strips; i++) {
-        const sh = RH / strips, sy = base - (i + 1) * sh, dy = base + i * sh * 0.55, wob = Math.sin(t * 1.3 + i * 0.7) * (1 + i * 0.08);
-        if (sy < 0) break;
-        cx.save(); cx.translate(wob, dy); cx.scale(1, -0.55);
-        cx.drawImage(refl, 0, sy * dpr, W * dpr, sh * dpr, 0, -sh, W, sh);
-        cx.restore();
-      }
-      cx.restore();
-      // the boat circles the pond (~90s a lap): far and small at the back, near and big at the front
-      const ang = t * (2 * Math.PI / 90) + 2.4, bx = PX + RX * 0.66 * Math.cos(ang), by = PY + RY * 0.6 * Math.sin(ang) - RY * 0.12;
-      const dir = -Math.sin(ang) >= 0 ? 1 : -1, s = dp(by) * 1.05;
-      boat(cx, bx, by + 22 * s, s, t * 1.6, dir, true);
-      boat(cx, bx, by, s, t * 1.6, dir, false);
-      if (now - lastWake > 900) { lastWake = now; ring(bx - dir * 75 * s, by + 8 * s, 0.38); ring(bx + dir * 80 * s, by + 4 * s, 0.22); }
+      // the far-bank plants' REFLECTIONS: faint, upside down, wobbling
+      pcx.save(); clipPond(pcx); pcx.globalAlpha = 0.16;
+      for (const p of plants) if (p.refl) { pcx.save(); pcx.translate(Math.sin(t * 1.3 + p.seed) * 1.5, 0); drawPlant(pcx, p, t, wind, true); pcx.restore(); }
+      pcx.restore();
       // drops
       drops = drops.filter(p => {
         p.t++;
@@ -626,7 +590,8 @@
       rings = rings.filter(r => {
         r.age++; if (r.age < 0) return true;
         const k = r.age / r.life; if (k >= 1) return false;
-        const e = 1 - Math.pow(1 - k, 2.4), rad = 2 + r.max * e, a = r.a * (1 - k) * (1 - k) * (0.4 + 0.6 * r.d);
+        const rad = 2 + r.max * (0.25 * (1 - Math.pow(1 - k, 2)) + 0.75 * k);   // a steady spread (a touch quicker at first)
+        const a = r.a * Math.pow(Math.sin(Math.PI * (0.12 + 0.88 * k)), 1.6) * (0.4 + 0.6 * r.d);   // fades out slowly and smoothly, like the centre rings
         cx.strokeStyle = C.cream + a.toFixed(3) + ')'; cx.lineWidth = (1.8 - k) * r.d + 0.4;
         cx.beginPath(); cx.ellipse(r.x, r.y, rad, rad * TILT, 0, 0, Math.PI * 2); cx.stroke();
         cx.strokeStyle = C.rim + (a * 0.7).toFixed(3) + ')'; cx.lineWidth = 1;
@@ -634,8 +599,13 @@
         return true;
       });
       cx.restore();   // end of the pond clip
-      cx.drawImage(front, 0, 0, W, H);
-      if (flash > 0.01) { cx.fillStyle = `rgba(236,222,232,${(flash * 0.28).toFixed(3)})`; cx.fillRect(0, 0, W, H); }   // lightning lights the pond
+      for (const p of plants) drawPlant(pcx, p, t, wind, false);   // back to front: the near corners overlap the far bank
+      if (flash > 0.01) {   // lightning lights the pond (and the water Hydra reads)
+        pcx.fillStyle = `rgba(236,222,232,${(flash * 0.28).toFixed(3)})`; pcx.fillRect(0, 0, W, H);
+        if (cx !== pcx) { cx.fillStyle = `rgba(236,222,232,${(flash * 0.35).toFixed(3)})`; cx.fillRect(0, 0, W, H); }
+      }
+      if (hyd) { try { hyd.tick(Math.min(50, now - (frame.last || now))); } catch (e) {} }   // Hydra: the water's wobble + echoes
+      frame.last = now;
       weather(now, rain, storm);
       raf = requestAnimationFrame(frame);
     }
@@ -686,27 +656,25 @@
       if (!cv) return;
       dpr = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = Math.round(innerHeight * 0.62); WT = Math.round(H * 0.4);
       RX = W * 0.47; RY = RX * TILT; PX = W / 2; PY = WT + RY;   // its far edge at WT; the near edge runs off the bottom
-      cv.width = W * dpr; cv.height = H * dpr; build();
+      pcv.width = W * dpr; pcv.height = H * dpr; build();
+      if (hyd) { pond.width = W; pond.height = H; hyd.setResolution(W, H); }
       if (rcv) { RW = innerWidth; RHt = innerHeight; rcv.width = RW * dpr; rcv.height = RHt * dpr; }
     }
     return {
       start() {
         if (reduceMotion()) return;
-        cv = host.querySelector('.mr-water'); if (!cv) return;
+        cv = host.querySelector('.mr-water'); pcv = host.querySelector('.mr-plants'); if (!cv || !pcv) return;
+        pcx = pcv.getContext('2d');
         rcv = host.querySelector('.mr-rain'); rcx = rcv ? rcv.getContext('2d') : null; streaks = []; flash = 0; bolt = null; nextBolt = performance.now() + 1500;
-        cx = cv.getContext('2d'); on = true; rings = []; drops = []; size(); t0 = performance.now();
+        cx = pcx; on = true; rings = []; drops = []; size(); t0 = performance.now();   // the water draws with the plants until Hydra is up
+        hydraUp();
         clearTimeout(timer); timer = setTimeout(drop, 900);
         cancelAnimationFrame(raf); raf = requestAnimationFrame(frame);
       },
-      stop() { on = false; clearTimeout(timer); cancelAnimationFrame(raf); raf = 0; rings = []; drops = []; streaks = []; cv = cx = rcv = rcx = null; },
+      stop() { on = false; clearTimeout(timer); cancelAnimationFrame(raf); raf = 0; rings = []; drops = []; streaks = []; if (hyd) { try { hyd.regl.destroy(); } catch (e) {} } hyd = null; pond = null; cv = cx = pcv = pcx = rcv = rcx = null; },
       weather(p) { wTarget = p; },
       resize: size,
-      cursor(e) {
-        if (!on || !cv) return;
-        const y = e.clientY - (innerHeight - H), now = performance.now();
-        if (!inPond(e.clientX, y) || now - lastCur < 200) return;
-        lastCur = now; ring(e.clientX, y, 0.45);
-      },
+      cursor() {},   // 12-09: no hover on the pond — the rain makes the rings
     };
   })();
   function reduceMotion() { return matchMedia('(prefers-reduced-motion: reduce)').matches; }
@@ -1252,7 +1220,7 @@
       gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.55, 'rgba(255,255,255,.62)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
       g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return c;
     }
-    const sideOK = x => { const s2 = (innerWidth - 940) / 2; return x < s2 || x > innerWidth - s2; };
+    const sideOK = x => { const s2 = (innerWidth - mkcol()) / 2; return x < s2 || x > innerWidth - s2; };
     function addDrop(x, y, r, merge) {
       if (merge) for (const o of drops) {                                     // rain landing ON a drop joins it — that's how drops get heavy enough to run
         if (Math.abs(o.x - x) < o.r + r && Math.abs(o.y - y) < o.r + r && Math.hypot(o.x - x, o.y - y) < (o.r + r) * 0.9) { o.r = Math.min(16, Math.sqrt(o.r * o.r + r * r)); o.life += 10; return; }
@@ -1260,7 +1228,7 @@
       if (drops.length < 700) drops.push({ x, y, r, vy: 0, run: false, stick: 0, w: Math.random() * 6.3, shed: 0, life: 30 + Math.random() * 60 });
     }
     function rain(dt) {
-      const s2 = (innerWidth - 940) / 2; if (s2 < 60) return;
+      const s2 = (innerWidth - mkcol()) / 2; if (s2 < 60) return;
       spawnAcc += dt * 70;                                                    // drops landing per second
       while (spawnAcc >= 1) {
         spawnAcc--;
@@ -1458,7 +1426,7 @@ void main(){
     }
     function wipe(e) {
       if (!mg || !on) return;
-      const side = (innerWidth - 940) / 2; if (!(e.clientX < side || e.clientX > innerWidth - side)) return;
+      const side = (innerWidth - mkcol()) / 2; if (!(e.clientX < side || e.clientX > innerWidth - side)) return;
       const x = e.clientX / 4, y = e.clientY / 4, r = 11, g = mg.createRadialGradient(x, y, 0, x, y, r);
       g.addColorStop(0, 'rgba(255,255,255,.85)'); g.addColorStop(1, 'rgba(255,255,255,0)'); mg.fillStyle = g; mg.beginPath(); mg.arc(x, y, r, 0, Math.PI * 2); mg.fill();
     }
@@ -1474,14 +1442,14 @@ void main(){
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, mk);
       const T = (now - t0) / 1000;
       if (T > nextRip) {   // once in a while, a ripple somewhere on one side
-        const side = (innerWidth - 940) / 2;
+        const side = (innerWidth - mkcol()) / 2;
         if (side > 80) ripple(Math.random() < .5 ? Math.random() * side : innerWidth - Math.random() * side, innerHeight * (.15 + Math.random() * .7), .8 + Math.random() * .5);
         nextRip = T + 7 + Math.random() * 8;
       }
       gl.uniform4fv(U.RP, RIP);
       // once in a while a hooded figure crosses one side, slowly, left to right or back
       if (!walk && T > nextWalk) {
-        const side = (innerWidth - 940) / 2;
+        const side = (innerWidth - mkcol()) / 2;
         if (side > 120) { const left = Math.random() < .5, dirR = Math.random() < .5, a0 = left ? 0 : innerWidth - side, a1 = left ? side : innerWidth; walk = { x0: dirR ? a0 - 40 : a1 + 40, x1: dirR ? a1 + 40 : a0 - 40, start: T, dur: 9 + Math.random() * 5 }; }
         nextWalk = T + 16 + Math.random() * 14;
       }
@@ -1547,7 +1515,7 @@ void main(){
       stop() { on = false; cancelAnimationFrame(raf); raf = 0; if (playing) listen(); audio = null; if (fx) { try { fx.destroy(); } catch (e) {} fx = null; } cv = gl = mk = mg = null; },
       scroll(p, v) { sp = p; sv = v; },
       move: wipe,
-      tap(e) { if (!on || !gl) return; const side = (innerWidth - 940) / 2; if (e.clientX < side || e.clientX > innerWidth - side) ripple(e.clientX, e.clientY, 1.3); },
+      tap(e) { if (!on || !gl) return; const side = (innerWidth - mkcol()) / 2; if (e.clientX < side || e.clientX > innerWidth - side) ripple(e.clientX, e.clientY, 1.3); },
       resize() { if (on && gl) size(); },
     };
   })();
@@ -1886,7 +1854,7 @@ void main(){
       if (!tcv) return;
       const dpr = Math.min(2, devicePixelRatio || 1), W = innerWidth, H = innerHeight;
       tcv.width = W * dpr; tcv.height = H * dpr; tcx = tcv.getContext('2d');
-      const side = (W - 940) / 2; myc = [];
+      const side = (W - mkcol()) / 2; myc = [];
       if (side < 160) return;
       myc.push(colonize(side, true, 'L'), colonize(side, false, 'R'));
     }
@@ -2120,7 +2088,7 @@ void main(){
     // flakes
     cx.setTransform(dpr, 0, 0, dpr, 0, 0);
     cx.clearRect(0, 0, innerWidth, innerHeight);
-    const SW = Math.max(0, (innerWidth - 940) / 2);
+    const SW = Math.max(0, (innerWidth - mkcol()) / 2);
     cx.save(); cx.beginPath(); cx.rect(0, 0, SW, innerHeight); cx.rect(innerWidth - SW, 0, SW, innerHeight); cx.clip();   // flakes stay in the side zones
     flakes = flakes.filter(f => f.life > 0);
     flakes.forEach(f => {
@@ -2156,7 +2124,7 @@ void main(){
     if ((!paperTheme() && !pixTheme) || e.pointerType === 'touch') return;
     if (lastM) {
       const d = Math.hypot(e.clientX - lastM.x, e.clientY - lastM.y);
-      const side = Math.max(0, (innerWidth - 940) / 2);
+      const side = Math.max(0, (innerWidth - mkcol()) / 2);
       const onSide = e.clientX < side || e.clientX > innerWidth - side;   // never over the reviews (Eric 12-07)
       if (d > 14 && onSide && flakes.length < 60) {                          // one flake per ~14px of travel
         const r = Math.random;

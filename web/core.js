@@ -201,11 +201,26 @@
         return list.length ? list : null;
       })
       .catch(() => null)
-      .then(list => { TRACKS.set(a.key, { at: Date.now(), list }); return list; });
+      .then(list => { TRACKS.set(a.key, { at: Date.now(), list }); if (list) refStore('tl', a.key, list.map(t => ({ title: t.title, rank: t.rank, pos: t.pos }))); return list; });
     TRACKS.set(a.key, { at: Date.now(), list: null, p });
     return p;
   };
-  SD.cachedTracks = a => { const h = TRACKS.get(a.key); return h && !h.p ? h.list : null; };
+  SD.cachedTracks = a => { const h = TRACKS.get(a.key); return h && !h.p ? h.list : null; };   // live, playable tracks only
+  SD.refTracks = a => SD.cachedTracks(a) || refStore('tl', a.key);   // for references: live, or the remembered titles
+  /* 12-09: REMEMBERED REFERENCES — an album's song titles (and, below, its LRCLIB lines) are kept in localStorage
+     once fetched (sdweb:ref-tl / ref-ly, newest 400 albums), so a review's song / lyric references are there at
+     once on the next visit (the home feed's first cards included) instead of waiting on Deezer. refStore(kind,
+     key) reads, refStore(kind, key, value) writes. Titles only — preview links expire, they're never stored. */
+  const REF = {};
+  function refStore(kind, key, val) {
+    const box = REF[kind] || (REF[kind] = SD.load('ref-' + kind, {}) || {});
+    if (val === undefined) return box[key] ? box[key].v : null;
+    box[key] = { v: val, at: Date.now() };
+    const keys = Object.keys(box);
+    if (keys.length > 400) keys.sort((x, y) => box[x].at - box[y].at).slice(0, keys.length - 400).forEach(k => delete box[k]);
+    clearTimeout(refStore['t' + kind]); refStore['t' + kind] = setTimeout(() => SD.save('ref-' + kind, box), 800);
+    return val;
+  }
 
   // Album details (label, release date, genre) when a page opens.
   SD.hydrate = function (a) {
@@ -303,6 +318,277 @@
   /* ── reviews (the app's revsFor: base + extras to 8, re-dealt, half long) ── */
   const P = window.SD_POOLS || { REV_NAMES: [], REV_MORE: [], DZ_QUOTES: [], DZ_NAMES: [], DZ_GRADS: [] };
   const AGO = ['2m', '8m', '14m', '27m', '41m', '1h', '2h', '3h', '5h', '7h', '9h', '14h', '20h', '1d', '2d', '3d', '5d', '1w', '2w', '1mo', '2mo', '4mo', '7mo', '10mo', '1y', '2y'];   // older ones added 12-07 so the home date filter means something
+  /* ESSAYS (12-09: "show longer reviews, ones that are like 4 paragraphs long … the super popular
+     reviews are a bit longer anyways"). About 1 review in 4 per album is a long one: its quote, then a
+     paragraph from each of the three pools below ({A} = album, {R} = artist), "\n\n" between paragraphs.
+     Essays get a likes boost, so the popular feeds lean long. Mock text — generic on purpose. */
+  const ESSAY = [
+    [ // 2: the way in
+      "i came to {A} late. a friend kept putting it on in the car and i kept asking to skip, mostly because i'd already decided what {R} sounded like and didn't want to be wrong about it. it took a long walk home with nothing else downloaded for me to actually sit with it, and by the second side i'd stopped checking how long was left.",
+      "the first time through, {A} felt almost too polite. nothing grabs you by the collar. it's only on the third or fourth listen that you notice how much is going on underneath — the little counter-melodies, the way the drums drop out for a bar right when you'd expect them to hit hardest.",
+      "context matters here: {R} had every reason to play it safe after the last record, and the easy move would have been to make that album again with a bigger budget. instead {A} sounds like someone clearing out a room and only keeping the things they'd actually miss.",
+      "i've had {A} on rotation for long enough now that it's attached to a whole season of my life — late trains, a bad flat with a good window, a lot of cold mornings. so take this with that in mind. but i've gone back recently with fresh ears and it still holds up, which isn't true of most records i loved that much that fast.",
+      "what struck me first wasn't a song, it was the sound of the room. {A} has this close, slightly dry quality, like you're sitting a few feet from the band and somebody forgot to close the door. it makes the loud moments feel earned instead of mixed in.",
+      "i'll be honest, i expected to like {A} less than i do. the singles didn't do much for me out of context. but this is very much an album-album — the songs lean on each other, and pulled apart they lose the thread that makes them work.",
+    ],
+    [ // 3: the middle
+      "the middle stretch is where it really earns its reputation. there's a run of three songs that flow so cleanly into each other that i genuinely didn't notice the track changing the first few times. the writing gets more specific here too — fewer big statements, more small details that land harder because of it.",
+      "people talk about the hooks, but the thing i keep coming back to is the restraint. {R} leaves so much space in these arrangements. a lot of artists would fill every gap with another layer; here the silence is doing half the work, and when something finally does come in it feels enormous.",
+      "if there's a weak spot it's probably the stretch just after the halfway point, where a couple of tracks run a little long and the ideas start to repeat. it's not bad — it just doesn't have the same urgency as what's around it, and on a record this tight you notice.",
+      "lyrically it's more direct than anything {R} has done before. there are lines on here i'd have found corny from anyone else, but the delivery sells them — there's no wink, no hiding behind a clever turn of phrase. it's a brave way to write and it mostly pays off.",
+      "the production deserves its own paragraph. everything is placed so deliberately — a vocal pushed slightly off to one side, a guitar that only shows up in the second chorus, a synth that swells in from nowhere and is gone again before you can name it. headphones are not optional for this one.",
+      "there's a song about two thirds of the way in that i think is the real centre of the album, even though it's not one anyone talks about. it's quiet, it's short, and it re-frames everything before it. once you've heard it you can't un-hear how the rest of the record is building toward it.",
+    ],
+    [ // 4: the way out
+      "the ending is what moved it from 'really good' to something i'll keep coming back to for years. it doesn't wrap things up neatly — it just sort of exhales and stops, and the silence afterward feels like part of the record. i sat there for a minute before putting anything else on.",
+      "is {A} perfect? no. but it's the rare record that sounds exactly like what it set out to be, and that's worth more to me than a handful of flawless singles. it rewards attention, it gets better with time, and i've never once skipped the closer.",
+      "if you bounced off it the first time, give it one more go with nothing else competing for your attention. no phone, no tabs open. {A} isn't hard to like, it's just easy to under-hear, and it's so much better than the version of it you get half-listening.",
+      "a few months on, {A} has quietly become the album i reach for when i don't know what i want to hear. that's the highest compliment i've got. it fits more moods than it has any right to, and it still has corners i haven't fully explored.",
+      "what i'll remember most is how generous it feels. {R} could have made something colder and cleverer and probably got the same reviews. instead it's warm, a little messy in places, and completely sincere. records like this don't come along every year.",
+      "it's the kind of album that makes you want to go back through the whole catalogue and hear everything else differently. i did exactly that, and {A} still comes out on top. if you only hear one {R} record, make it this one.",
+    ],
+  ];
+  SD.ESSAY = ESSAY;
+  /* INTERNATIONAL REVIEWS (12-09: "for international music more international reviews in the language of
+     that album"). An album's language comes from its script (Hangul → ko, kana → ja), its genre (J-…, Korean …)
+     or the artist (INTL_ARTIST). About 3 in 5 of its non-friend, non-essay reviews are then written by local
+     users in that language; each keeps an English line (`tr`) for "See translation". Mock text. */
+  const INTL = {
+    ko: { names: ['minji.k', 'jiwoo_', 'seojun', 'haneul.lee', 'yuna_p', 'dohyun92', 'soyeon.mp3', 'jaehyun_k'], q: [
+      ['가사 하나하나가 너무 와닿아요. 새벽에 혼자 들으면 진짜 눈물 나요.', 'every single lyric hits. listening alone at dawn genuinely makes me cry.'],
+      ['이 앨범은 진짜 명반이다. 몇 년이 지나도 계속 돌려 듣게 됨.', 'this album is a true classic. years later i still keep replaying it.'],
+      ['처음 들었을 때 소름 돋았음. 아직도 인트로만 들으면 그때 생각남.', 'got goosebumps the first time. the intro still takes me right back.'],
+      ['학창시절 생각나는 앨범. 버스에서 이어폰 끼고 듣던 기억이 난다.', 'reminds me of school days. i remember listening with earphones on the bus.'],
+      ['타이틀곡도 좋지만 수록곡이 진짜 보석이에요.', 'the title track is good but the b-sides are the real gems.'],
+      ['편곡이 너무 섬세해서 헤드폰으로 꼭 들어보세요. 안 들리던 소리가 들려요.', 'the arrangements are so delicate — listen on headphones. you hear things you missed.'],
+      ['솔직히 처음엔 별로였는데 세 번째 들을 때부터 완전히 빠져버림.', "honestly i didn't like it at first, but by the third listen i was completely hooked."],
+      ['목소리에 감정이 꽉 차 있어서 듣는 내내 먹먹했어요.', 'the voice is so full of feeling that my chest was tight the whole way through.'],
+      ['이 장르 좋아하면 무조건 들어야 하는 앨범. 후회 안 함.', "if you like this genre you have to hear this one. you won't regret it."],
+      ['마지막 트랙 끝나고 한동안 아무것도 못 틀었다.', "after the last track ended i couldn't put anything else on for a while."],
+      ['요즘 노래들이랑은 결이 달라. 시간이 지나도 전혀 촌스럽지 않음.', "it's a different texture from songs these days. it hasn't aged at all."],
+      ['처음부터 끝까지 순서대로 들어야 진가가 나오는 앨범이에요.', "it's an album that only shows its real worth front to back, in order."],
+    ] },
+    ja: { names: ['haruto_92', 'yui.m', 'sora_k', 'ren.music', 'aoi_t', 'kenta', 'mio_s', 'takumi.n'], q: [
+      ['何度聴いても泣ける。特にラストの曲は反則。', 'makes me cry no matter how many times i listen. the last track especially is unfair.'],
+      ['イントロが流れた瞬間に鳥肌が立った。', 'got goosebumps the moment the intro started.'],
+      ['学生時代を思い出すアルバム。通学の電車でずっと聴いてた。', 'an album that takes me back to school. i played it on the train every day.'],
+      ['歌詞の一つ一つが刺さる。夜中に一人で聴くのがおすすめ。', 'every line pierces. best heard alone, late at night.'],
+      ['シングル曲も良いけど、アルバム曲の方が好きかも。', 'the singles are good, but i might like the album tracks more.'],
+      ['音の作り込みがすごい。ヘッドホン推奨。', 'the sound design is incredible. headphones recommended.'],
+      ['最初はピンと来なかったけど、三回目くらいで完全にハマった。', "didn't click at first, but around the third listen i was completely hooked."],
+      ['この空気感は唯一無二だと思う。', 'i think this atmosphere is one of a kind.'],
+      ['ライブで聴いたら絶対やばい。', 'hearing this live would be unreal.'],
+      ['曲順が完璧。最初から最後まで通して聴いてほしい。', 'the track order is perfect. please listen to it start to finish.'],
+      ['今聴いても全然古く感じない。名盤。', "doesn't feel old at all even now. a classic."],
+      ['最後の曲が終わったあと、しばらく何も聴けなかった。', "after the last song ended, i couldn't listen to anything for a while."],
+    ] },
+    cs: { names: ['tomas.h', 'jana_k', 'petr.novak', 'klara.m', 'ondrej_v'], q: [
+      ['Neuvěřitelně čistý úhoz. Krásná nahrávka.', 'an incredibly clean touch. a beautiful recording.'],
+      ['Klasika, ke které se pořád vracím.', 'a classic i keep coming back to.'],
+      ['Zvuk je možná trochu starší, ale ta interpretace je nadčasová.', 'the sound may be a bit dated, but the interpretation is timeless.'],
+      ['Poslouchám to v neděli ráno s kávou. Dokonalé.', 'i put this on on sunday mornings with coffee. perfect.'],
+      ['Druhá věta mě pokaždé dostane.', 'the second movement gets me every time.'],
+      ['Česká interpretační škola v nejlepší formě.', 'the czech school of interpretation at its best.'],
+      ['Krásně vyvážené, nic se nepřehání.', 'beautifully balanced, nothing overdone.'],
+      ['Tohle by měl slyšet každý, kdo si myslí, že klasika je nuda.', 'anyone who thinks classical music is boring should hear this.'],
+    ] },
+    // 12-09: five more, kept neutral (no lyrics, no instruments) so they fit anything they're dealt to
+    es: { names: ['lucia.mp3', 'mateo_g', 'valen.rios', 'sofi_m', 'diego.r', 'carmen_v'], q: [
+      ['Lo escucho una y otra vez y cada vez descubro algo nuevo.', 'i listen to it again and again and find something new every time.'],
+      ['Una obra preciosa de principio a fin.', 'a beautiful piece of work from start to finish.'],
+      ['No esperaba que me gustara tanto. Ahora no puedo dejar de escucharlo.', "didn't expect to like it this much. now i can't stop listening."],
+      ['Perfecto para las noches largas. Me pone la piel de gallina.', 'perfect for long nights. it gives me goosebumps.'],
+      ['La producción es impecable, hay que escucharlo con auriculares.', 'the production is flawless — you have to hear it on headphones.'],
+      ['Me recuerda a un viaje que hice hace años. Pura nostalgia.', 'reminds me of a trip i took years ago. pure nostalgia.'],
+      ['Un clásico que envejece muy bien.', 'a classic that ages really well.'],
+      ['El final me dejó sin palabras.', 'the ending left me speechless.'],
+    ] },
+    fr: { names: ['camille.l', 'theo_m', 'manon.b', 'lucas.d', 'ines_r'], q: [
+      ["Je l'écoute en boucle depuis des semaines.", "i've had it on loop for weeks."],
+      ['Magnifique du début à la fin. Rien à jeter.', 'gorgeous start to finish. not a weak moment.'],
+      ["Ça m'a pris du temps, mais maintenant je ne peux plus m'en passer.", "it took me a while, but now i can't do without it."],
+      ['Une ambiance unique, parfaite pour les soirées pluvieuses.', 'a one-of-a-kind atmosphere, perfect for rainy evenings.'],
+      ['Le son est incroyable, à écouter au casque absolument.', 'the sound is incredible — headphones are a must.'],
+      ['Ça me rappelle tellement de souvenirs.', 'it brings back so many memories.'],
+      ["Un chef-d'œuvre, tout simplement.", 'a masterpiece, plain and simple.'],
+      ["La fin m'a donné des frissons.", 'the ending gave me chills.'],
+    ] },
+    de: { names: ['lena.k', 'jonas_b', 'mia.schmidt', 'felix_w', 'hannah.m'], q: [
+      ['Läuft bei mir seit Wochen in Dauerschleife.', "it's been on repeat for me for weeks."],
+      ['Von Anfang bis Ende großartig. Kein einziger Ausfall.', 'great from start to finish. not a single dud.'],
+      ['Beim ersten Hören unterschätzt, beim dritten verliebt.', 'underrated it on the first listen, in love by the third.'],
+      ['Perfekt für lange Nächte. Gänsehaut pur.', 'perfect for long nights. pure goosebumps.'],
+      ['Der Klang ist unglaublich detailliert – unbedingt mit Kopfhörern hören.', 'the sound is incredibly detailed — definitely listen on headphones.'],
+      ['Weckt so viele Erinnerungen.', 'brings back so many memories.'],
+      ['Ein zeitloses Werk.', 'a timeless work.'],
+      ['Das Ende hat mich sprachlos gemacht.', 'the ending left me speechless.'],
+    ] },
+    pt: { names: ['joao.p', 'beatriz_s', 'gabriel.m', 'ana.luiza', 'rafa_c'], q: [
+      ['Ouço sem parar há semanas.', "i've been listening nonstop for weeks."],
+      ['Lindo do começo ao fim.', 'beautiful from beginning to end.'],
+      ['Demorei pra entender, mas agora não consigo parar de ouvir.', "took me a while to get it, but now i can't stop listening."],
+      ['Perfeito pra noites longas. Me arrepiou inteiro.', 'perfect for long nights. gave me chills all over.'],
+      ['A produção é impecável, escuta de fone.', 'the production is flawless, listen with headphones.'],
+      ['Me traz tanta saudade.', 'it fills me with so much saudade.'],
+      ['Um clássico que só melhora com o tempo.', 'a classic that only gets better with time.'],
+      ['O final me deixou sem palavras.', 'the ending left me speechless.'],
+    ] },
+    it: { names: ['giulia.r', 'marco_b', 'chiara.m', 'luca_f', 'sara.v'], q: [
+      ['Lo ascolto in loop da settimane.', "i've had it on loop for weeks."],
+      ["Bellissimo dall'inizio alla fine.", 'beautiful from start to finish.'],
+      ['Al primo ascolto non mi aveva convinto, ora non riesco a smettere.', "it didn't win me over at first, now i can't stop."],
+      ["Perfetto per le notti lunghe. Pelle d'oca.", 'perfect for long nights. goosebumps.'],
+      ['Il suono è curatissimo, da ascoltare in cuffia.', 'the sound is so carefully made — listen on headphones.'],
+      ['Mi riporta a tanti ricordi.', 'it takes me back to so many memories.'],
+      ['Un capolavoro senza tempo.', 'a timeless masterpiece.'],
+      ['Il finale mi ha lasciato senza parole.', 'the ending left me speechless.'],
+    ] },
+  };
+  const INTL_ARTIST = { 'radwimps': 'ja', 'asian kung-fu generation': 'ja', 'shiro sagisu': 'ja', 'megumi hayashibara': 'ja', 'yoko takahashi': 'ja',
+    'epik high': 'ko', 'leessang': 'ko', 'davichi': 'ko', 'jan panenka': 'cs' };
+  SD.langOf = function (a) {
+    const s = (a.album || '') + ' ' + (a.artist || '');
+    if (/[가-힯]/.test(s)) return 'ko';
+    if (/[぀-ヿ]/.test(s)) return 'ja';
+    const byArtist = INTL_ARTIST[String(a.artist || '').toLowerCase()];
+    if (byArtist) return byArtist;
+    if (/\bj-(pop|rock)|anime/i.test(a.genre || '')) return 'ja';
+    if (/korean|k-pop/i.test(a.genre || '')) return 'ko';
+    return '';
+  };
+  /* 12-09: "more international reviews, not a lot, just where it's appropriate — classical a lot,
+     soundtracks etc, but probably not 2hollis". By GENRE (first match wins), [languages, share of 5]:
+     an album with its own language (SD.langOf) keeps it. Everything else (hip-hop, pop, rock…) stays English. */
+  const MIX = [
+    [/classical|opera|baroque|orchestr|symphon|chamber music/i, ['de', 'fr', 'it', 'cs', 'es'], 4],
+    [/soundtrack|score\b|\bost\b/i, ['fr', 'es', 'de', 'it', 'pt', 'ja', 'ko'], 3],
+    [/latin|reggaeton|salsa|bachata|cumbia|corrido/i, ['es'], 3],
+    [/brazil|mpb|bossa|samba|sertanejo/i, ['pt'], 3],
+    [/j-?pop|j-?rock|anime|city pop/i, ['ja'], 3],
+    [/asian|k-?pop|korean/i, ['ko'], 3],
+    [/french|chanson/i, ['fr'], 3],
+    [/electronic|techno|house|ambient|trip-hop|dubstep/i, ['de', 'fr'], 1],
+    [/jazz/i, ['fr', 'ja'], 1],
+  ];
+  SD.langPlan = function (a) {
+    const one = SD.langOf(a);
+    if (one) return { langs: [one], share: one === 'cs' ? 4 : 3 };
+    const g = String(a.genre || '').split('/')[0];   // the MAIN genre only: "Hip-hop / Jazz" stays a hip-hop record
+    for (const [re, langs, share] of MIX) if (re.test(g)) return { langs, share };
+    return null;
+  };
+  /* TYPING STYLES (12-09: "some people type differently than others, using emojis … most will be normal").
+     A reviewer keeps one style everywhere (picked off their name): 70% as written; the rest emoji, CAPS
+     emphasis, Proper capitals, trailing dots… or no full stops. Essays only take the light ones. */
+  const EMO = { hi: ['🔥', '😭', '💿', '🫶', '✨', '🙏', '❤️', '🎧'], mid: ['🎧', '👌', '🙂', '💭', '🌙'], lo: ['😐', '🥱', '🤷'] };
+  const LOUD = ['so', 'this', 'every', 'never', 'always', 'best', 'really', 'actually', 'whole', 'all'];
+  function typeStyle(text, name, rating, essay) {
+    const k = hash('style', name) % 20;
+    const style = k < 14 ? '' : ['emoji', 'emoji', 'caps', 'proper', 'dots', 'nopunct'][k - 14];
+    if (!style || (essay && style !== 'emoji' && style !== 'proper')) return text;
+    if (style === 'emoji') {
+      const set = rating >= 4 ? EMO.hi : rating >= 2.5 ? EMO.mid : EMO.lo, e1 = set[hash(name, 'e1') % set.length], e2 = set[hash(name, 'e2') % set.length];
+      return text.replace(/\s*$/, '') + ' ' + (e1 === e2 ? e1 : e1 + e2);
+    }
+    if (style === 'caps') {
+      let done = false;
+      const t = text.replace(/\b(\w+)\b/g, w => (!done && LOUD.indexOf(w.toLowerCase()) >= 0) ? (done = true, w.toUpperCase()) : w);
+      return t.replace(/\.(\s*)$/, '!!$1');
+    }
+    if (style === 'proper') return text.replace(/(^|[.!?]\s+|\n\n)([a-z])/g, (m, p, c) => p + c.toUpperCase()).replace(/\bi\b/g, 'I').replace(/\bi'/g, "I'");
+    if (style === 'dots') return text.replace(/\.\s+/g, '... ').replace(/\.\s*$/, '...');
+    return text.replace(/\.(\s|$)/g, '$1').replace(/\s+$/, '');   // nopunct
+  }
+
+  /* LYRIC REFERENCES (12-09: "some reviews use the reference lyrics tool we made for mobile"). The app's
+     composer puts a referenced line in as “line” between two U+2063 (invisible separator) — that pair is the
+     whole marker, coloured by `SD.lyricHl` (the app's sdLyricHl, `.sd-lyric`). Here the lines are REAL: the
+     album's top Deezer songs looked up on LRCLIB (keyless, CORS-open, the app's source too), fetched when
+     Discover shows the album; then about 1 review in 6 (not yours, not a translated one) opens with one. */
+  const LYR = new Map();   // album key → { song, lines } | null | a pending Promise
+  function lrclib(artist, title) {
+    const u = 'https://lrclib.net/api/search?artist_name=' + encodeURIComponent(artist) + '&track_name=' + encodeURIComponent(title);
+    return fetch(u).then(r => r.ok ? r.json() : null).then(list => {
+      const d = (list || []).find(x => x && x.plainLyrics && !x.instrumental);
+      if (!d) return null;
+      const seen = new Set();
+      return d.plainLyrics.split('\n').map(l => l.trim()).filter(l => l.length >= 14 && l.length <= 72 && !/^[\[(]/.test(l)
+        && !seen.has(l.toLowerCase()) && seen.add(l.toLowerCase()));
+    }).catch(() => null);
+  }
+  SD.lyricsFor = function (a) {
+    const h = LYR.get(a.key);
+    if (h !== undefined) return h instanceof Promise ? h : Promise.resolve(h);
+    const p = SD.tracks(a).then(list => {
+      const top = (list || []).slice().sort((x, y) => y.rank - x.rank).slice(0, 3);
+      return top.reduce((acc, t) => acc.then(got => got || lrclib(t.artist || a.artist, t.title)
+        .then(lines => lines && lines.length >= 4 ? { song: t.title, lines } : null)), Promise.resolve(null));
+    }).catch(() => null).then(v => { LYR.set(a.key, v); if (v) refStore('ly', a.key, { song: v.song, lines: v.lines.slice(0, 40) }); return v; });
+    LYR.set(a.key, p);
+    return p;
+  };
+  SD.cachedLyrics = a => { const h = LYR.get(a.key); return h && !(h instanceof Promise) ? h : refStore('ly', a.key); };
+  const LYR_TAIL = ['this line lives in my head now.', 'the way this line hits on the third listen.', 'i think about this line way too much.',
+    "tell me this isn't one of the lines of the year.", 'this part. every single time.', 'had to stop what i was doing the first time i heard this.'];
+  /* SONG REFERENCES (12-09: "a song reference where songs in the album are highlighted orange-red"): about 1
+     review in 5 without a lyric names one of the album's real songs (its Deezer tracklist, top 6 by plays), the
+     title between two U+2062 (invisible times) → `.sd-song`. {S} = the song. */
+  const SONG_SAY = {
+    hi: ['{S} is the best thing on here.', '{S} on repeat for a week straight.', 'the run from {S} onward is unreal.', '{S} is the one i keep coming back to.',
+      'skip whatever you want but not {S}.', 'nobody is talking about {S} enough.'],
+    lo: ['{S} is the only one that really landed for me.', '{S} is good, the rest i could take or leave.', 'came for {S}, stayed for… not much else.'],
+  };
+  // 12-09 round 2 (Eric: "more reviews should have song references, the longer ones multiple, and some people might
+  // organise their review by song"): ~2 in 5 reviews name a song; an essay's later paragraphs each usually pick
+  // up their own (different) song; and ~1 in 8 non-essay reviews is TRACK BY TRACK — an intro, 4–6 songs in
+  // album order each with a quick take, then the reviewer's own words to close.
+  const ESSAY_SONG = ['{S} is where it all comes together.', 'by the time {S} hits, you get it.', "listen to how {S} ends and tell me that's not on purpose.",
+    '{S} is the moment i point people to.', 'even {S}, which i skipped at first, makes sense in context.', '{S} carries more of this than it gets credit for.'];
+  const TBT_INTRO = ['track by track because i have thoughts:', 'going song by song on this one.', 'quick rundown:', 'ok track by track.'];
+  const TBT = {
+    hi: ['best hook on the record', 'the one i keep replaying', 'quietly the best thing here', 'that bridge. that BRIDGE',
+      'the production on this is unreal', 'grows every single listen', 'skip-proof', 'the heart of the album'],
+    first: ['sets the whole mood in under a minute', 'what an opener'], last: ['perfect closer, no notes', 'the ending wrecked me'],
+    lo: ['fine, a bit long', "didn't click for me yet", 'good idea, flat chorus', 'the one i skip', 'saved by its last minute', 'best of a mixed bunch'],
+  };
+  // a review's words as shown: with its lyric / song references, once the album's lyrics / tracklist are in
+  SD.revText = function (r) {
+    if (!r.text || r.tr || r.mine) return r.text || '';
+    const a = r.album, parts = r.text.split(/\n{2,}/), L = SD.cachedLyrics(a), T = SD.refTracks(a);
+    const songs = T && T.length > 1 ? T.slice().sort((x, y) => y.rank - x.rank) : null;   // most played first
+    const mark = t => '⁢' + t.title + '⁢';
+    const pick = k => songs[(hash(a.key, r.name, 'sp') + k * 3) % Math.min(songs.length, 8)];   // k-th distinct-ish song
+    // TRACK BY TRACK
+    if (songs && songs.length >= 4 && parts.length === 1 && hash(a.key, r.name, 'tbt') % 6 === 0) {
+      const n = Math.min(songs.length, 4 + hash(r.name, 'tn') % 3), chosen = [];
+      for (let k = 0; chosen.length < n && k < songs.length * 2; k++) { const t = songs[(hash(a.key, r.name, 'tb') + k * 5) % songs.length]; if (chosen.indexOf(t) < 0) chosen.push(t); }
+      chosen.sort((x, y) => (x.pos || 0) - (y.pos || 0));
+      const last = Math.max(...songs.map(t => t.pos || 0)), base = hash(a.key, r.name, 'tc');
+      const lines = chosen.map((t, k) => {   // the opener / the closer get their own lines; no take twice in one review
+        const pool = t.pos === 1 ? TBT.first : t.pos === last ? TBT.last : r.rating >= 3.5 || hash(r.name, t.title, 'm') % 3 ? TBT.hi : TBT.lo;
+        return mark(t) + ' — ' + pool[(base + k * 3) % pool.length];
+      });
+      return [TBT_INTRO[hash(r.name, 'ti') % TBT_INTRO.length]].concat(lines, parts[0]).join('\n\n');
+    }
+    // the opener: a lyric (1 in 6, when lyrics are in) or a song (2 in 5)
+    if (L && !(hash(a.key, r.name, 'lyr') % 6)) {
+      const line = L.lines[hash(a.key, r.name, 'll') % L.lines.length], tail = LYR_TAIL[hash(r.name, 'lt') % LYR_TAIL.length];
+      parts[0] = '⁣“' + line + '”⁣ ' + tail + ' ' + parts[0];
+    } else if (songs && hash(a.key, r.name, 'song') % 5 < 3) {
+      const say = r.rating >= 3.5 ? SONG_SAY.hi : SONG_SAY.lo;
+      parts[0] = parts[0].replace(/\s*$/, '') + ' ' + say[hash(r.name, 'ss') % say.length].replace('{S}', mark(pick(0)));
+    }
+    // an essay's later paragraphs: most pick up their own song
+    if (songs && parts.length > 2) for (let k = 1; k < parts.length; k++) {
+      if (hash(a.key, r.name, 'ep', k) % 4 === 0) continue;
+      parts[k] = parts[k].replace(/\s*$/, '') + ' ' + ESSAY_SONG[hash(r.name, 'es', k) % ESSAY_SONG.length].replace('{S}', mark(pick(k)));
+    }
+    return parts.join('\n\n');
+  };
+  // the markers → coloured spans (on already-escaped HTML): lyric = amber .sd-lyric, song = orange-red .sd-song
+  SD.lyricHl = html => String(html).replace(/⁣([^⁣]*)⁣/g, '<span class="sd-lyric">$1</span>')
+    .replace(/⁢([^⁢]*)⁢/g, '<span class="sd-song">$1</span>');
+
   SD.reviewsFor = function (a) {
     if (a._revs) return a._revs;
     const base = (a.reviews || []).map(r => ({ name: r.name, rating: r.rating, text: r.text }));
@@ -322,20 +608,35 @@
     });
     const hi = (a.rating || 4) >= 4.4;
     const rpool = hi ? [5, 5, 4.5, 4.5, 4, 4, 4, 3.5, 3.5, 3, 2.5, 5] : [4.5, 4, 4, 3.5, 3.5, 3.5, 3, 3, 2.5, 2, 5, 4];
+    const plan = SD.langPlan(a), took = {};   // took[lang] = local names / quotes used on this album so far
     a._revs = base.map((r, i) => {
+      let tr = '', lang = '';
+      if (plan && !r.friend && hash(a.album, 'intl', i) % 5 < plan.share) {   // a local reviewer, in a language that suits the album
+        const l = plan.langs[hash(a.album, 'il', i) % plan.langs.length], L = INTL[l], n = took[l] || 0;
+        if (L && n < L.names.length) {
+          const k = (hash(a.album, 'iq', l) + n * 5) % L.q.length;
+          r = { name: L.names[(hash(a.album, 'in', l) + n) % L.names.length], text: L.q[k][0] }; tr = L.q[k][1]; lang = l; took[l] = n + 1;
+        }
+      }
       const rnd = SD.rand('rv::' + a.album + '::' + r.name + '::' + i);
       const rating = r.friend && r.rating ? r.rating : rpool[Math.floor(rnd() * rpool.length)];
       const h = hash(a.album, 'len', r.name, i);
       let text = r.text || '';
-      if (!(h % 2) && P.REV_MORE.length) {
+      if (!tr && !(h % 2) && P.REV_MORE.length) {
         const n = 2 + (h >> 4) % 4, extra = [];
         for (let k = 0; k < n; k++) { const x = P.REV_MORE[(h >> (6 + k * 4)) % P.REV_MORE.length]; if (extra.indexOf(x) < 0) extra.push(x); }
         text = text.replace(/\s+$/, '') + (/[.!?)]$/.test(text.trim()) ? ' ' : '. ') + extra.join(' ');
       }
+      const essay = !tr && r.text && hash(a.album, 'essay', r.name, i) % 4 === 0;
+      if (essay) {   // the long one: quote + three paragraphs (see ESSAY)
+        const fill = s => s.replace(/\{A\}/g, a.album).replace(/\{R\}/g, a.artist);
+        text = [text.trim()].concat(ESSAY.map((g, k) => fill(g[hash(a.album, r.name, 'es', k) % g.length]))).join('\n\n');
+      }
+      if (!tr && !r.friend) text = typeStyle(text, r.name, rating, essay);
       return {
-        id: a.key + '::' + r.name, album: a, name: r.name, friend: !!r.friend, rating, text,
+        id: a.key + '::' + r.name, album: a, name: r.name, friend: !!r.friend, rating, text, tr, lang,
         ago: AGO[hash(a.album, r.name, 'ago') % AGO.length],
-        likes: 3 + hash(a.album, r.name, 'lk') % 640, comments: hash(a.album, r.name, 'cm') % 7,
+        likes: 3 + hash(a.album, r.name, 'lk') % 640 + (essay ? 120 + hash(a.album, r.name, 'lk2') % 420 : 0), comments: hash(a.album, r.name, 'cm') % 7,
       };
     });
     return a._revs;
@@ -432,7 +733,7 @@
 
   /* Listen on — the app's four services as their app-icon tiles (csharpdeveloper
      SD_SERVICES marks, generated into pools.js). Search links; Deezer direct when
-     we have the id. Order as in Swipe's rail: Deezer, Apple, Spotify, YouTube. */
+     we have the id. Order (12-09): Apple, Spotify, Deezer, YouTube. */
   const SVC = {}; ((window.SD_POOLS || {}).SVC || []).forEach(s => { SVC[s.id] = s; });
   // The marks carry fill="…" on the <svg>; the site's global `svg { fill: none; stroke: … }` beats an
   // attribute and turned them into outlines (the Deezer heart read wrong). Inline style beats the rule.
@@ -440,9 +741,9 @@
   SD.services = function (a) {
     const q = encodeURIComponent(a.artist + ' ' + a.album);
     return [
-      { id: 'deezer', name: 'Deezer', url: a.deezerId ? 'https://www.deezer.com/album/' + a.deezerId : 'https://www.deezer.com/search/' + q },
       { id: 'apple', name: 'Apple Music', url: 'https://music.apple.com/us/search?term=' + q },
       { id: 'spotify', name: 'Spotify', url: 'https://open.spotify.com/search/' + q },
+      { id: 'deezer', name: 'Deezer', url: a.deezerId ? 'https://www.deezer.com/album/' + a.deezerId : 'https://www.deezer.com/search/' + q },
       { id: 'ytmusic', name: 'YouTube Music', url: 'https://music.youtube.com/search?q=' + q },
     ].map(s => Object.assign(s, { bg: (SVC[s.id] || {}).bg || '#333', ico: markOf(s.id) }));
   };

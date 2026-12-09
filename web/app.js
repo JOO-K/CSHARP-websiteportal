@@ -16,6 +16,10 @@
   const SD = window.SD, esc = SD.esc, ICO = SD.ICO;
   const view = document.getElementById('view');
   const layer = document.getElementById('layer');
+  // 12-09: a reload starts at the TOP, not where the browser last was (it restores scroll by default)
+  if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+  window.scrollTo(0, 0);
+  addEventListener('pageshow', () => window.scrollTo(0, 0));
 
   /* ── router ────────────────────────────────────────────────────────────── */
   function route() {
@@ -61,7 +65,7 @@
     else if (k === 'mute') SD.player.toggleMute();
     else if (k === 'np-open') { const t = SD.player.current(); if (t && t.key) location.hash = '#/album/' + encodeURIComponent(t.key); }
     else if (k === 'close') closeLayer();
-    else if (k === 'signup') SD.toast('Accounts are coming soon');
+    else if (k === 'signup') { const au = b.dataset.auth; SD.toast(au ? (au === 'email' ? 'Email sign-up' : 'Continue with ' + au) + ' is coming soon' : 'Accounts are coming soon'); }
     else if (k === 'dl-soon') SD.toast('The app is coming soon');   // the home deck's Sign up (no accounts yet)
   });
 

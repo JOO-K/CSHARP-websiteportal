@@ -12,6 +12,9 @@
 (function () {
   'use strict';
   const SD = window.SD, esc = SD.esc, ICO = SD.ICO;
+  // an international review (core.js INTL): the original words, and the English kept hidden for "See translation"
+  const trText = r => `<span class="rc-o" lang="${esc(r.lang)}">${esc(r.text)}</span><span class="rc-en" hidden>${esc(r.tr)}</span>`;
+  const trBtn = '<button type="button" class="rc-tr" data-revtr>See translation</button>';
   SD.pages = SD.pages || {};
 
   /* ── shared bits ───────────────────────────────────────────────────────── */
@@ -26,10 +29,13 @@
           <div class="rc-who"><span class="rc-who-top"><b>${esc(r.mine ? 'You' : r.name)}</b>${r.friend ? '<span class="rc-chip">friend</span>' : ''}</span><span class="rc-ago">${esc(r.ago === 'now' ? 'just now' : r.ago + ' ago')}</span></div>
           <div class="rc-score">${r.rating ? `<b>${SD.num(r.rating)}</b>${SD.discs(r.rating)}` : ''}</div>
         </header>
-        ${r.text ? `<p class="rc-text" style="--clamp:${o.clamp || 8}">${esc(r.text)}</p>` : '<p class="rc-text rc-text--none">Rated, no words.</p>'}
+        ${!r.text ? '<p class="rc-text rc-text--none">Rated, no words.</p>'
+          : r.tr ? `<p class="rc-text${o.long ? ' rc-text--long' : ''}" style="--clamp:${o.clamp || 8}">${trText(r)}</p>${trBtn}`
+          : o.long ? `<div class="rc-text rc-text--long">${SD.revText(r).split(/\n{2,}/).map(p => `<p>${SD.lyricHl(esc(p))}</p>`).join('')}</div>`   // Discover: paragraphs, 60vh, fade
+          : `<p class="rc-text" style="--clamp:${o.clamp || 8}">${SD.lyricHl(esc(SD.revText(r))).replace(/\n{2,}/g, ' ')}</p>`}
         <footer class="rc-ft">
           <button type="button" class="rc-like${liked ? ' on' : ''}" data-revlike="${esc(r.id)}">${ICO.heart}<span>${SD.fmtN(r.likes + (liked ? 1 : 0))}</span></button>
-          <span class="rc-cm">${ICO.chat}<span>${SD.commentsFor(r).length}</span></span>
+          <a class="rc-cm" href="#/review/${encodeURIComponent(r.id)}#comments" aria-label="Comments">${ICO.chat}<span>${SD.commentsFor(r).length}</span></a>
           <a class="rc-more" href="#/review/${encodeURIComponent(r.id)}">Read full review ${ICO.arrow}</a>
         </footer>
       </article>`;
@@ -48,10 +54,10 @@
             <img src="${r.mine ? 'images/rp-07.jpg' : SD.face(r.name)}" alt="">
             <span class="bv-name"><span class="bv-name-top"><b>${esc(r.mine ? 'You' : r.name)}</b>${r.friend ? '<span class="rc-chip">friend</span>' : ''}</span><span class="bv-ago">${esc(r.ago === 'now' ? 'just now' : r.ago + ' ago')}</span></span>
           </div>
-          ${r.text ? `<p class="bv-text">${esc(r.text)}</p>` : '<p class="bv-text bv-text--none">Rated, no words.</p>'}
+          ${r.tr ? `<div class="bv-text"><p>${trText(r)}</p></div>${trBtn}` : r.text ? `<div class="bv-text">${SD.revText(r).split(/\n{2,}/).map(p => `<p>${SD.lyricHl(esc(p))}</p>`).join('')}</div>` : '<p class="bv-text bv-text--none">Rated, no words.</p>'}
           <footer class="bv-ft">
             <button type="button" class="rc-like${liked ? ' on' : ''}" data-revlike="${esc(r.id)}">${ICO.heart}<span>${SD.fmtN(r.likes + (liked ? 1 : 0))}</span></button>
-            <span class="rc-cm">${ICO.chat}<span>${cm}</span></span>
+            <a class="rc-cm" href="#/review/${encodeURIComponent(r.id)}#comments" aria-label="Comments">${ICO.chat}<span>${cm}</span></a>
             <a class="rc-more" href="#/review/${encodeURIComponent(r.id)}">Read more ${ICO.arrow}</a>
           </footer>
         </div>
@@ -64,8 +70,17 @@
       </article>`;
   };
 
-  // A card's clicks: the heart likes, anywhere else reads it.
+  // A card's clicks: the heart likes, "See translation" swaps the words, anywhere else reads it.
   document.addEventListener('click', e => {
+    const tb = e.target.closest('[data-revtr]');
+    if (tb) {
+      e.preventDefault(); e.stopPropagation();
+      const card = tb.closest('.rc, .bv'), o = card && card.querySelector('.rc-o'), en = card && card.querySelector('.rc-en');
+      if (!o || !en) return;
+      const show = en.hidden; en.hidden = !show; o.hidden = show;
+      tb.textContent = show ? 'See original' : 'See translation';
+      return;
+    }
     const lk = e.target.closest('[data-revlike]');
     if (lk) {
       e.preventDefault(); e.stopPropagation();
@@ -345,11 +360,15 @@
     const r = SD.review(id);
     if (!r) { view.innerHTML = notFound('That review is gone.'); return; }
     const a = r.album, liked = !!SD.revLiked[r.id];
-    const paras = String(r.text || '').split(/(?<=[.!?])\s+(?=[a-z0-9"'])/i);
-    // split a long review into two or three paragraphs so it reads like one
-    const per = Math.max(2, Math.ceil(paras.length / 3));
+    // an essay brings its own paragraphs ("\n\n"); otherwise split a long review into two or three so it reads like one
     const ps = [];
-    for (let i = 0; i < paras.length; i += per) ps.push(paras.slice(i, i + per).join(' '));
+    const words = SD.revText(r);
+    if (/\n\n/.test(words)) ps.push(...words.split(/\n{2,}/));
+    else {
+      const paras = words.split(/(?<=[.!?])\s+(?=[a-z0-9"'])/i);
+      const per = Math.max(2, Math.ceil(paras.length / 3));
+      for (let i = 0; i < paras.length; i += per) ps.push(paras.slice(i, i + per).join(' '));
+    }
     view.innerHTML = `
       <div class="rp">
         <div class="ap-bg" style="background-image:url('${esc(a.coverXl || a.image)}')"></div>
@@ -367,7 +386,7 @@
             <div><b>${esc(r.mine ? 'You' : r.name)}</b><span>@${esc(r.mine ? 'you' : r.name)} · ${esc(r.ago)}${r.friend ? ' · friend' : ''}</span></div>
             <div class="rp-score">${r.rating ? `<b>${SD.num(r.rating)}</b>${SD.discs(r.rating)}` : ''}</div>
           </header>
-          <div class="rp-text">${ps.map(p => `<p>${esc(p)}</p>`).join('') || '<p class="muted">Rated, no words.</p>'}</div>
+          <div class="rp-text">${ps.map(p => `<p>${SD.lyricHl(esc(p))}</p>`).join('') || '<p class="muted">Rated, no words.</p>'}</div>
           <div class="rp-acts">
             <button type="button" class="ib${liked ? ' on' : ''}" data-revlike="${esc(r.id)}">${ICO.heart}<span>${SD.fmtN(r.likes + (liked ? 1 : 0))}</span></button>
             <button type="button" class="ib" data-rpshare>${ICO.share}<span>Share</span></button>
@@ -383,6 +402,11 @@
       </div>`;
     const root = view.querySelector('.rp');
     setAccent(root, a);
+    if (location.hash.indexOf('#comments') > 0) setTimeout(() => {   // the comment icon on a card lands here
+      const c = root.querySelector('.rp-cmts'); if (!c) return;
+      c.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      const inp = c.querySelector('input'); if (inp) inp.focus({ preventScroll: true });
+    }, 80);
     function paintCmts() {
       const list = SD.commentsFor(r);
       root.querySelector('.rp-cn').textContent = list.length || '';
@@ -531,26 +555,138 @@
       view.querySelector('.rv').insertAdjacentHTML('afterend', SD.footer());
     }
     // the ones that run past six lines get the fade on their last line
-    requestAnimationFrame(() => stack.querySelectorAll('.bv-text').forEach(t => t.classList.toggle('is-more', t.scrollHeight > t.clientHeight + 2)));
+    requestAnimationFrame(() => markMore(stack));
+    feedRefs(stack, list);
+    if (bare) revealFeed(stack, view);
   };
+  /* 12-09 HOME LOADING, round 2 (Eric: "a good loading system — the top part, then the reviews one by one"; then
+     "it's taking a while, a bit awkward"): NOTHING WAITS. The deck + filter row fade up at once, the cards follow
+     ~70ms apart; covers and faces fade in by themselves as they load (no pop). Song / lyric references (feedRefs)
+     are only written into cards you haven't seen yet, so nothing on screen ever shifts. Reduced motion: no staging. */
+  function fadeImgs(root) {
+    root.querySelectorAll('.bv-art img, .bv-by img').forEach(im => {
+      if (im.complete && im.naturalWidth) return;
+      im.classList.add('ld-img');
+      const done = () => im.classList.add('ld-img-in');
+      im.addEventListener('load', done, { once: true }); im.addEventListener('error', done, { once: true });
+    });
+  }
+  function revealFeed(stack, view) {
+    fadeImgs(stack);
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const top = view ? [view.querySelector('.dk-host'), view.querySelector('.hf')].filter(Boolean) : [];
+    const cards = [...stack.querySelectorAll('.bv')];
+    top.concat(cards).forEach(el => { el.classList.remove('ld-in'); el.classList.add('ld-wait'); });
+    const gen = stack._ld = (stack._ld || 0) + 1, live = () => stack._ld === gen && stack.isConnected;
+    requestAnimationFrame(() => {
+      top.forEach(el => el.classList.add('ld-in'));
+      cards.forEach((card, i) => setTimeout(() => { if (live()) card.classList.add('ld-in'); }, (top.length ? 140 : 0) + i * 70));
+    });
+  }
+
+  // 12-09: song + lyric references need the album's tracklist / lyrics (core.js SD.revText); on Discover the
+  // album page loads them, here each card asks for its own and redraws its words when they land
+  function feedRefs(stack, list) {
+    list.forEach(r => {
+      if (!r || !r.album || r.mine || r.tr) return;
+      const redo = () => {
+        const el = stack.isConnected && stack.querySelector('.bv[data-rev="' + CSS.escape(r.id) + '"] .bv-text');
+        if (!el) return;
+        const box = el.getBoundingClientRect();
+        if (box.top < innerHeight && box.bottom > 0 && el.closest('.ld-in, .bv:not(.ld-wait)')) return;   // on screen: leave it be (no shift)
+        const html = SD.revText(r).split(/\n{2,}/).map(p => `<p>${SD.lyricHl(esc(p))}</p>`).join('');
+        if (el.innerHTML !== html) { el.innerHTML = html; markMore(el.parentNode); }
+      };
+      if (!SD.refTracks(r.album)) SD.tracks(r.album).then(redo);
+      if (!SD.cachedLyrics(r.album)) SD.lyricsFor(r.album).then(redo);
+    });
+  }
 
   /* ── HOME FILTERS (12-07: "above the reviews: Popular as a dropdown to New and
      Controversial, then Genre, and on the right Recent → last 10 days / 30
-     days / year / all time"). The pool is every long review (420+ chars, about
-     5 lines); filter by genre and age, sort, one per album, top 12. */
+     days / year / all time"). Filter by genre and age, sort, one per album, top 12,
+     laid out in the RHYTHM below. */
   const HOME = { sort: 'popular', genre: '', date: 'all' };
   const SORTS = [['popular', 'Popular'], ['new', 'New'], ['controversial', 'Controversial']];
   const DATES = [['10d', 'Last 10 days', 240], ['30d', 'Last 30 days', 720], ['1y', 'Last year', 8760], ['all', 'All time', Infinity]];
   const agoH = s => { const m = /^(\d+)(mo|m|h|d|w|y)$/.exec(String(s || '')); return m ? +m[1] * { m: 1 / 60, h: 1, d: 24, w: 168, mo: 720, y: 8760 }[m[2]] : 0; };
+  // 12-09 (Eric: "medium, long, short, medium, medium, long, short …"): the feed runs in that rhythm —
+  // each slot takes the best-ranked (by the sort) review of that length not used yet. long = an essay
+  // (core.js ESSAY, its own paragraphs), short = under 260 characters, medium = the rest.
+  // a long review (home feed .bv-text, Discover's .rc-text--long) cut off by its 60vh cap gets .is-more (the
+  // fade). Re-checked whenever #view's content changes (Discover redraws its list on every swipe / sort) and on resize.
+  const markMore = root => {
+    (root || document).querySelectorAll('.bv-text, .rc-text--long').forEach(t => t.classList.toggle('is-more', t.scrollHeight > t.clientHeight + 2));
+    (root || document).querySelectorAll('.bv-rec b, .bv-artist').forEach(t => t.classList.toggle('is-cut', t.scrollWidth > t.clientWidth + 1));   // 12-09: a long album title / artist fades out
+  };
+  SD.markMore = markMore;
+  let mmT = 0; const mmLater = () => { clearTimeout(mmT); mmT = setTimeout(() => markMore(), 60); };
+  addEventListener('resize', mmLater);
+  { const v = document.getElementById('view'); if (v) new MutationObserver(mmLater).observe(v, { childList: true, subtree: true }); }
+  const RHYTHM = ['m', 'l', 's', 'm'];
+  const lenOf = r => /\n\n/.test(r.text) ? 'l' : r.text.length < 260 ? 's' : 'm';
+  /* 12-09 HOME POOL (Eric: "the homepage reviews should be more sporadic popular albums out there — it's too my taste
+     from 2016; do the sign-up bar's thing, but not just recent"): the feed's albums come from DEEZER, across genres
+     AND eras — the global chart (30) + genre charts (pop, hip-hop, rock, electronic, R&B, alternative, Latin, Asian,
+     classical, jazz) + the albums of Deezer's top playlists for the 70s, 80s, 90s, 2000s, 2010s and classic soul.
+     ~250 albums, cached raw in sdweb:home-pool for 12h and adopted at load (so #/review/<id> links still resolve);
+     the first visit shows the shelf for a moment, then repaints; the shelf only if Deezer can't be reached. */
+  const HP_KEY = 'home-pool', HP_TTL = 12 * 3600 * 1000;
+  const hpAlbum = e => { const a = SD.fromDz({ id: e.id, title: e.title, cover_xl: e.cover, release_date: e.year ? e.year + '-01-01' : '' }, { name: e.artist, id: e.artistId }); if (!a.genre) a.genre = e.genre; return a; };
+  let homePool = (() => { const c = SD.load(HP_KEY, null); return c && c.list && c.list.length ? c.list.map(hpAlbum) : null; })();
+  function fetchHomePool() {
+    if (fetchHomePool.p) return fetchHomePool.p;
+    const ent = (x, genre, year) => x && x.title && x.artist && (x.cover_xl || x.cover_big) ? { id: x.id, title: x.title, cover: x.cover_xl || x.cover_big, artist: x.artist.name, artistId: x.artist.id, year: parseInt(String(x.release_date || '').slice(0, 4), 10) || year || 0, genre } : null;
+    const chart = (id, n, genre) => SD.dz('chart/' + id + '/albums?limit=' + n).then(r => ((r && r.data) || []).map(x => ent(x, genre)).filter(Boolean)).catch(() => []);
+    const era = (q, n, genre, year) => SD.dz('search/playlist?q=' + encodeURIComponent(q) + '&limit=1')
+      .then(r => { const pl = r && r.data && r.data[0]; return pl ? SD.dz('playlist/' + pl.id + '/tracks?limit=100') : null; })
+      .then(r => { const seen = new Set(), out = [];
+        ((r && r.data) || []).forEach(t => { const al = t.album; if (!al || seen.has(al.id)) return; seen.add(al.id); const e = ent(Object.assign({}, al, { artist: t.artist }), genre, year); if (e) out.push(e); });
+        return out.slice(0, n); }).catch(() => []);
+    const jobs = [chart(0, 30, ''), chart(132, 15, 'Pop'), chart(116, 15, 'Hip-Hop'), chart(152, 15, 'Rock'), chart(106, 15, 'Electronic'), chart(165, 10, 'R&B'),
+      chart(85, 10, 'Alternative'), chart(197, 10, 'Latin'), chart(16, 10, 'Asian Music'), chart(98, 8, 'Classical'), chart(129, 8, 'Jazz'),
+      era('70s hits', 18, '', 1975), era('80s hits', 18, '', 1985), era('90s hits', 18, '', 1995), era('2000s hits', 18, '', 2005), era('2010s hits', 18, '', 2015), era('classic soul', 12, 'Soul', 1970)];
+    return (fetchHomePool.p = Promise.all(jobs).then(ls => {
+      const seen = new Set(), list = [];
+      [].concat(...ls).forEach(e => { const k = (e.artist + '::' + e.title).toLowerCase(); if (!seen.has(k)) { seen.add(k); list.push(e); } });
+      if (list.length > 40) SD.save(HP_KEY, { at: Date.now(), list });
+      return list;
+    }));
+  }
+  function homeAlbums() {
+    const c = SD.load(HP_KEY, null);
+    if (!homePool || !c || Date.now() - c.at > HP_TTL) fetchHomePool().then(list => {
+      if (list.length <= 40) return;
+      const first = !homePool; homePool = list.map(hpAlbum);
+      if (first && document.body.dataset.page === 'home') repaintHome();   // first visit: swap the shelf for Deezer's
+    });
+    return homePool || SD.archive;
+  }
   function homeList() {
     const lim = (DATES.find(d => d[0] === HOME.date) || DATES[3])[2];
     let pool = [];
-    SD.archive.forEach(a => { if (HOME.genre && !SD.inGenre(a, HOME.genre)) return; SD.reviewsFor(a).forEach(r => { if ((r.text || '').length >= 420 && agoH(r.ago) <= lim) pool.push(r); }); });
+    homeAlbums().forEach(a => { if (HOME.genre && !SD.inGenre(a, HOME.genre)) return; SD.reviewsFor(a).forEach(r => { if ((r.text || '').length >= 40 && agoH(r.ago) <= lim) pool.push(r); }); });
     const by = { popular: (x, y) => y.likes - x.likes, new: (x, y) => agoH(x.ago) - agoH(y.ago) || y.likes - x.likes,
       controversial: (x, y) => Math.abs((y.rating || 0) - (y.album.rating || 0)) - Math.abs((x.rating || 0) - (x.album.rating || 0)) || y.likes - x.likes }[HOME.sort];
     pool.sort(by);
-    const seen = new Set(), out = [];
-    for (const r of pool) { if (seen.has(r.album.key)) continue; seen.add(r.album.key); out.push(r); }
+    const lanes = { s: [], m: [], l: [] }; pool.forEach(r => lanes[lenOf(r)].push(r));
+    // one per album, and no essay paragraph twice on the page (the mock essays share a pool — core.js ESSAY)
+    const seen = new Set(), used = new Set(), out = [];
+    const key = r => String(r.text).split(/\n{2,}/).slice(1).map(p => p.replace(r.album.album, '{A}').replace(r.album.artist, '{R}').slice(0, 60));
+    const take = kind => {
+      const lane = lanes[kind];
+      for (let i = 0; i < lane.length; i++) {
+        const r = lane[i]; if (seen.has(r.album.key)) continue;
+        const ps = key(r); if (ps.some(p => used.has(p))) continue;
+        lane.splice(i, 1); ps.forEach(p => used.add(p)); seen.add(r.album.key); return r;
+      }
+      return null;
+    };
+    for (let n = 0; n < 60; n++) {
+      const want = RHYTHM[n % RHYTHM.length];
+      const r = take(want) || take('m') || take('l') || take('s');   // a lane ran dry → keep going with what's left
+      if (!r) break; out.push(r);
+    }
     return out;
   }
   const dd = (kind, label, opts, val) => `<div class="hf-dd" data-hf="${kind}"><button type="button" class="hf-btn${val && kind !== 'sort' ? ' is-set' : ''}" aria-haspopup="true" aria-expanded="false"><span>${esc(label)}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
@@ -566,7 +702,9 @@
     const list = homeList().slice(0, 12);
     view.querySelector('.hf').outerHTML = homeBar();
     stack.innerHTML = list.length ? list.map(r => SD.bigReview(r)).join('') : '<div class="hf-empty">No long reviews match that — try another genre or a wider date range.</div>';
-    requestAnimationFrame(() => stack.querySelectorAll('.bv-text').forEach(t => t.classList.toggle('is-more', t.scrollHeight > t.clientHeight + 2)));
+    requestAnimationFrame(() => markMore(stack));
+    feedRefs(stack, list);
+    revealFeed(stack, null);
   }
   document.addEventListener('click', e => {
     const btn = e.target.closest('.hf-btn'), opt = e.target.closest('.hf-menu [data-v]');

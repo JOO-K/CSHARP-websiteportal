@@ -10,6 +10,12 @@
   --gold: #e8a83c; --green: #4fd18b; --pink: #ff4f7b;
   --font: 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --tb: 64px; --pb: 92px;
+  /* 12-09: the marketing themes' side art fits round the WIDE Home (deck ~1110px): the centre column it leaves
+     clear, the Aerosmith walls' edge, and the masks' clear / solid distances from centre */
+  --mk-col: 1220px; --mk-col2: 1140px; --mk-in: 580px; --mk-out: 680px;   /* +100 with the deck (12-09) */
+}
+@media (min-width: 2400px) { :root { --mk-col: 1420px; --mk-col2: 1340px; } }   /* 4K: the side art 100px narrower each side */
+:root {
   --np-accent: #e8a83c;
   --ease: cubic-bezier(.2,.7,.2,1);
 }
@@ -294,13 +300,13 @@ body:not([data-page="discover"]) .pb:not(.has-track) { transform: translate(-50%
     radial-gradient(60% 70% at 50% 42%, color-mix(in srgb, var(--acc) 45%, transparent), transparent 75%),
     linear-gradient(180deg, var(--base), color-mix(in srgb, var(--base) 50%, #000));
   transition: background .6s ease; }
-.sw-bgimg { position: absolute; inset: -80px; background-size: cover; background-position: center; filter: blur(70px) saturate(1.4); opacity: .3; transition: background-image .6s; }
+.sw-bgimg { position: absolute; inset: -160px; background-size: cover; background-position: center; filter: blur(120px) saturate(1.4); opacity: .3; transition: background-image .6s; }   /* 12-09: blurrier (was 70px) */
 .sw > *:not(.sw-bg) { position: relative; z-index: 1; }
 /* Genres sits in the Songs header's segment, right of Chrono; a dot when a feed other than For You is on */
 /* Genres sits in the centre column's top-left corner, level with the Songs / Popular reviews headers */
 .sw-center > .sw-genbtn, .sw-center > .sw-pick { translate: none; }
 .sw-genbtn { position: absolute; z-index: 21; top: 20px; left: 0; border: 0; border-radius: 999px; background: rgba(0,0,0,.25);
-  padding: 9px 14px; cursor: pointer; color: var(--ink2); font: 600 12.5px/1 var(--font); transition: background .15s, color .15s; }
+  padding: 9px 14px; cursor: pointer; color: var(--ink2); font: 600 13px/1 var(--font); transition: background .15s, color .15s; }   /* 12-09: ~31px tall = the Sort by / Date dropdowns + the Popular / Chrono segment */
 .sw-genbtn:hover { background: rgba(255,255,255,.1); color: var(--ink); }
 .sw-genbtn.open { background: rgba(255,255,255,.14); color: var(--ink); }
 .sw-genbtn.is-set::after { content: ''; position: absolute; top: 4px; right: 5px; width: 5px; height: 5px; border-radius: 50%; background: var(--gold); }
@@ -361,6 +367,9 @@ body:not([data-page="discover"]) .pb:not(.has-track) { transform: translate(-50%
 .sw-h > a:hover { color: var(--ink); }
 .sw-h > a svg { width: 14px; height: 14px; }
 .sw-h .seg { margin-left: auto; background: rgba(0,0,0,.25); }
+/* 12-09: Popular / Chrono buttons the size of the Genres pill + Sort/Date dropdowns */
+.sw-h .seg > .on { background: color-mix(in srgb, var(--ink) 74%, #1a1a1f); color: #111; }   /* 12-09: softer off-white, the full --ink was blinding */
+.sw-h .seg > * { padding: 6px 14px; font-size: 13px; }   /* segment ~31px tall overall, like Genres + the dropdowns */
 .sw-h--svc { margin-top: 0; }
 /* LEFT pane: the songs block (level with the CD when short, scrolling when long) and
    Listen on pinned at the bottom — its tiles end 40px above the window's bottom edge */
@@ -375,8 +384,32 @@ body:not([data-page="discover"]) .pb:not(.has-track) { transform: translate(-50%
 .sw-left .sw-songs > .sw-h, .sw-left .sw-h--svc { padding-left: 16px; }
 .sw-left .tl-n { text-align: left; }
 .sw-left .tl-pp { place-items: center start; }
-.sw-left .svcs { padding-left: 16px; gap: 14px 16px; }
-.sw-left .svc { width: auto; min-width: 48px; align-items: flex-start; text-align: left; }
+/* a row of tiles 10px apart; each tile is the icon's width (+ a little), a long name wraps under it.
+   12-09: right-aligned so the last icon's edge lines up with the song lengths (row padding 10px
+   minus the 4px the 48px icon sits inside its 56px tile) — no "Listen on" heading */
+.sw-left .svcs { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 14px 10px; padding-right: 6px; }
+.sw-left .svc { width: 56px; min-width: 0; align-items: center; text-align: center; }
+/* 12-09 MOCK AD — a Sennheiser-style banner (black, product right, CTA) in the pocket left of the
+   tiles: starts at the song numbers' left edge (16px), ends 18px before the first ICON (gap 14 +
+   the 4px the icon sits inside its tile); contain: size = adds no height, only stretches to the
+   tiles' row, so the icons never move; hidden when the column is too narrow */
+.sw-svcwrap { display: flex; align-items: stretch; gap: 22px; container-type: inline-size; }   /* 12-09: +8px air between the ad and the icons */
+.sw-left .sw-svcwrap .svcs { flex: 0 0 auto; margin-left: auto; }
+.gad { position: relative; flex: 1 1 auto; min-width: 0; max-width: 340px; contain: size; margin-left: 16px;
+  display: flex; align-items: stretch; padding: 9px 0 9px 12px; overflow: hidden; text-decoration: none; color: #fff;
+  background: radial-gradient(70% 120% at 78% 55%, #3a3a40 0%, #141416 55%, #050506 100%);
+  box-shadow: 0 1px 2px rgba(0,0,0,.4), inset 0 0 0 1px rgba(255,255,255,.06); font-family: 'DM Sans', Arial, sans-serif; }
+.gad-body { position: relative; z-index: 1; flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; }
+.gad-brand { font-size: 8.5px; font-weight: 700; letter-spacing: .22em; color: #fff; line-height: 1; }
+.gad-h { margin-top: auto; font-size: 12.5px; font-weight: 700; letter-spacing: .02em; line-height: 1.15; white-space: nowrap; }
+.gad-d { font-size: 10px; color: #a9a9b0; white-space: nowrap; line-height: 1.3; }
+.gad-cta { margin-top: 5px; padding: 3px 9px; font-size: 9.5px; font-weight: 700; letter-spacing: .04em; color: #111; background: #fff; border-radius: 2px; line-height: 1.2; }
+.gad-img { flex: 0 0 auto; height: 100%; aspect-ratio: 1.2; margin: -4px 4px -6px -14px; display: grid; place-items: center; }
+.gad-img svg { width: 100%; height: 100%; }
+.gad-ch { position: absolute; z-index: 2; top: 0; right: 0; display: flex; background: #fff; border-bottom-left-radius: 3px; }
+.gad-ch svg { width: 13px; height: 13px; fill: none; }
+.gad:hover .gad-cta { background: #d9d9de; }
+@container (max-width: 430px) { .gad { display: none; } }
 
 .sw-empty { color: var(--ink2); font-size: 14px; margin: 0 0 22px; }
 .sw-friends { display: none; grid-template-columns: 1fr 1fr; gap: 6px 14px; margin-bottom: 26px; }
@@ -417,19 +450,48 @@ body:not([data-page="discover"]) .pb:not(.has-track) { transform: translate(-50%
 .sw { --cd: min(calc(100cqw - 190px), calc(100cqh - 366px), 580px); }
 .sw-cdwrap { position: relative; }
 .sw-score { display: flex; flex-direction: column; align-items: center; margin-bottom: 18px; }
-.sw-score-row { display: flex; gap: 12px; align-items: last baseline; }
+.sw-score-row { display: flex; justify-content: center; }   /* 12-09: the number alone, centred over the vinyls */
 .sw-big { font-size: clamp(56px, 7.4vh, 84px); font-weight: 800; line-height: .9; letter-spacing: -.035em; }
-.sw-side { display: flex; flex-direction: column; text-align: left; line-height: 1.15; }
-.sw-side b { font-size: 17px; font-weight: 700; }
-.sw-side span { font-size: 13px; color: var(--ink2); }
-.sw-score-row.is-mine .sw-big, .sw-score-row.is-mine .sw-side b { color: var(--green); }
-.sw-score .discs { --ds: 28px; gap: 3px; margin-top: 10px; }
+.sw-side { display: flex; align-items: baseline; justify-content: center; gap: 5px; margin-bottom: 8px; line-height: 1.15; }   /* the count, one line ABOVE the number */
+.sw-side b { font-size: 20px; font-weight: 700; color: #fff; }
+.sw-side span { font-size: 16px; color: #fff; }   /* 12-09: white + larger */
+.sw-score-row.is-mine .sw-big, .sw-side.is-mine b { color: var(--green); }
+.sw-score .discs { --ds: 28px; gap: 3px; margin-top: 10px; --disc-empty: rgba(8,8,12,.55); }   /* 12-09: empty vinyls DARK (the light ones vanished on a white cover)… */
+.sw-score .disc { filter: drop-shadow(0 0 .6px rgba(255,255,255,.45)); }   /* …with a hairline light edge so they still read on a dark one */
 .sw-score { position: relative; }
 .sw-ratehint { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 11.5px; color: var(--ink3); margin-top: 2px; opacity: 0; transition: opacity .2s; }
 .sw-score:hover .sw-ratehint { opacity: 1; }
 
 .sw-cd { position: relative; width: var(--cd); aspect-ratio: 1; flex: 0 0 auto; cursor: pointer; border-radius: 50%; }
 .sw-discs { position: absolute; inset: 0; }
+/* 12-09 LOADING: the centre (score, CD, rail, title) waits for the cover (swipe.js show → .is-loading), then
+   comes in together; meanwhile the Spindeck mark draws itself as a 3px outline, its record ring on the CD */
+.sw-loader { position: absolute; z-index: 3; pointer-events: none; overflow: visible; fill: none; stroke: rgba(232,226,214,.85);
+  --lk: calc(var(--cd) * 0.5 / 409.75);
+  width: calc(1140 * var(--lk)); height: calc(1005 * var(--lk));
+  left: calc(var(--cd) / 2 - 500.68 * var(--lk)); top: calc(var(--cd) / 2 - 499.79 * var(--lk));
+  transform-origin: calc(500.68 * var(--lk)) calc(499.79 * var(--lk));   /* the record's centre = the CD's */
+  /* 12-09 round 2: no draw-in — the mark is simply THERE while loading, then hands over to the CD:
+     belt + motor fade first, the record ring settles onto the CD's edge and fades as the disc fades in */
+  opacity: 0; transform: scale(.985); transition: opacity 1.1s var(--ease) .2s, transform 1.1s var(--ease) .2s; }
+/* stroke-width is in the svg's own units — swipe.js sets --lsw to 1.5 screen px */
+.sw-loader path, .sw-loader circle { stroke-width: var(--lsw, 3); stroke-linecap: round; transition: opacity .45s var(--ease); }
+.sw-center.is-loading.show-mark .sw-loader { opacity: 1; transform: none; transition: none; animation: sw-lg 2.4s ease-in-out infinite; }
+.sw-center:not(.is-loading) .sw-loader path, .sw-center:not(.is-loading) .sw-loader circle:nth-of-type(2) { opacity: 0; }
+@keyframes sw-lg { 0%, 100% { stroke: rgba(232,226,214,.85); } 50% { stroke: rgba(232,226,214,.45); } }
+.sw-center .sw-score, .sw-center .sw-title, .sw-center .sw-rail, .sw-center .sw-discs, .sw-center .sw-cdplay,
+.sw-left .sw-pane, .sw-right .sw-pane { transition: opacity .6s var(--ease); }
+/* round 3: the WHOLE page waits (swipe.js puts .is-loading on .sw and .sw-center until the cover AND the
+   tracklist are in): out at once, everything back in with one fade — no column arriving after the CD */
+.sw-center.is-loading .sw-score, .sw-center.is-loading .sw-title, .sw-center.is-loading .sw-rail,
+.sw-center.is-loading .sw-discs, .sw-center.is-loading .sw-cdplay,
+.sw.is-loading .sw-left .sw-pane, .sw.is-loading .sw-right .sw-pane { opacity: 0 !important; pointer-events: none; transition: none; }
+/* fixed room for the score and a two-line title, so the CD (and the mark in it) never moves: not between the
+   loading state and an album, not between a one-line and a two-line title */
+.sw-score { min-height: calc(clamp(56px, 7.4vh, 84px) * .9 + 66px); justify-content: flex-start; }   /* + the count line above */
+.sw-title { min-height: calc(clamp(24px, 3.2vh, 34px) * 2.24 + 30px * var(--k, 1)); }
+.sw-center.is-empty.is-loading .sw-cd { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .sw-center.is-loading.show-mark .sw-loader { animation: none; } }
 .disc-l { position: absolute; inset: 0; }
 .disc-l.d-in { animation: fx-in .55s var(--ease) both; }
 .disc-l.d-out { animation: fx-out .42s cubic-bezier(.4,0,.6,1) both; }
@@ -524,6 +586,11 @@ a.sw-album:hover, .sw-artist a:hover { text-decoration: underline; text-underlin
 .tl-like { display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; cursor: pointer; color: var(--ink3); font: 600 12px/1 var(--font); padding: 6px; border-radius: 8px; min-width: 52px; justify-content: flex-end; }
 .tl-like svg { width: 14px; height: 14px; stroke-width: 2.2; }
 .tl-like:hover { color: var(--ink); }
+/* 12-09: the song rows' favourite + comments — favourite first, bigger, white */
+.tl-like, .tl-cmt { color: #fff; font-size: 14px; gap: 5px; }
+.tl-like svg, .tl-cmt svg { width: 17px; height: 17px; }
+.tl-like.on { color: var(--pink); }
+.tl-like:hover, .tl-cmt:hover, .tl-cmt.open { color: #fff; opacity: .8; }
 .tl-like.on { color: var(--pink); }
 .tl-like.on svg { fill: currentColor; }
 .tl-d { width: 38px; text-align: right; color: var(--ink3); font-variant-numeric: tabular-nums; font-size: 13.5px; }
@@ -532,7 +599,7 @@ a.sw-album:hover, .sw-artist a:hover { text-decoration: underline; text-underlin
 .tl-cmt { width: 40px; }
 .tl-like { width: 58px; }
 .tl-cmt > span, .tl-like > span { text-align: left; white-space: nowrap; }
-.tl-d { flex: 0 0 38px; }
+.tl-d { flex: 0 0 42px; color: #fff; font-size: 14px; }   /* 12-09: the song length white + bigger, like the heart / comments */
 .tl-img { width: 40px; height: 40px; border-radius: 5px; object-fit: cover; }
 .tl--plain .tl-row { cursor: default; }
 /* Listen on: the services as their app-icon tiles (the app's marks) */
@@ -599,8 +666,48 @@ a.sw-album:hover, .sw-artist a:hover { text-decoration: underline; text-underlin
 .rc-score { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
 .rc-score b { font-size: 22px; font-weight: 800; line-height: 1; color: var(--gold); }
 .rc-score .discs { --ds: 11px; gap: 1px; }
+/* 12-09 DISCOVER's review cards: the score and its vinyls at 2× */
+.sw-revs .rc-score { gap: 6px; align-items: center; }   /* 12-09: the big number centred over its vinyls */
+.sw-revs .rc-score b { font-size: 44px; letter-spacing: -.02em; }
+.sw-revs .rc-score .discs { --ds: 22px; gap: 2px; }
+/* 12-09 DISCOVER's review cards: a bigger face / name / time, air under the header, a bigger footer */
+.sw-revs .rc-hd { gap: 14px; }
+.sw-revs .rc-face { width: 54px; height: 54px; }
+.sw-revs .rc-who { gap: 4px; }
+.sw-revs .rc-who b { font-size: 17.5px; }
+.sw-revs .rc-ago { font-size: 14px; }
+.sw-revs .rc-text { margin-top: 22px; }
+.sw-revs .rc { padding-bottom: 22px; }   /* 12-09: more air under the likes / comments */
+.sw-revs .rc-ft { gap: 22px; margin-top: 14px; }
+.sw-revs .rc-like, .sw-revs .rc-cm { gap: 8px; font-size: 16.5px; color: #fff; }
+.sw-revs .rc-like.on { color: var(--pink); }
+.sw-revs .rc-like svg, .sw-revs .rc-cm svg { width: 24px; height: 24px; }
+/* a referenced lyric (the app's Reference lyrics marker, core.js SD.lyricHl) — the app's amber */
+.sd-lyric { color: var(--gold); background: rgba(232,168,60,.12); border-radius: 4px; padding: 0 2px; }
+html.nj-light .sd-lyric { color: #b0700c; background: rgba(176,112,12,.1); }
+/* a referenced song from the album (core.js SD.revText, U+2062 marker) — orange-red */
+.sd-song { color: #ff5a36; font-weight: 600; }
+html.nj-light .sd-song { color: #d23a14; }
+@media (min-width: 2400px) {
+  .sw-revs .rc-face { width: 62px; height: 62px; }
+  .sw-revs .rc-who b { font-size: 20px; }
+  .sw-revs .rc-ago { font-size: 15.5px; }
+  .sw-revs .rc-like, .sw-revs .rc-cm { font-size: 18px; }
+  .sw-revs .rc-like svg, .sw-revs .rc-cm svg { width: 28px; height: 28px; }
+  .sw-revs .rc { padding-bottom: 26px; }
+}
+/* an international review's "See translation" (core.js INTL) */
+.rc-tr { display: block; margin: -2px 0 10px; padding: 0; border: 0; background: none; font: 600 12.5px/1.4 var(--font); color: var(--ink3); cursor: pointer; }
+.rc-tr:hover { color: var(--ink); }
+.bv-main .rc-tr { margin: -8px 0 14px; font-size: 13.5px; }
 .rc-text { margin: 12px 0 10px; font-size: 15.5px; line-height: 1.55; color: rgba(232,226,214,.9); overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--clamp, 8); }
 .rc--compact .rc-text { font-size: 14.5px; }
+/* 12-09 DISCOVER: whole reviews in paragraphs up to 3/5 of the window, then the .is-more fade (as the home feed) */
+.rc-text.rc-text--long { --fs: 15px; --lh: calc(var(--fs) * 1.6); display: block; font-size: var(--fs); line-height: 1.6; max-height: 60vh; overflow: hidden; }
+.rc-text.rc-text--long p { margin: 0 0 .8em; }
+.rc-text.rc-text--long p:last-child { margin-bottom: 0; }
+@media (min-width: 2400px) { .rc-text.rc-text--long { --fs: 17.5px; } }
+@media (min-width: 3200px) { .rc-text.rc-text--long { --fs: 20px; } }
 .rc-text--none { color: var(--ink3); font-style: italic; }
 .rc-ft { display: flex; align-items: center; gap: 16px; font-size: 13px; color: var(--ink3); }
 .rc-like, .rc-cm { display: inline-flex; align-items: center; gap: 5px; border: 0; background: none; padding: 0; cursor: pointer; color: inherit; font: 600 13px/1 var(--font); }
@@ -608,7 +715,8 @@ a.sw-album:hover, .sw-artist a:hover { text-decoration: underline; text-underlin
 .rc-like:hover { color: var(--ink); }
 .rc-like.on { color: var(--pink); }
 .rc-like.on svg { fill: currentColor; }
-.rc-cm { cursor: default; }
+.rc-cm { cursor: pointer; text-decoration: none; }
+.rc-cm:hover { color: var(--ink); }
 .rc-more { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; font-weight: 700; color: var(--ink2); }
 .rc-more svg { width: 14px; height: 14px; transition: transform .15s; }
 .rc:hover .rc-more { color: var(--ink); }
@@ -794,7 +902,7 @@ a.sw-album:hover, .sw-artist a:hover { text-decoration: underline; text-underlin
 .rv { max-width: 940px; }
 .pg-hd--tabs { margin-bottom: 18px; }
 .rv-stack { display: flex; flex-direction: column; max-width: 860px; }
-.bv { display: grid; grid-template-columns: 1fr 178px; align-items: stretch; gap: 32px; padding: 28px 0; border-top: 1px solid var(--line); cursor: pointer; }
+.bv { display: grid; grid-template-columns: 1fr 228px; align-items: stretch; gap: 32px; padding: 28px 0; border-top: 1px solid var(--line); cursor: pointer; }
 .bv:first-child { border-top: 0; padding-top: 4px; }
 .bv-main { min-width: 0; display: flex; flex-direction: column; }
 .bv-by { display: flex; align-items: center; gap: 12px; }
@@ -804,25 +912,31 @@ a.sw-album:hover, .sw-artist a:hover { text-decoration: underline; text-underlin
 .bv-name b { font-size: 16px; font-weight: 600; color: var(--ink); }
 .bv-ago { font-size: 13px; color: var(--ink3); }
 .bv-rec { display: flex; flex-direction: column; gap: 2px; min-width: 0; line-height: 1.3; }
-.bv-rec b { font-size: 15px; font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bv-rec b { font-size: 18px; font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bv-rec > a { display: block; min-width: 0; }
 .bv-rec a:hover b, .bv-artist a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .bv-artist a { color: inherit; }
 .bv-artist a:hover { color: var(--ink); }
-.bv-artist { font-size: 13px; color: var(--ink2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bv-artist { font-size: 15px; color: var(--ink2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bv-side { display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
-.bv-score { margin-top: auto; height: 24px; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-.bv-score b { font-size: 16px; font-weight: 600; color: var(--gold); font-variant-numeric: tabular-nums; }
-.bv-score .discs { --ds: 24px; gap: 2px; }
+.bv-score { margin-top: 13px; display: flex; flex-direction: column; align-items: center; gap: 9px; }   /* 12-09: right under the cover, the number above the vinyls */
+.bv-score b { order: -1; font-size: 42px; font-weight: 700; line-height: .9; letter-spacing: -.03em; color: var(--gold); font-variant-numeric: tabular-nums; }   /* 3× (was 16px) */
+.bv-score .discs { --ds: 25px; gap: 2px; }   /* 12-09: the album side +50px (178 → 228), its words and score scaled with it */
 .bv--mine .bv-score b { color: var(--green); }
 .bv--mine .discs { --dg: var(--green); }
-.bv-text { margin: 14px 0 16px; font-size: 15.5px; line-height: 1.65; color: rgba(232,226,214,.86);
-  overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; }
+.bv-text { --fs: 15.5px; --lh: calc(var(--fs) * 1.65); margin: 14px 0 16px; font-size: var(--fs); line-height: 1.65; color: rgba(232,226,214,.86);
+  overflow: hidden; max-height: 60vh; }   /* 12-09: a long review reads naturally up to 3/5 of the window, then fades */
+/* 12-09: bigger on 4K-class screens only (a 4K monitor is 2560–3840 CSS px wide, depending on its scaling) */
+@media (min-width: 2400px) { .bv-text { --fs: 18.5px; } }
+@media (min-width: 3200px) { .bv-text { --fs: 21px; } }
+.bv-text p { margin: 0 0 .8em; }
+.bv-text p:last-child { margin-bottom: 0; }
 .bv-text--none { color: var(--ink3); font-style: italic; }
 /* the footer sits at the BOTTOM, on the same line as the vinyls under the cover */
-.bv-ft { margin-top: auto; height: 24px; display: flex; align-items: center; gap: 22px; color: var(--ink3); }
-.bv-ft .rc-like, .bv-ft .rc-cm { gap: 7px; font-size: 17px; }
-.bv-ft .rc-like svg, .bv-ft .rc-cm svg { width: 24px; height: 24px; }
+.bv-ft { margin-top: auto; height: 28px; display: flex; align-items: center; gap: 22px; color: var(--ink3); }
+.bv-ft .rc-like, .bv-ft .rc-cm { gap: 8px; font-size: 19px; color: rgba(232,226,214,.88); }   /* 12-09: larger, the review text's colour (white was too bright) */
+.bv-ft .rc-like.on { color: var(--pink); }
+.bv-ft .rc-like svg, .bv-ft .rc-cm svg { width: 27px; height: 27px; }
 .bv-ft .rc-more { margin-left: auto; font-size: 14px; font-weight: 600; color: var(--ink3); }
 .bv:hover .bv-ft .rc-more { color: var(--ink); }
 .bv-art { position: relative; display: block; aspect-ratio: 1; border-radius: 6px; overflow: hidden; box-shadow: 0 0 0 1px rgba(255,255,255,.08) inset, 0 8px 20px rgba(0,0,0,.35); }
@@ -885,11 +999,10 @@ html, body, * { scrollbar-width: none; }
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath fill-rule='evenodd' d='M50 4a46 46 0 1 0 0 92a46 46 0 1 0 0-92zM50 40a10 10 0 1 1 0 20a10 10 0 1 1 0-20z'/%3E%3C/svg%3E") center / 100% 100% no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath fill-rule='evenodd' d='M50 4a46 46 0 1 0 0 92a46 46 0 1 0 0-92zM50 40a10 10 0 1 1 0 20a10 10 0 1 1 0-20z'/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
 .vs.drag .vs-disc { cursor: grabbing; }
 
-/* the feed review: if the words run on, the last line fades out from halfway */
-.bv-text.is-more {
-  --lh: calc(15.5px * 1.65);
-  -webkit-mask: linear-gradient(#000, #000) top / 100% calc(100% - var(--lh)) no-repeat, linear-gradient(90deg, #000 45%, transparent 92%) bottom / 100% var(--lh) no-repeat;
-          mask: linear-gradient(#000, #000) top / 100% calc(100% - var(--lh)) no-repeat, linear-gradient(90deg, #000 45%, transparent 92%) bottom / 100% var(--lh) no-repeat;
+/* the feed review: if the words run past 60vh, they fade out */
+.bv-text.is-more, .rc-text--long.is-more {   /* the cut: the last ~3 lines fade down to nothing (Read more opens the rest) */
+  -webkit-mask: linear-gradient(#000 calc(100% - var(--lh) * 3), transparent);
+          mask: linear-gradient(#000 calc(100% - var(--lh) * 3), transparent);
 }
 
 /* ── THE HOME DECK (deck.js, 12-07): the bento stretched into a long low bar of
@@ -898,7 +1011,9 @@ html, body, * { scrollbar-width: none; }
 .dk-host { margin: 4px -100px 20px; }   /* 200px wider than the reviews, centred on them (and on the logo) */
 .dk { --dk-acc: #6b6b78; --dk-base: #1a1a22; position: relative; height: var(--dk-h); }
 .dk-svg { position: absolute; left: 0; top: 0; width: 100%; height: var(--dk-h); overflow: visible; stroke: none; }   /* sized here: the global svg rule (1em, for icons) shrank the shell to a 15px smudge */
-.dk-shell { stroke: none; fill-rule: evenodd; fill: var(--deck, #0a0a0e); }   /* the site background (#111116), darker — no album tint (Eric 12-07) */
+.dk-shell { stroke: none; fill-rule: evenodd; fill: var(--deck, #0a0a0e); }   /* the site background (#111116), darker — the base under the blurred cover */
+.dk-blur { opacity: .7; }   /* 12-09: the CD's cover, blurred, inside the shell (Eric) */
+.dk-dim { fill: rgba(10,10,14,.5); stroke: none; }   /* and darkened, so the boxes' words hold */
 .dk-box, .dk-pill, .dk-slot, .dk-cd { position: absolute; }
 .dk-box {
   border-radius: 14px; overflow: hidden; isolation: isolate;
@@ -910,6 +1025,15 @@ html, body, * { scrollbar-width: none; }
 .dk-box b { font-size: 18px; font-weight: 600; letter-spacing: -.01em; }
 .dk-sub { font-size: 12.5px; color: var(--ink2); line-height: 1.3; }
 .dk-ico { position: absolute; top: 16px; left: 16px; width: 26px; height: 26px; color: var(--ink2); }
+/* 12-09: Artists / Albums / Songs — the label centred in its box, the icon centred above it */
+.dk-box:not(.dk-signup) { justify-content: center; align-items: center; text-align: center; gap: 8px; }
+.dk-box:not(.dk-signup) .dk-ico { position: static; }
+/* 12-09: the boxes and the CD sit IN FRONT of the shell's blurred cover, not tinted by it — a solid base under
+   their own pictures, and a layer above the svg */
+.dk-svg { z-index: 0; }
+.dk-box, .dk-cd { z-index: 1; }
+.dk-box, .dk-signup { background: #141418; }
+.dk-box:hover, .dk-signup:hover { background: #1c1c22; }
 .dk-ico svg { width: 100%; height: 100%; }
 .dk-box:hover .dk-ico { color: var(--ink); }
 /* Sign up: the big one — the featured cover bleeds in from the right */
@@ -922,20 +1046,36 @@ html, body, * { scrollbar-width: none; }
   -webkit-mask: linear-gradient(200deg, #000 20%, transparent 85%); mask: linear-gradient(200deg, #000 20%, transparent 85%);
   transition: opacity .3s, transform .6s var(--ease); }
 .dk-box:hover .dk-pic { opacity: .55; transform: scale(1.04); }
-.dk-big { font-size: 34px !important; font-weight: 600 !important; letter-spacing: -.03em !important; line-height: 1; }
+.dk-big { margin-bottom: 8px; font-size: 34px !important; font-weight: 600 !important; letter-spacing: -.03em !important; line-height: 1; }
 .dk-signup .dk-sub { max-width: 240px; }
+/* 12-09 QUICK SIGN-UP: round Google / Apple / Spotify marks + an Email pill under the blurb */
+.dk-signup { cursor: default; }
+.dk-auth { position: relative; z-index: 1; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.dk-au { display: inline-grid; place-items: center; width: 38px; height: 38px; padding: 0; border-radius: 999px; border: 1px solid rgba(255,255,255,.16);
+  background: rgba(12,12,16,.72); color: #fff; cursor: pointer; transition: background .15s, border-color .15s, transform .15s var(--ease); }
+.dk-au:hover { background: rgba(32,32,40,.9); border-color: rgba(255,255,255,.3); transform: translateY(-1px); }
+.dk-au svg { width: 18px; height: 18px; stroke: none; }
+.dk-au--mail { display: inline-flex; gap: 7px; width: auto; padding: 0 14px 0 12px; font: 600 13px/1 var(--font); }
+.dk-au--mail svg path, .dk-au--mail svg rect { stroke: currentColor; }
+button.dk-go { border: 0; padding: 0; cursor: pointer; z-index: 1; }   /* the gold arrow is a button now (the box itself isn't) */
 .dk-go { position: absolute; right: 16px; top: 16px; width: 40px; height: 40px; border-radius: 50%; background: var(--gold); color: #1a1208; display: grid; place-items: center; transition: transform .25s var(--ease); }
 .dk-go svg { width: 18px; height: 18px; stroke-width: 2.4; }
 .dk-signup:hover .dk-go { transform: translateX(3px); }
 /* the CD in the round hole at the bar's centre */
 .dk-cd { display: block; border-radius: 50%; }
 .dk-cd .cd { box-shadow: 0 14px 30px rgba(0,0,0,.5), 0 0 0 1px rgba(255,255,255,.1); animation-duration: 16s; animation-play-state: running; }   /* always turning, slowly */
-.dk-cd-t { position: absolute; left: 50%; top: calc(100% + 9px); transform: translateX(-50%); white-space: nowrap;
-  font-size: 12.5px; font-weight: 600; color: var(--gold); opacity: 0; translate: 0 -4px; transition: opacity .2s, translate .2s var(--ease); pointer-events: none; }
-.dk-cd:hover .dk-cd-t, .dk-cd:focus-visible .dk-cd-t { opacity: 1; translate: 0 0; }   /* only on hover (Eric 12-07) */
+.dk-cd-t { position: absolute; left: 50%; top: calc(100% + 7px); transform: translateX(-50%); white-space: nowrap; text-align: center;
+  font-size: 14px; font-weight: 600; letter-spacing: -.01em; line-height: 1.2; color: #fff; pointer-events: none; transition: color .15s; }   /* 12-09: always shown, white, one line in the groove under the CD */
+.dk-cd:hover .dk-cd-t, .dk-cd:focus-visible .dk-cd-t { color: var(--gold); }
 html.sd-reduce-motion .dk-cd .cd { animation: none; }
 @media (prefers-reduced-motion: reduce) { .dk-cd .cd { animation: none; } }
 @media (max-width: 1120px) { .dk-host { margin-left: 0; margin-right: 0; } }   /* no room to overhang */
+/* 12-09: on Home the reviews are as WIDE as the deck above them (the column grows by the deck's 200px overhang,
+   the deck stops overhanging — both still centred on the page and the logo) */
+body[data-page="home"] .rv { max-width: 1190px; }   /* +50 with the album side, so the words keep their width */
+body[data-page="home"] .rv-stack { max-width: none; }
+body[data-page="home"] .dk-host { margin-left: -100px; margin-right: -100px; margin-bottom: 32px; }   /* 12-09: the bar 200px wider than the feed, still centred */
+@media (max-width: 1120px) { body[data-page="home"] .dk-host { margin-left: 0; margin-right: 0; } }
 @media (max-width: 760px) { .dk-host { display: none; } }
 
 /* Artists / Albums / Songs browse pages (12-07, the home deck's boxes) */
@@ -966,12 +1106,12 @@ svg.tb-icon { height: 38px; }
 .tb-nav a.tb-brand.on::after { display: none; }
 /* the countdown under the nav logo; on hover it becomes "Shop" */
 .tb-nav a.tb-brand { position: relative; }
-.tb-cd { position: absolute; left: 50%; top: calc(100% + 9px); transform: translateX(-50%); white-space: nowrap; height: 14px;
+.tb-cd { position: absolute; left: 50%; top: calc(100% + 11px); transform: translateX(-50%); white-space: nowrap; height: 14px;
   font-size: 11px; font-weight: 600; line-height: 14px; font-variant-numeric: tabular-nums; pointer-events: none; }
 .tb-cd > span { position: absolute; left: 50%; top: 0; transform: translateX(-50%); transition: opacity .18s, translate .18s var(--ease); }
 .tb-cd-t { color: #fff; opacity: 0; font-family: 'DM Mono', ui-monospace, monospace; font-weight: 500; }   /* monospace: the timer never changes width as it ticks (DM Mono = DM Sans's mono sibling) */
 .tb-brand.has-cd .tb-cd-t { opacity: 1; }
-.tb-cd-w { color: var(--ink); opacity: 0; translate: 0 3px; }
+.tb-cd-w { color: var(--ink); opacity: 0; translate: 0 3px; font-size: 12px; line-height: 16px; }   /* 12-09: "Shop" the same size as the nav links */
 .tb-brand:hover .tb-cd-t, .tb-brand:focus-visible .tb-cd-t { opacity: 0; translate: 0 -3px; }
 .tb-brand:hover .tb-cd-w, .tb-brand:focus-visible .tb-cd-w { opacity: 1; translate: 0 0; }
 /* #/shop */
@@ -1022,7 +1162,7 @@ html[data-theme="top"] .dk-go { color: #fff; }
 
 #mkt .mk-bits { position: fixed; z-index: -1; pointer-events: none; }
 /* the wings live in boxes the width of the side zones: nothing ever reaches over the reviews */
-#mkt .mk-wingbox { position: fixed; z-index: -1; top: 0; bottom: 0; width: max(0px, calc((100vw - 940px) / 2)); overflow: hidden; pointer-events: none; }
+#mkt .mk-wingbox { position: fixed; z-index: -1; top: 0; bottom: 0; width: max(0px, calc((100vw - var(--mk-col)) / 2)); overflow: hidden; pointer-events: none; }
 .mk-wingbox--l { left: 0; } .mk-wingbox--r { right: 0; }
 /* the paper wing (round 6): SVG, one per side, in its side box */
 .mk-wing { position: absolute; top: 50%; width: min(100%, 52vh); height: auto; overflow: visible; translate: 0 -50%; stroke: none; opacity: 0;
@@ -1057,7 +1197,7 @@ html[data-theme="top"] .dk-go { color: #fff; }
 @keyframes mk-drift { 0%, 100% { translate: 0 0; } 50% { translate: 0 -18px; rotate: calc(var(--r) + 25deg); } }
 /* ── the release, set into the sides (round 2) ── */
 .mk-defs { position: absolute; width: 0; height: 0; }
-#mkt .mk-zone { position: fixed; z-index: -1; top: calc(var(--tb) + 18px); bottom: 24px; width: calc((100vw - 940px) / 2); pointer-events: none; }
+#mkt .mk-zone { position: fixed; z-index: -1; top: calc(var(--tb) + 18px); bottom: 24px; width: calc((100vw - var(--mk-col)) / 2); pointer-events: none; }
 .mk-zone--l { left: 0; }
 .mk-zone--r { right: 0; }
 /* PAPER / WINGS: huge outline type running up off the left edge */
@@ -1093,7 +1233,7 @@ html[data-theme="top"] .dk-go { color: #fff; }
 .mk-in .mk-date { opacity: 1; }
 .mk-mock { position: absolute; left: 22%; bottom: 8px; font: 600 10px/1 var(--font); letter-spacing: .12em; text-transform: uppercase; color: rgba(239,230,212,.4); }
 /* Pre-save: the one live thing in the composition */
-.mk-presave { position: fixed; z-index: 40; left: calc((100vw - 940px) / 2 * .22); top: calc(var(--tb) + 18px + 16px + min((100vw - 940px) / 2 * .42, 190px) * 1.25 + 204px);
+.mk-presave { position: fixed; z-index: 40; left: calc((100vw - var(--mk-col)) / 2 * .22); top: calc(var(--tb) + 18px + 16px + min((100vw - var(--mk-col)) / 2 * .42, 190px) * 1.25 + 204px);
   height: 40px; padding: 0 18px; border: 0; border-radius: 999px; cursor: pointer; background: #d7263d; color: #fff; font: 700 13.5px/1 var(--font);
   box-shadow: 0 10px 26px rgba(215,38,61,.35); opacity: 0; translate: 0 8px; transition: opacity .6s 1.3s, translate .6s cubic-bezier(.2,.8,.2,1) 1.3s, background .15s; }
 .mk-presave em { font-style: normal; font-weight: 500; opacity: .85; }
@@ -1127,7 +1267,7 @@ html[data-theme="top"] .dk-go { color: #fff; }
 .mk-date.mk-tape--ink { background: #0d0b0a; rotate: 1.5deg; padding: 12px 18px 14px 14px; }
 .mk-date.mk-tape--ink i { color: #d7263d; }
 .mk-mock.mk-tape--bone { background: #efe6d4; color: #13100e; padding: 7px 12px 8px; rotate: -1deg; }
-@media (max-width: 1380px) { #mkt .mk-zone, .mk-presave { display: none; } }
+@media (max-width: 1660px) { #mkt .mk-zone, .mk-presave { display: none; } }
 /* SCROLL-DRIVEN (themes.js writes --sp progress, --sy px, --sv velocity on #mkt) */
 #mkt { --sp: 0; --sy: 0; --sv: 0; }
 .mk-big { transform: translateY(calc(var(--sy) * 0.35px)) skewY(calc(var(--sv) * 4deg)); }   /* + because .mk-big is rotated 180deg: on screen it rises as you scroll */
@@ -1136,7 +1276,7 @@ html[data-theme="top"] .dk-go { color: #fff; }
 .mk-prints { transform: translateY(calc(var(--sy) * -0.18px)); }
 .mk-print { transform: rotate(calc(var(--sv) * 6deg)); }
 .mk-bits { transform: translateY(calc(var(--sy) * -0.5px));
-  -webkit-mask: linear-gradient(90deg, #000 calc((100vw - 940px) / 2), transparent 0 calc(100vw - (100vw - 940px) / 2), #000 0); mask: linear-gradient(90deg, #000 calc((100vw - 940px) / 2), transparent 0 calc(100vw - (100vw - 940px) / 2), #000 0); }
+  -webkit-mask: linear-gradient(90deg, #000 calc((100vw - var(--mk-col)) / 2), transparent 0 calc(100vw - (100vw - var(--mk-col)) / 2), #000 0); mask: linear-gradient(90deg, #000 calc((100vw - var(--mk-col)) / 2), transparent 0 calc(100vw - (100vw - var(--mk-col)) / 2), #000 0); }
 .mk-ticker { margin-top: calc(var(--sy) * 0.6px); }
 .mk-flakes { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 45; pointer-events: none; }
 
@@ -1151,16 +1291,17 @@ html[data-theme="marias"] {
 }
 html[data-theme="marias"] .tb-write, html[data-theme="marias"] .dk-go { color: #fff; }
 /* the water: the bottom of the screen, behind the page */
-#mkt .mr-water { position: fixed; z-index: -1; left: 0; right: 0; bottom: 0; width: 100vw; height: 62vh; pointer-events: none;
+#mkt .mr-water, #mkt .mr-plants { position: fixed; z-index: -1; left: 0; right: 0; bottom: 0; width: 100vw; height: 62vh; pointer-events: none;
   opacity: 0; transition: opacity 1.4s; }
 /* nothing behind the reviews: the scene fades out over the 940px column (Eric 12-07) */
-#mkt .mr-water { -webkit-mask: linear-gradient(90deg, #000 0, #000 calc(50% - 540px), transparent calc(50% - 440px), transparent calc(50% + 440px), #000 calc(50% + 540px), #000 100%);
-  mask: linear-gradient(90deg, #000 0, #000 calc(50% - 540px), transparent calc(50% - 440px), transparent calc(50% + 440px), #000 calc(50% + 540px), #000 100%); }
-#mkt.mk-in .mr-water { opacity: 1; }
+#mkt .mr-water, #mkt .mr-plants { -webkit-mask: linear-gradient(90deg, #000 0, #000 calc(50% - var(--mk-out)), transparent calc(50% - var(--mk-in)), transparent calc(50% + var(--mk-in)), #000 calc(50% + var(--mk-out)), #000 100%);
+  mask: linear-gradient(90deg, #000 0, #000 calc(50% - var(--mk-out)), transparent calc(50% - var(--mk-in)), transparent calc(50% + var(--mk-in)), #000 calc(50% + var(--mk-out)), #000 100%); }
+#mkt.mk-in .mr-water, #mkt.mk-in .mr-plants { opacity: 1; }
 /* the rain + lightning layer: full height, behind the page, kept off the reviews like the pond */
+#mkt .mr-water { mix-blend-mode: screen; }   /* 12-09: Hydra's water — black is see-through; the plants sit crisp above (.mr-plants) */
 #mkt .mr-rain { position: fixed; z-index: -1; inset: 0; width: 100vw; height: 100vh; pointer-events: none;
-  -webkit-mask: linear-gradient(90deg, #000 0, #000 calc(50% - 540px), transparent calc(50% - 440px), transparent calc(50% + 440px), #000 calc(50% + 540px), #000 100%);
-  mask: linear-gradient(90deg, #000 0, #000 calc(50% - 540px), transparent calc(50% - 440px), transparent calc(50% + 440px), #000 calc(50% + 540px), #000 100%); }   /* #mkt.mk-in, not .mk-in: it has to outrank "#mkt .mr-water { opacity: 0 }" or the water never fades in */
+  -webkit-mask: linear-gradient(90deg, #000 0, #000 calc(50% - var(--mk-out)), transparent calc(50% - var(--mk-in)), transparent calc(50% + var(--mk-in)), #000 calc(50% + var(--mk-out)), #000 100%);
+  mask: linear-gradient(90deg, #000 0, #000 calc(50% - var(--mk-out)), transparent calc(50% - var(--mk-in)), transparent calc(50% + var(--mk-in)), #000 calc(50% + var(--mk-out)), #000 100%); }   /* #mkt.mk-in, not .mk-in: it has to outrank "#mkt .mr-water, #mkt .mr-plants { opacity: 0 }" or the water never fades in */
 
 /* ── THE MARÍAS · side zones (round 3, MOCK): cinema, not collage ───────────
    Scroll drives it (themes.js writes --sp / --sy / --sv on #mkt): the still
@@ -1221,8 +1362,8 @@ html[data-theme="nina"] {
 html[data-theme="nina"] .tb-write, html[data-theme="nina"] .dk-go { color: #05060c; }
 /* the neon floor: a perspective grid on each side, sliding with the scroll */
 #mkt .nj-floor { position: fixed; z-index: -1; left: 0; right: 0; bottom: 0; height: 42vh; pointer-events: none; perspective: 420px; overflow: hidden;
-  -webkit-mask: linear-gradient(90deg, #000 0, #000 calc(50% - 540px), transparent calc(50% - 440px), transparent calc(50% + 440px), #000 calc(50% + 540px), #000 100%);
-  mask: linear-gradient(90deg, #000 0, #000 calc(50% - 540px), transparent calc(50% - 440px), transparent calc(50% + 440px), #000 calc(50% + 540px), #000 100%);
+  -webkit-mask: linear-gradient(90deg, #000 0, #000 calc(50% - var(--mk-out)), transparent calc(50% - var(--mk-in)), transparent calc(50% + var(--mk-in)), #000 calc(50% + var(--mk-out)), #000 100%);
+  mask: linear-gradient(90deg, #000 0, #000 calc(50% - var(--mk-out)), transparent calc(50% - var(--mk-in)), transparent calc(50% + var(--mk-in)), #000 calc(50% + var(--mk-out)), #000 100%);
   opacity: 0; transition: opacity 1.2s; }
 #mkt.mk-in .nj-floor { opacity: 1; }
 .nj-floor::before { content: ''; position: absolute; left: -50%; right: -50%; top: 0; bottom: -60%; transform-origin: 50% 0; transform: rotateX(68deg);
@@ -1292,8 +1433,8 @@ html[data-theme="nina"] .tb-write, html[data-theme="nina"] .dk-go { color: #0506
 
 /* the code tree: full height, behind the side windows, kept off the reviews */
 #mkt .nj-tree { position: fixed; z-index: -1; inset: 0; width: 100vw; height: 100vh; pointer-events: none; opacity: 0; transition: opacity 1s .3s;
-  -webkit-mask: linear-gradient(90deg, #000 0, #000 calc(50% - 540px), transparent calc(50% - 440px), transparent calc(50% + 440px), #000 calc(50% + 540px), #000 100%);
-  mask: linear-gradient(90deg, #000 0, #000 calc(50% - 540px), transparent calc(50% - 440px), transparent calc(50% + 440px), #000 calc(50% + 540px), #000 100%); }
+  -webkit-mask: linear-gradient(90deg, #000 0, #000 calc(50% - var(--mk-out)), transparent calc(50% - var(--mk-in)), transparent calc(50% + var(--mk-in)), #000 calc(50% + var(--mk-out)), #000 100%);
+  mask: linear-gradient(90deg, #000 0, #000 calc(50% - var(--mk-out)), transparent calc(50% - var(--mk-in)), transparent calc(50% + var(--mk-in)), #000 calc(50% + var(--mk-out)), #000 100%); }
 #mkt.mk-in .nj-tree { opacity: 1; }
 #mkt .nj-tree { filter: drop-shadow(0 0 5px rgba(110,246,255,.45)); }
 
@@ -1353,7 +1494,7 @@ html[data-theme="aero"] {
 html[data-theme="aero"] .tb-write, html[data-theme="aero"] .dk-go { color: #120d0a; }
 #mkt .ae-l, #mkt .ae-r { z-index: 40; pointer-events: none; }
 /* the paper walls (round 3): one full-height sheet per side, a WebGL cloth (themes.js CLOTH) over the promo art */
-#mkt .ae-wall { position: fixed; z-index: 30; top: 0; bottom: 0; width: max(0px, calc((100vw - 860px) / 2));   /* wider: the sheet runs right up to the review column's edge, the fade only in its last stretch */ pointer-events: auto; opacity: 0; transition: opacity .9s .2s; }
+#mkt .ae-wall { position: fixed; z-index: 30; top: 0; bottom: 0; width: max(0px, calc((100vw - var(--mk-col2)) / 2));   /* wider: the sheet runs right up to the review column's edge, the fade only in its last stretch */ pointer-events: auto; opacity: 0; transition: opacity .9s .2s; }
 .ae-wall--l { left: 0; } .ae-wall--r { right: 0; }
 /* the paper fades out toward the reviews */
 .ae-wall--l { -webkit-mask: linear-gradient(90deg, rgba(0,0,0,1.000) 72.0%, rgba(0,0,0,0.995) 74.3%, rgba(0,0,0,0.965) 76.7%, rgba(0,0,0,0.896) 79.0%, rgba(0,0,0,0.790) 81.3%, rgba(0,0,0,0.653) 83.7%, rgba(0,0,0,0.500) 86.0%, rgba(0,0,0,0.347) 88.3%, rgba(0,0,0,0.210) 90.7%, rgba(0,0,0,0.104) 93.0%, rgba(0,0,0,0.035) 95.3%, rgba(0,0,0,0.005) 97.7%, rgba(0,0,0,0.000) 100.0%); mask: linear-gradient(90deg, rgba(0,0,0,1.000) 72.0%, rgba(0,0,0,0.995) 74.3%, rgba(0,0,0,0.965) 76.7%, rgba(0,0,0,0.896) 79.0%, rgba(0,0,0,0.790) 81.3%, rgba(0,0,0,0.653) 83.7%, rgba(0,0,0,0.500) 86.0%, rgba(0,0,0,0.347) 88.3%, rgba(0,0,0,0.210) 90.7%, rgba(0,0,0,0.104) 93.0%, rgba(0,0,0,0.035) 95.3%, rgba(0,0,0,0.005) 97.7%, rgba(0,0,0,0.000) 100.0%); }   /* eased (smootherstep) over the inner 28%, right up to the reviews */
@@ -1375,12 +1516,12 @@ html[data-theme="aero"] .tb-write, html[data-theme="aero"] .dk-go { color: #120d
 .ae-art-t span { font: 400 clamp(46px, 4.8vw, 84px)/.86 'Saira Stencil One', 'DM Sans', sans-serif; color: #efe2c4; letter-spacing: .02em; text-shadow: 0 4px 0 #b8441c; }
 .ae-art-t span.sm { font-size: clamp(18px, 1.8vw, 28px); color: #e2a634; text-shadow: none; letter-spacing: .14em; margin: 4px 0; }
 .ae-art-t em { font: 500 12px/1 'DM Mono', ui-monospace, monospace; font-style: normal; letter-spacing: .18em; color: #efe2c4; margin-top: 10px; }
-#mkt .ae-presave { position: fixed; z-index: 41; left: calc((100vw - 860px) / 4); top: calc(56vh + 18px); translate: -50% 0; height: 34px; padding: 0 18px; border: 2px solid #120d0a; background: #e2a634; color: #120d0a; cursor: pointer;
+#mkt .ae-presave { position: fixed; z-index: 41; left: calc((100vw - var(--mk-col2)) / 4); top: calc(56vh + 18px); translate: -50% 0; height: 34px; padding: 0 18px; border: 2px solid #120d0a; background: #e2a634; color: #120d0a; cursor: pointer;
   font: 400 15px/1 'Saira Stencil One', 'DM Sans', sans-serif; letter-spacing: .12em; box-shadow: 3px 3px 0 #120d0a; opacity: 0; transition: opacity .8s 1s; }
 #mkt.mk-in .ae-presave { opacity: 1; }
 .ae-presave:hover { background: #f1c66a; }
 #mkt .ae-r { z-index: 40; pointer-events: none; top: 0; }   /* from the very top, so the cord can hang from the top edge */
-@media (max-width: 1380px) { #mkt .ae-wall, #mkt .ae-presave { display: none; } }
+@media (max-width: 1660px) { #mkt .ae-wall, #mkt .ae-presave { display: none; } }
 /* RIGHT: the lanyard (a verlet rope on .ae-rope) + a real laminate pass */
 .ae-rope { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .ae-pass { position: absolute; left: 0; top: 0; width: 168px; padding: 0 0 8px; border-radius: 12px; background: #f4ecda; color: #120d0a; overflow: hidden; pointer-events: auto; cursor: grab; touch-action: none;
@@ -1481,8 +1622,8 @@ html[data-theme="burial"] {
 }
 html[data-theme="burial"] .tb-write, html[data-theme="burial"] .dk-go { color: #080a0c; }
 #mkt .bu-glass { position: fixed; z-index: -1; inset: 0; width: 100vw; height: 100vh; pointer-events: none; opacity: 0; transition: opacity 2.4s;
-  -webkit-mask: linear-gradient(90deg, #000 0, #000 calc(50% - 560px), transparent calc(50% - 450px), transparent calc(50% + 450px), #000 calc(50% + 560px), #000 100%);
-  mask: linear-gradient(90deg, #000 0, #000 calc(50% - 560px), transparent calc(50% - 450px), transparent calc(50% + 450px), #000 calc(50% + 560px), #000 100%); }
+  -webkit-mask: linear-gradient(90deg, #000 0, #000 calc(50% - var(--mk-out)), transparent calc(50% - var(--mk-in)), transparent calc(50% + var(--mk-in)), #000 calc(50% + var(--mk-out)), #000 100%);
+  mask: linear-gradient(90deg, #000 0, #000 calc(50% - var(--mk-out)), transparent calc(50% - var(--mk-in)), transparent calc(50% + var(--mk-in)), #000 calc(50% + var(--mk-out)), #000 100%); }
 #mkt.mk-in .bu-glass { opacity: 1; }
 #mkt .bu-l, #mkt .bu-r { z-index: 40; pointer-events: none; color: #c4ccd1; text-shadow: 0 1px 12px rgba(0,0,0,.85); }
 .bu-l > *, .bu-r > * { position: absolute; left: 12%; opacity: 0; transition: opacity 2s; }
@@ -1528,7 +1669,117 @@ html[data-theme="burial"] .tb-write, html[data-theme="burial"] .dk-go { color: #
 .mkb-sub { padding: 7px 10px 7px 40px; }
 .mkb-sub .mkb-t b { font-size: 13px; }
 .mkb-flow b { font-weight: 600; color: var(--ink2); min-width: 62px; text-align: right; }
+/* 12-09 round 2: Flow = a droplet, its readout 1–5 droplets; the scenes = checkboxes under Day / Sunset / Night */
+.mkb-flow { padding-left: 14px; }
+.mkb-fl { display: grid; place-items: center; width: 18px; }
+.mkb-dr { width: 10px; height: 13px; fill: #9fc4dc; stroke: none; }
+.mkb-drops { display: flex; justify-content: flex-end; gap: 2px; min-width: 62px; }
+.mkb-drops .mkb-dr { width: 9px; height: 12px; }
+.mkb-scenes { display: grid; gap: 2px; padding: 2px 10px 8px 14px; }
+.mkb-tod { display: grid; grid-template-columns: 58px 1fr 1fr; align-items: center; gap: 6px; min-height: 30px; }
+.mkb-tod-h { font-size: 11.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--ink3); }
+.mkb-ck { display: flex; align-items: center; gap: 8px; padding: 5px 6px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 600; color: var(--ink2); }
+.mkb-ck:hover { background: rgba(255,255,255,.06); color: var(--ink); }
+.mkb-ck input { position: absolute; opacity: 0; width: 0; height: 0; }
+.mkb-ck i { position: relative; flex: 0 0 auto; width: 16px; height: 16px; border-radius: 5px; box-shadow: inset 0 0 0 1.5px rgba(232,226,214,.35); transition: background .15s, box-shadow .15s; }
+.mkb-ck i::after { content: ''; position: absolute; left: 5px; top: 2px; width: 4px; height: 8px; border: solid #1a1208; border-width: 0 2px 2px 0; transform: rotate(45deg) scale(0); transition: transform .15s var(--ease); }
+.mkb-ck input:checked + i { background: var(--gold); box-shadow: none; }
+.mkb-ck input:checked + i::after { transform: rotate(45deg) scale(1); }
+.mkb-ck input:checked ~ span { color: var(--ink); }
+.mkb-ck input:focus-visible + i { outline: 2px solid var(--gold); outline-offset: 2px; }
 .mkb-flow input { flex: 1; min-width: 0; height: 4px; -webkit-appearance: none; appearance: none; border-radius: 999px; cursor: pointer;
   background: linear-gradient(90deg, #9fc4dc var(--fv, 50%), rgba(255,255,255,.14) var(--fv, 50%)); }
 .mkb-flow input::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.5); }
 .mkb-flow input::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: #fff; }
+
+/* ── 4K (12-09, Eric: "on 4k make the icons next to the CD, the songs section and the other UI larger, the top
+   avatar too"). One scale factor --k: 1.25 from 2400 CSS px wide, 1.5 from 3200 (a 4K monitor is 2560–3840
+   depending on its scaling). Every size below is its normal value × --k. Kept last so it wins. */
+@media (min-width: 2400px) {
+  :root { --k: 1.25; --tb: calc(64px * var(--k)); }
+  /* top bar */
+  .tb-nav a { font-size: calc(15px * var(--k)); padding: calc(9px * var(--k)) calc(14px * var(--k)); }
+  .tb-cd-w { font-size: calc(12px * var(--k)); line-height: calc(16px * var(--k)); }
+  .tb-search > svg { left: calc(11px * var(--k)); width: calc(18px * var(--k)); height: calc(18px * var(--k)); }
+  .tb-search input { width: calc(40px * var(--k)); height: calc(40px * var(--k)); padding-left: calc(40px * var(--k)); font-size: calc(14px * var(--k)); }
+  .tb-search input:focus, .tb-search input:not(:placeholder-shown) { width: min(calc(340px * var(--k)), 34vw); }
+  .tb-write { height: calc(38px * var(--k)); padding: 0 calc(16px * var(--k)) 0 calc(12px * var(--k)); font-size: calc(14px * var(--k)); gap: calc(6px * var(--k)); }
+  .tb-write svg { width: calc(18px * var(--k)); height: calc(18px * var(--k)); }
+  .tb-ico { width: calc(40px * var(--k)); height: calc(40px * var(--k)); }
+  .tb-ico svg { width: calc(18px * var(--k)); height: calc(18px * var(--k)); }
+  .tb-dot { top: calc(8px * var(--k)); right: calc(8px * var(--k)); }
+  .tb-me img { width: calc(36px * var(--k) * 1.15); height: calc(36px * var(--k) * 1.15); }   /* the avatar a touch more again */
+  .mkb-btn { height: calc(38px * var(--k)); font-size: calc(13.5px * var(--k)); padding: 0 calc(14px * var(--k)) 0 calc(11px * var(--k)); }
+  .mkb-btn svg { width: calc(18px * var(--k)); height: calc(18px * var(--k)); }
+  /* Discover: the rail beside the CD */
+  .sw-rail { left: calc(100% + 18px * var(--k)); gap: calc(4px * var(--k)); }
+  .rb { width: calc(66px * var(--k)); padding: calc(8px * var(--k)) 0 calc(6px * var(--k)); gap: calc(5px * var(--k)); font-size: calc(11.5px * var(--k)); border-radius: calc(14px * var(--k)); }
+  .rb svg { width: calc(25px * var(--k)); height: calc(25px * var(--k)); }
+  .rb-n { font-size: calc(10.5px * var(--k)); top: calc(-9px * var(--k)); }
+  /* title block */
+  .sw-artist { font-size: calc(18px * var(--k)); }
+  .sw-year, .sw-genre { font-size: calc(14px * var(--k)); }
+  /* column headers, Genres pill, dropdowns */
+  .sw-h { font-size: calc(15px * var(--k)); }
+  .sw-h > a { font-size: calc(13px * var(--k)); }
+  .sw-genbtn { font-size: calc(13px * var(--k)); padding: calc(9px * var(--k)) calc(14px * var(--k)); }
+  .sw-h .seg > * { font-size: calc(13px * var(--k)); padding: calc(6px * var(--k)) calc(14px * var(--k)); }
+  .sw-dd-btn { font-size: calc(13px * var(--k)); padding: calc(6px * var(--k)) calc(10px * var(--k)) calc(6px * var(--k)) calc(12px * var(--k)); }
+  .sw-dd-btn svg { width: calc(14px * var(--k)); height: calc(14px * var(--k)); }
+  .sw-dd-menu button { font-size: calc(13.5px * var(--k)); padding: calc(7px * var(--k)) calc(12px * var(--k)); }
+  .sw-hint { font-size: calc(11px * var(--k)); }
+  .sw-hint kbd { font-size: calc(9.5px * var(--k)); }
+  /* songs (Discover, album and artist pages) */
+  .tl-row, .tl-msg { min-height: calc(40px * var(--k)); font-size: calc(15px * var(--k)); gap: calc(12px * var(--k)); padding: 0 calc(10px * var(--k)); }
+  .tl-n { width: calc(22px * var(--k)); }
+  .tl-pp svg { width: calc(15px * var(--k)); height: calc(15px * var(--k)); }
+  .tl-t small { font-size: calc(12.5px * var(--k)); }
+  .tl-s { font-size: calc(13px * var(--k)); width: calc(30px * var(--k)); }
+  .tl-cmt, .tl-like { font-size: calc(14px * var(--k)); min-width: calc(40px * var(--k)); }
+  .tl-d { font-size: calc(14px * var(--k)); flex-basis: calc(42px * var(--k)); }
+  .tl-like { min-width: calc(52px * var(--k)); }
+  .tl-cmt svg, .tl-like svg { width: calc(17px * var(--k)); height: calc(17px * var(--k)); }
+  .tl-compose input, .tl-compose button { height: calc(34px * var(--k)); font-size: calc(13.5px * var(--k)); }
+  .tl-cl .cm p { font-size: calc(14px * var(--k)); }
+  /* Listen on tiles */
+  .svc-ico { width: calc(48px * var(--k)); height: calc(48px * var(--k)); border-radius: calc(13px * var(--k)); }
+  .svc { font-size: calc(11.5px * var(--k)); }
+  .sw-left .svc { width: calc(56px * var(--k)); }
+  .sw-left .svcs { padding-right: calc(10px - 4px * var(--k)); }
+  .gad { max-width: calc(340px * var(--k)); }
+  .gad-h { font-size: calc(12.5px * var(--k)); }
+  .gad-d { font-size: calc(10px * var(--k)); }
+  .gad-brand { font-size: calc(8.5px * var(--k)); }
+  .gad-cta { font-size: calc(9.5px * var(--k)); }
+  /* the player */
+  .pb-ctl button { width: calc(36px * var(--k)); height: calc(36px * var(--k)); }
+  .pb-ctl svg { width: calc(18px * var(--k)); height: calc(18px * var(--k)); }
+  .pb-ctl .pb-play { width: calc(42px * var(--k)); height: calc(42px * var(--k)); }
+  .pb-vol svg { width: calc(20px * var(--k)); height: calc(20px * var(--k)); }
+  .pb-fade { font-size: calc(12px * var(--k)); }
+}
+@media (min-width: 3200px) { :root { --k: 1.5; } }
+
+/* 12-09 HOME LOADING (pages.js revealFeed): staged in — the deck + filter row, then the cards one by one */
+.ld-wait { opacity: 0; transform: translateY(14px); }
+.ld-wait.ld-in { opacity: 1; transform: none; transition: opacity .45s var(--ease), transform .5s var(--ease); }
+.ld-img { opacity: 0; }
+.ld-img.ld-img-in { opacity: 1; transition: opacity .4s var(--ease); }   /* covers / faces fade in as they arrive */
+
+/* 12-09 NUMBERS IN MONO (Eric: "DM Mono for the song numbers and the likes / comments … the zero without the dash").
+   'SD Mono' = DM Mono (OFL 1.1, web/fonts/sdmono-OFL.txt) with its slashed zero rebuilt as a plain one (the two inner
+   halves merged into one counter), renamed as the OFL asks of a modified font; Basic Latin only. */
+@font-face { font-family: 'SD Mono'; src: url('fonts/sdmono-regular.woff') format('woff'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'SD Mono'; src: url('fonts/sdmono-medium.woff') format('woff'); font-weight: 500 700; font-display: swap; }
+.tl-n i, .rc-like span, .rc-cm span, .tl-like span, .tl-cmt span, .rb-n, .tl-d {   /* 12-09: + the rail's like count + song lengths */
+  font-family: 'SD Mono', 'DM Mono', ui-monospace, monospace; font-weight: 500; font-size: .92em; letter-spacing: -.02em; font-variant-numeric: normal; }
+
+/* 12-09 (Eric: "the album title should never go further than the album, fade it out if it's long"): the title and the
+   artist line stay inside the cover's width; one that's cut fades out at the right (pages.js markCut adds .is-cut) */
+.bv-side { min-width: 0; }
+.bv-rec, .bv-rec > a { max-width: 100%; }
+.bv-rec b, .bv-artist { display: block; overflow: hidden; white-space: nowrap; text-overflow: clip; }
+.bv-rec b.is-cut, .bv-artist.is-cut { -webkit-mask: linear-gradient(90deg, #000 72%, transparent); mask: linear-gradient(90deg, #000 72%, transparent); }
+/* …and the filter row exactly as wide as the cards, so Recent's right edge sits on the covers' right edge */
+body[data-page="home"] .hf, body[data-page="home"] .rv-stack { width: 100%; max-width: none; box-sizing: border-box; margin-right: 0; padding-right: 0; }   /* max-width: none — the base .hf caps at 860px */
+body[data-page="home"] .hf-dd:last-child { margin-right: 0; }

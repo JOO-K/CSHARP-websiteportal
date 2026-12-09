@@ -43,27 +43,73 @@
     SW.list = head.concat(out, add);
     paintNav();
   }
+  // Drop a few albums at random points in the part of the feed still ahead (never the next one up, never behind you).
+  function scatter(extra, stale, seed) {
+    if (stale() || !extra.length) return;
+    const seen = new Set(SW.list.map(a => a.key)), add = extra.filter(a => !seen.has(a.key) && seen.add(a.key));
+    const head = SW.list.slice(0, SW.i + 2), tail = SW.list.slice(SW.i + 2), r = SD.rand('sc' + seed + SESSION);
+    add.forEach(a => tail.splice(Math.floor(r() * (tail.length + 1)), 0, a));
+    SW.list = head.concat(tail);
+    paintNav();
+  }
+  // the genre tree's mains → Deezer chart ids [id, tag] (no 1:1 for Indie / Punk / World / Experimental: the nearest)
+  const GENRE_DZ = {
+    Electronic: [[106]], Rock: [[152]], Alternative: [[85]], Indie: [[85]], Pop: [[132]], 'Hip-Hop': [[116]],
+    'R&B': [[165], [169, 'Soul & Funk']], Jazz: [[129]], Metal: [[464]], Punk: [[152]], Folk: [[466]], Country: [[84]],
+    World: [[2, 'African'], [16, 'Asian Music'], [197, 'Latin'], [75, 'Brazilian']], Classical: [[98]], Soundtrack: [[173]],
+    Experimental: [[106], [85]],
+  };
   SD.feedLabel = () => SW.mode === 'disco' && SW.disco ? SW.disco.name
     : SW.mode === 'genres' && SW.genres.length ? SW.genres[0] + (SW.genres.length > 1 ? ' +' + (SW.genres.length - 1) : '')
     : SW.mode === 'all' ? 'Everything' : 'For You';
   function deal(mode) {
     SW.mode = mode;
     if (mode === 'disco') { SW.list = SW.disco ? SW.disco.list.slice() : []; return Promise.resolve(); }
-    if (mode === 'foryou' || mode === 'all') {
-      SW.list = mode === 'all' ? SD.archive.slice().sort((x, y) => (y.reviewCount || 0) - (x.reviewCount || 0)) : shuffle(SD.archive, 'fy' + SESSION);
-      dzAlbums('chart/0/albums?limit=80').then(extra => mixIn(shuffle(extra, 'dz' + SESSION), mode === 'all' ? 1 : 3, () => SW.mode !== mode));
+    if (mode === 'all') {
+      SW.list = SD.archive.slice().sort((x, y) => (y.reviewCount || 0) - (x.reviewCount || 0));
+      dzAlbums('chart/0/albums?limit=80').then(extra => mixIn(shuffle(extra, 'dz' + SESSION), 1, () => SW.mode !== mode));
       return Promise.resolve();
     }
-    // genres: the shelf's matches, topped up from the picked mains' Deezer charts
+    if (mode === 'foryou') {
+      // 12-09 (Eric: "reset this to a blank state, no preference, general off Deezer"): FOR YOU is Deezer only.
+      // It starts as soon as the GLOBAL chart is in (one request), then a few from each genre chart are folded
+      // into what's still ahead, two chart albums to one genre pick, one request at a time in the background
+      // (Deezer is paced; 13 up front kept the page blank for seconds). The shelf only if Deezer can't be reached.
+      SW.list = [];
+      const stale = () => SW.mode !== 'foryou';
+      const GEN = [['Pop', 132], ['Hip-Hop', 116], ['Rock', 152], ['Electronic', 106], ['R&B', 165], ['Alternative', 85],
+        ['Latin', 197], ['Asian Music', 16], ['Jazz', 129], ['Country', 84], ['Classical', 98], ['Soundtrack', 173]];
+      return dzAlbums('chart/0/albums?limit=60').then(top => {
+        if (stale()) return;
+        const head = SW.list.slice(0, SW.i + 1);   // an album opened by link (#/play/…) while this loaded stays in front
+        const rest = top.length ? shuffle(top, 'fyt' + SESSION) : shuffle(SD.archive, 'fy' + SESSION);
+        SW.list = head.concat(rest.filter(x => head.indexOf(x) < 0));
+        paintNav();
+        if (!top.length) return;
+        shuffle(GEN, 'fyg' + SESSION).reduce((acc, [g, id]) => acc.then(() => stale() ? null :
+          dzAlbums('chart/' + id + '/albums?limit=8').then(l => { l.forEach(a => { if (!a.genre) a.genre = g; }); scatter(shuffle(l, 'fyg' + g + SESSION).slice(0, 4), stale, g); })),
+          new Promise(r => setTimeout(r, 1500)));   // let the first album's own requests (tracks, lyrics) go first
+      });
+    }
+    // GENRES (12-09, Eric: "when I go to genres it goes back to my selections, not Deezer's catalogue"): Deezer
+    // only, like For You — each picked genre's Deezer chart(s) (a sub-genre uses its main's), shuffled together;
+    // the shelf's matches only if Deezer can't be reached. Albums are tagged with their chart's genre.
     const picks = SW.genres.slice();
-    SW.list = shuffle(SD.archive.filter(a => picks.some(g => SD.pickMatch(a, g))), 'g' + picks.join() + SESSION);
-    let mains = picks.filter(g => SD.DZ_GENRE[g]);
-    if (!mains.length) mains = [...new Set(picks.map(SD.mainOf))].filter(m => SD.DZ_GENRE[m]);
-    if (!mains.length) return Promise.resolve();
     const stale = () => SW.mode !== 'genres' || SW.genres.join() !== picks.join();
-    const p = Promise.all(mains.map(m => dzAlbums('chart/' + SD.DZ_GENRE[m] + '/albums?limit=40').then(l => { l.forEach(a => { if (!a.genre) a.genre = m; }); return l; })))
-      .then(ls => mixIn(shuffle([].concat(...ls), 'gd' + picks.join()), 1, stale));
-    return SW.list.length >= 4 ? Promise.resolve() : p;
+    const mains = [...new Set(picks.map(g => SD.GENRE_TREE[g] ? g : SD.mainOf(g)).filter(Boolean))];
+    const charts = [...new Map([].concat(...mains.map(m => (GENRE_DZ[m] || []).map(([id, tag]) => [id, tag || m])))).entries()];
+    const shelf = () => shuffle(SD.archive.filter(a => picks.some(g => SD.pickMatch(a, g))), 'g' + picks.join() + SESSION);
+    SW.list = [];
+    if (!charts.length) { SW.list = shelf(); return Promise.resolve(); }
+    return Promise.all(charts.map(([id, tag]) => dzAlbums('chart/' + id + '/albums?limit=50').then(l => { l.forEach(a => { if (!a.genre) a.genre = tag; }); return l; })))
+      .then(ls => {
+        if (stale()) return;
+        const seen = new Set(), out = [];
+        shuffle([].concat(...ls), 'gd' + picks.join() + SESSION).forEach(a => { if (!seen.has(a.key)) { seen.add(a.key); out.push(a); } });
+        const head = SW.list.slice(0, SW.i + 1);
+        SW.list = head.concat((out.length ? out : shelf()).filter(x => head.indexOf(x) < 0));
+        paintNav();
+      });
   }
   // #/feed/<genre> (the Trending page's genre tiles) and the picker land here.
   SD.swipeFeed = function (g) {
@@ -73,6 +119,13 @@
   };
 
   /* ── markup ────────────────────────────────────────────────────────────── */
+  // 12-09 LOADER: the Spindeck mark (shop.js SD.logoSvg's geometry: belt, record, motor) as a 3px outline drawing
+  // itself round the CD while an album loads; its record ring is sized to the CD (desk.css .sw-loader).
+  const LOADER = `<svg class="sw-loader" viewBox="-20 -20 1140 1005" aria-hidden="true">
+      <path pathLength="1" d="M478.336 963.436L482.065 963.441C482.065 963.441 912.289 963.507 982.013 963.507C1051.74 963.507 1126.74 888.278 1088.6 776.094C1050.46 663.91 951.832 354.175 951.832 354.175C889.26 159.306 702.337 0.749782 480.668 0.749763C215.616 0.749801 0.750065 216.256 0.74992 482.097C0.749897 747.157 214.356 962.176 478.336 963.436Z"/>
+      <circle pathLength="1" cx="480.68" cy="479.79" r="409.75"/>
+      <circle pathLength="1" cx="969.17" cy="833.22" r="88"/>
+    </svg>`;
   function shell() {
     return `
     <section class="sw" tabindex="-1">
@@ -88,6 +141,7 @@
             <div class="sw-cd" role="button" tabindex="0" aria-label="Play or pause the preview">
               <div class="sw-discs"></div>
               <span class="sw-cdplay" aria-hidden="true">${ICO.play}</span>
+              ${LOADER}
             </div>
             <div class="sw-rail"></div>
           </div>
@@ -102,12 +156,11 @@
   function scoreHtml(a) {
     const m = SD.mark(a.key), mine = m.rating > 0;
     return `
+      <div class="sw-side${mine ? ' is-mine' : ''}">${mine ? `<b>Your rating</b><span>· avg ${SD.num(a.rating)}</span>` : `<b>${SD.fmtN(a.reviewCount || 0)}</b><span>ratings</span>`}</div>
       <div class="sw-score-row${mine ? ' is-mine' : ''}">
         <div class="sw-big">${SD.num(mine ? m.rating : a.rating)}</div>
-        <div class="sw-side">${mine ? `<b>Your rating</b><span>avg ${SD.num(a.rating)}</span>` : `<b>${SD.fmtN(a.reviewCount || 0)}</b><span>ratings</span>`}</div>
       </div>
-      ${SD.discs(mine ? m.rating : a.rating, { rate: a.key, cls: mine ? 'is-mine' : '' })}
-      <div class="sw-ratehint">${mine ? 'click your score again to clear it' : 'click the discs to rate'}</div>`;
+      ${SD.discs(mine ? m.rating : a.rating, { cls: mine ? 'is-mine' : '' })}`;   // 12-09: display only — no rating from the discs here
   }
   function titleHtml(a) {
     return `
@@ -123,6 +176,13 @@
       b('share', false, ICO.share, 'Share') +
       b('review', !!m.text, ICO.pen, m.text ? 'Edit review' : 'Review');
   }
+  // 12-09 MOCK AD: a Sennheiser-style banner in the pocket left of the streaming tiles. NOT a real ad
+  // (says so in its title; clicking just toasts). Brand drawn as plain text, no logo file — swap for a
+  // real or house ad before the site is shown publicly. Left edge = the song numbers.
+  const AD_HTML = `<a class="gad" href="#" data-ad title="Ad placement mockup — not a real ad">
+      <span class="gad-body"><span class="gad-brand">SENNHEISER</span><b class="gad-h">MOMENTUM 4 Wireless</b><span class="gad-d">Up to 60 hours of playtime</span><span class="gad-cta">Shop now</span></span>
+      <span class="gad-img"><svg viewBox="0 0 120 100" aria-hidden="true"><defs><linearGradient id="gadBand" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a5a5f"/><stop offset="1" stop-color="#1c1c1f"/></linearGradient><linearGradient id="gadCup" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4a4a50"/><stop offset="1" stop-color="#101012"/></linearGradient></defs><path d="M26 58 C26 20 94 20 94 58" style="fill:none;stroke:url(#gadBand);stroke-width:7;stroke-linecap:round"/><path d="M30 56 C31 27 89 27 90 56" style="fill:none;stroke:#8a8a90;stroke-width:1.2;opacity:.6"/><rect x="14" y="52" width="26" height="38" rx="12" style="fill:url(#gadCup);stroke:none"/><rect x="80" y="52" width="26" height="38" rx="12" style="fill:url(#gadCup);stroke:none"/><rect x="17" y="57" width="6" height="26" rx="3" style="fill:#77777d;stroke:none;opacity:.55"/><rect x="97" y="57" width="6" height="26" rx="3" style="fill:#77777d;stroke:none;opacity:.55"/></svg></span>
+      <span class="gad-ch"><svg viewBox="0 0 15 15" aria-hidden="true"><path d="M1 1h13v13z" fill="#00aecd" style="stroke:none"/><circle cx="10.2" cy="5" r="1.1" fill="#fff" style="stroke:none"/><path d="M10.2 7.2v4" stroke="#fff" stroke-width="1.5"/></svg><svg viewBox="0 0 15 15" aria-hidden="true"><path d="M4 4l7 7M11 4l-7 7" stroke="#00aecd" stroke-width="1.6"/></svg></span></a>`;
   // LEFT: the songs (Popular first), then where to listen.
   function leftHtml(a) {
     return `
@@ -132,7 +192,7 @@
       </div>
       <ol class="tl sw-tracks"><li class="tl-msg">Loading songs…</li></ol>
       </div>
-      <div class="sw-svcwrap"><div class="sw-h sw-h--svc">Listen on</div>${SD.svcHtml(a)}</div>`;
+      <div class="sw-svcwrap">${AD_HTML}${SD.svcHtml(a)}</div>`;
   }
   // RIGHT: the album's reviews (yours first when you have one), with a Sort by and a Date filter.
   const REV_SORTS = [['popular', 'Popular'], ['new', 'New'], ['controversial', 'Controversial']];
@@ -156,7 +216,15 @@
     else revs.sort((x, y) => (y.likes || 0) - (x.likes || 0));
     const list = (mine ? [mine] : []).concat(revs).slice(0, 6);
     if (!list.length) return `<p class="sw-revs-none">No reviews from ${d[3]}.</p>`;
-    return list.map(r => SD.reviewCard(r, { clamp: 6, compact: true })).join('');
+    // the album's tracklist (song references) and real lyrics (LRCLIB, lyric references): when either lands, redraw in place
+    const redraw = got => {
+      const box = SW.root && SW.list[SW.i] === a && SW.root.querySelector('.sw-revs');
+      if (!got || !box) return;
+      const top = box.scrollTop; box.innerHTML = revListHtml(a); box.scrollTop = top;
+    };
+    if (!SD.cachedTracks(a)) SD.tracks(a).then(redraw);
+    if (!SD.cachedLyrics(a)) SD.lyricsFor(a).then(redraw);
+    return list.map(r => SD.reviewCard(r, { compact: true, long: true })).join('');
   }
   function rightHtml(a) {
     const n = SD.reviewsFor(a).length;
@@ -183,8 +251,8 @@
           <span class="tl-n"><i>${t.pos}</i>${t.preview ? `<span class="tl-pp">${ICO.play}${ICO.pause}</span>` : ''}</span>
           <span class="tl-t">${esc(t.title)}</span>
           ${opts.scores ? `<span class="tl-s">${SD.num(Math.min(5, sr))}</span>` : ''}
-          <button type="button" class="tl-cmt" data-cmt="${t.n}" aria-expanded="false" aria-label="Comments on ${esc(t.title)}">${ICO.chat}<span>${SD.songCmtCount(a, t) || ''}</span></button>
           <button type="button" class="tl-like${fav ? ' on' : ''}" data-like="${t.n}" aria-label="Like this song">${ICO.heart}<span>${SD.fmtN(Math.max(3, Math.round((t.rank || 0) / 240)) + (fav ? 1 : 0))}</span></button>
+          <button type="button" class="tl-cmt" data-cmt="${t.n}" aria-expanded="false" aria-label="Comments on ${esc(t.title)}">${ICO.chat}<span>${SD.songCmtCount(a, t) || ''}</span></button>
           <span class="tl-d">${SD.fmtT(t.dur)}</span>
         </li>`;
     }).join('');
@@ -252,6 +320,15 @@
   function show(dir) {
     const root = SW.root, a = cur();
     if (!root || !root.isConnected) return;
+    const center = root.querySelector('.sw-center');
+    // THE LOADING GATE (logo → CD) is ONLY for coming into Discover: entering (dir 0), while the feed loads (no
+    // album yet) and the first album after that. A swipe keeps the CD's own spin-out / spin-in (Eric 12-09).
+    const gate = !a || dir === 0 || SW.wasEmpty;
+    SW.wasEmpty = !a;
+    center.classList.toggle('is-loading', gate); root.classList.toggle('is-loading', gate);
+    center.classList.toggle('show-mark', gate);
+    { const ld = root.querySelector('.sw-loader'), cdw = root.querySelector('.sw-cd').offsetWidth;   // 1.5 screen px in svg units
+      if (ld && cdw) ld.style.setProperty('--lsw', (1.5 * 409.75 / (cdw * 0.5)).toFixed(2)); }   // the centre waits for the cover, then score + CD + rail + title come in together
     if (!a) {
       root.querySelector('.sw-center').classList.add('is-empty');
       root.querySelector('.sw-title').innerHTML = '<div class="sw-album">Loading the feed…</div>';
@@ -259,6 +336,18 @@
     }
     const my = ++token;
     root.querySelector('.sw-center').classList.remove('is-empty');
+    if (gate) {
+      // everything comes in at once: the cover decoded AND the tracklist in (4s cap); entering Discover holds 0.9s
+      const im = new Image(); im.src = a.coverXl || a.image || '';
+      const cover = im.decode ? im.decode().catch(() => {}) : new Promise(r => { im.onload = im.onerror = r; });
+      const lyr = Promise.race([SD.lyricsFor(a).catch(() => null), new Promise(r => setTimeout(r, 2500))]);   // lyrics get 2.5s at most
+      const ready = Promise.all([cover, SD.tracks(a).catch(() => null), lyr]);
+      const hold = dir === 0 ? new Promise(r => setTimeout(r, 900)) : null;
+      Promise.race([ready, new Promise(r => setTimeout(r, 4000))]).then(() => hold).then(() => {
+        if (my !== token) return;
+        requestAnimationFrame(() => { if (my === token) { center.classList.remove('is-loading'); root.classList.remove('is-loading'); } });   // after the track rows are painted
+      });
+    }
     root.style.setProperty('--dir', dir < 0 ? -1 : 1);
     // swap the text blocks with a short slide
     const blocks = [['.sw-score', scoreHtml], ['.sw-title', titleHtml], ['.sw-rail', railHtml], ['.sw-left .sw-pane', leftHtml], ['.sw-right .sw-pane', rightHtml]];
@@ -341,6 +430,7 @@
     root.addEventListener('click', e => {
       const a = cur();
       const t = e.target;
+      if (t.closest('[data-ad]')) { e.preventDefault(); SD.toast('Ad placement mockup'); return; }
       if (t.closest('[data-pick]')) { togglePick(); return; }
       if (t.closest('.sw-pick')) return;
       if (t.closest('.sw-cd')) { toggleCd(); return; }
@@ -604,7 +694,8 @@
     }
     if (!SW.list.length) {
       const p = deal(SW.mode);
-      if (SW.list.length) show(0); else p.then(() => show(0));
+      show(0);   // with nothing yet this just puts the mark up
+      if (!SW.list.length) p.then(() => { if (SW.root && SW.root.isConnected) show(0); });
     } else show(0);
   };
 })();

@@ -94,6 +94,7 @@
     hideNeed(); closePm();
     document.querySelectorAll('[data-acct]').forEach(t => t.classList.toggle('on', !!v));
     if (!v && /^#\/profile/.test(location.hash)) location.hash = '#/';
+    const dkh = document.querySelector('.dk-host'); if (dkh && SD.homeDeck) SD.homeDeck(dkh);   // Sign up ↔ Trending in the home deck
   };
   function openLogin(why) {
     hideNeed();

@@ -298,7 +298,7 @@
       if (!want) { want = true; lset('sdweb:rain', '1'); }   // a scene turns the rain on too
       showUI();
       if (document.body.dataset.page !== 'discover') { location.hash = '#/discover'; return; }
-      if (!fx) sync(); else { retune(); if (scene) fogNow(); }
+      if (!fx) sync(); else { cars = []; folk = []; step.seeded = 0; if (scene) { fadeIn(true); fogNow(); } retune(); }
     });
   }
 
@@ -544,6 +544,9 @@
     if (!fx) return;
     const dt = Math.min(0.05, (t - (step.last || t)) / 1000); step.last = t;
     if (opts.city && bgc) {
+      // 12-09 (Eric: "starting empty is jarring"): the street is already going — 2–3 cars a lane spread
+      // across the view, a passer-by / bus within a few seconds
+      if (!cars.length && !step.seeded) { step.seeded = 1; for (const lane of [0, 1]) for (let i = 0, n = 2 + (Math.random() < .5); i < n; i++) cars.push(newCar(bgc.width, bgc.height, lane, (i + 0.2 + Math.random() * 0.6) / n)); if (!nextMoment) nextMoment = t + 1500 + Math.random() * 2500; }
       for (const lane of [0, 1]) if (cars.filter(k => k.lane === lane).length < 3 && Math.random() < dt * 0.6) cars.push(newCar(bgc.width, bgc.height, lane));
       for (const k of cars) k.x += k.v * dt;
       cars = cars.filter(k => k.x > -0.2 && k.x < 1.2);
@@ -551,7 +554,7 @@
       if (folk.length < 7 && Math.random() < dt * 0.35) folk.push(newFolk(bgc.width, true));
       for (const f of folk) { f.x += f.v * dt; f.ph += dt * 6; }
       folk = folk.filter(f => f.x > -0.05 && f.x < 1.05);
-    } else { cars = []; folk = []; }
+    } else { cars = []; folk = []; step.seeded = 0; }
     if ((opts.city || opts.nature) && bgc) {
       if (!nextMoment) nextMoment = t + 6000 + Math.random() * 8000;
       if (!moment && t > nextMoment) {
@@ -581,6 +584,14 @@
     Object.assign(fx.options, { mistTime: 0.05, spawnInterval: o.spawnInterval, dropletsPerSeconds: Math.round(2600 * Math.min(1, rate())) });
     clearTimeout(fogNow.t);
     fogNow.t = setTimeout(() => { if (fx) Object.assign(fx.options, rainOpts()); }, 1000);
+  }
+  // 12-09 (Eric: "fade into the scene when we toggle it on"): the rain canvas fades up over ~1.1s once the
+  // first frames are on it (fog full, street busy); switching scene dips it and fades the new one up
+  function fadeIn(dip) {
+    if (!glass) return;
+    const g = glass;
+    if (dip) { g.style.transition = 'none'; g.classList.remove('is-in'); void g.offsetWidth; g.style.transition = ''; }
+    setTimeout(() => requestAnimationFrame(() => g.classList.add('is-in')), dip ? 120 : 260);
   }
   function sceneLoop() { if (!sceneRaf && fx && sceneOn()) { step.last = 0; sceneRaf = requestAnimationFrame(step); } }
   function retune() {
@@ -650,7 +661,7 @@
     unmount();
     sw = el;
     const bg = sw.querySelector('.sw-bg');
-    glass = document.createElement('canvas'); glass.className = 'sw-rain';
+    glass = document.createElement('canvas'); glass.className = 'sw-rain';   // starts at opacity 0 (.sw-rain), fadeIn() brings it up
     bg.appendChild(glass);
     bgc = document.createElement('canvas'); bgx = bgc.getContext('2d');
     size();
@@ -663,7 +674,7 @@
         spawnSize: [26, 70], dropletSize: [10, 26],
         ...rainOpts(),
       });
-      fx.start(); fogNow(); sceneLoop();
+      fx.start(); fogNow(); sceneLoop(); fadeIn();
     } catch (er) { console.warn('raindrop-fx', er); fx = null; glass.remove(); glass = null; return; }
     sw.classList.add('has-rain');
     refresh();
@@ -676,7 +687,7 @@
 
   function unmount() {
     cancelAnimationFrame(fadeRaf); cancelAnimationFrame(sceneRaf); sceneRaf = 0;
-    cars = []; folk = []; cityMap = null; natureMap = null; moment = null; nextMoment = 0;
+    cars = []; folk = []; cityMap = null; natureMap = null; moment = null; nextMoment = 0; step.seeded = 0;
     if (mo) { mo.disconnect(); mo = null; }
     if (fx) { try { fx.destroy(); } catch (e) {} fx = null; }
     if (glass) glass.remove();

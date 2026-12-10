@@ -8,7 +8,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Saira+Stencil+One&family=Barlow+Condensed:wght@300;500&family=DM+Sans:ital,opsz,wght@0,9..40,300..900;1,9..40,300..900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="web/desk.css?v=215">
+  <link rel="stylesheet" href="web/desk.css?v=242">
+  <!-- 12-09: mock account state — for now EVERY load starts logged out (Eric is testing the logged-out UI);
+       to remember logins again, only add sd-out when localStorage sdweb:in !== '1' -->
+  <script>document.documentElement.classList.add('sd-out'); try { if (localStorage.getItem('sdweb:mode') === 'light') document.documentElement.dataset.mode = 'light'; } catch (e) {}</script>
 </head>
 <body>
   <!-- ── Top bar: the phone's bottom nav, laid out for a desktop ───────────── -->
@@ -28,11 +31,14 @@
       <button class="tb-write" type="button" data-act="write">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Review
       </button>
-      <button class="tb-ico" type="button" data-act="activity" aria-label="Recent activity">
+      <button class="tb-ico" type="button" data-act="activity" aria-label="Messages">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4 20-7z"/></svg>
         <i class="tb-dot" id="actDot"></i>
       </button>
       <a class="tb-me" href="#/profile" aria-label="Your profile"><img src="images/rp-07.jpg" alt=""></a>
+      <!-- logged out: the DM + avatar bubbles merge into one "Log in" pill (same footprint, text only) -->
+      <button class="tb-login" type="button" data-act="login"><span>Log in</span></button>
+      <div class="tb-need" id="tbNeed" role="status" hidden><span>You must log in to review</span><button type="button" data-act="login">Log in</button></div>
     </div>
   </header>
 
@@ -62,17 +68,18 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <div class="layer" id="layer" hidden></div>
 
-  <script src="web/data.js?v=215"></script>
-  <script src="web/pools.js?v=215"></script>
-  <script src="web/core.js?v=215"></script>
-  <script src="web/player.js?v=215"></script>
-  <script src="web/swipe.js?v=215"></script>
-  <script src="web/shop.js?v=215"></script>
-  <script src="web/deck.js?v=215"></script>
-  <script src="web/pages.js?v=215"></script>
-  <script src="web/app.js?v=215"></script>
-  <script src="web/themes.js?v=215"></script>
-  <script src="web/scrollbar.js?v=215"></script>
-  <script src="web/rain.js?v=215"></script>
+  <script src="web/data.js?v=242"></script>
+  <script src="web/pools.js?v=242"></script>
+  <script src="web/core.js?v=242"></script>
+  <script src="web/player.js?v=242"></script>
+  <script src="web/swipe.js?v=242"></script>
+  <script src="web/shop.js?v=242"></script>
+  <script src="web/deck.js?v=242"></script>
+  <script src="web/pages.js?v=242"></script>
+  <script src="web/app.js?v=242"></script>
+  <script src="web/dms.js?v=242"></script>
+  <script src="web/themes.js?v=242"></script>
+  <script src="web/scrollbar.js?v=242"></script>
+  <script src="web/rain.js?v=242"></script>
 </body>
 </html>

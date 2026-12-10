@@ -516,6 +516,7 @@
         && !seen.has(l.toLowerCase()) && seen.add(l.toLowerCase()));
     }).catch(() => null);
   }
+  SD.lrclib = lrclib;   // 12-09: the review popup's Reference lyrics
   SD.lyricsFor = function (a) {
     const h = LYR.get(a.key);
     if (h !== undefined) return h instanceof Promise ? h : Promise.resolve(h);
@@ -644,7 +645,16 @@
   SD.myReview = function (a) {
     const m = SD.mark(a.key);
     if (!m.rating && !m.text) return null;
-    return { id: a.key + '::you', album: a, name: 'you', mine: true, rating: m.rating || 0, text: m.text || '', ago: 'now', likes: 0, comments: 0 };
+    const e = SD.myEngage(a.key);
+    return { id: a.key + '::you', album: a, name: 'you', mine: true, rating: m.rating || 0, text: m.text || '', ago: 'now', likes: e.likes, comments: e.comments };
+  };
+  // 12-09 MOCK: likes + comments other people left on YOUR review of an album (seeded, steady per album;
+  // written reviews draw far more than a bare rating). Summed in the avatar menu as your "interactions".
+  SD.myEngage = function (key) {
+    const m = SD.mark(key);
+    if (!m.rating && !m.text) return { likes: 0, comments: 0 };
+    const long = (m.text || '').length > 160;
+    return { likes: 2 + hash(key, 'my-l') % (m.text ? (long ? 240 : 120) : 18), comments: hash(key, 'my-c') % (m.text ? (long ? 38 : 16) : 3) };
   };
   SD.allReviews = a => { const me = SD.myReview(a); return (me ? [me] : []).concat(SD.reviewsFor(a)); };
   SD.review = function (id) {

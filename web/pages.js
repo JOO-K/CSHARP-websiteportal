@@ -129,8 +129,34 @@
     return `<div class="hist" aria-hidden="true">${s.map((v, i) => `<i style="--h:${(v * 100).toFixed(0)}%" title="${(i + 1) / 2}"></i>`).join('')}</div>
       <div class="hist-ax"><span>${SD.num(0.5)}</span><span>${SD.num(5)}</span></div>`;
   }
+  // the album page's bars, with each bucket's count (SD.spread's shape × the album's ratings) for the hover
+  function apHist(a) {
+    const sp = SD.spread(a), sum = sp.reduce((t, v) => t + v, 0), n = a.reviewCount || 0;
+    return `<div class="hist">${sp.map((v, i) => `<i style="--h:${(v * 100).toFixed(0)}%" data-v="${(i + 1) / 2}" data-n="${Math.round(v / sum * n)}" data-p="${Math.round(v / sum * 100)}"></i>`).join('')}</div>`;
+  }
   function setAccent(el, a) {
     SD.colorOf(a).then(c => { el.style.setProperty('--acc', c.accent); el.style.setProperty('--base', c.base); a._accent = c.accent; });
+  }
+
+  /* THE RATE ALBUM CIRCLE (the app's rateGroupHtml + syncRevCta, 12-09): nothing yet → "Rate album" (letters
+     hop every 5s, a + under); else your number over your discs (or "Not rated"), what you did, "✎ Written review".
+     Gold outline once rated. RATE · REVIEW · LOG runs round the top with the app's shimmer. */
+  let RC_N = 0;
+  function rateCircle(m) {
+    const rated = m.rating > 0, wrote = !!(m.text || '').trim();
+    const did = [m.listened && 'Listened', m.later && 'Listen later', m.fav && 'Favourite'].filter(Boolean);
+    const any = rated || wrote || did.length, id = 'rc' + (++RC_N);
+    let n = 0;
+    const hop = w => [...w].map(ch => `<span class="ap-hop" style="--i:${n++}">${ch}</span>`).join('');
+    const inner = !any ? `<span class="ap-rate-w">${hop('Rate')}<br>${hop('album')}</span><svg class="ap-rate-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>`
+      : (rated ? `<span class="ap-rate-n">${SD.num(m.rating)}</span>${SD.discs(m.rating, { cls: 'is-mine' })}` : `<span class="ap-rate-sm">Not rated</span>`)
+        + (did.length ? `<span class="ap-rate-did">${did.join(' · ')}</span>` : '') + (wrote ? `<span class="ap-rate-did ap-rate-wrote">✎ Written review</span>` : '');
+    return `<button type="button" class="ap-rate${rated ? ' is-rated' : any ? ' is-written' : ''}" data-ap="review" aria-label="Rate and review this album">
+      <svg class="ap-rate-arc" viewBox="0 0 200 200" aria-hidden="true"><defs><path id="${id}" d="M 24 100 A 76 76 0 0 1 176 100"/>
+        <linearGradient id="${id}g" gradientUnits="userSpaceOnUse" x1="20" x2="180" y1="0" y2="0"><stop offset=".3" stop-color="rgba(232,226,214,.5)"/><stop offset=".5" stop-color="#fff"/><stop offset=".7" stop-color="rgba(232,226,214,.5)"/>
+        <animateTransform attributeName="gradientTransform" type="translate" values="-200 0; -200 0; 200 0; 200 0" keyTimes="0; .55; .85; 1" dur="6s" repeatCount="indefinite"/></linearGradient></defs>
+        <text fill="url(#${id}g)"><textPath href="#${id}" startOffset="50%" text-anchor="middle">RATE · REVIEW · LOG</textPath></text></svg>
+      <span class="ap-rate-in">${inner}</span></button>`;
   }
 
   /* ── ALBUM PAGE ────────────────────────────────────────────────────────── */
@@ -143,58 +169,101 @@
       <div class="ap">
         <div class="ap-bg" style="background-image:url('${esc(a.coverXl || a.image)}')"></div>
         <section class="ap-hero">
-          <div class="ap-art">
-            <div class="ap-cd"><div class="cd"><img src="${esc(a.coverXl || a.image)}" alt=""><span class="cd-hole"></span></div></div>
-            <img class="ap-cover" src="${esc(a.coverXl || a.image)}" alt="${esc(a.album)} cover">
+          <div class="ap-artcol">
+            <div class="ap-art"><img class="ap-cover" src="${esc(a.coverXl || a.image)}" alt="${esc(a.album)} cover"></div>
+            <!-- 12-09 (Eric: "get rid of play preview — a spinning CD under the album image, aligned to its left, like
+                 our app"): the app's album-page CD; a click opens Discover on this album, playing -->
+            <a class="ap-cdbtn" href="#/play/${encodeURIComponent(a.key)}" title="Play on Discover" aria-label="Play ${esc(a.album)} on Discover">
+              <span class="ap-cdw"><span class="cd"><img src="${esc(a.coverXl || a.image)}" alt=""><span class="cd-hole"></span></span><span class="ap-cdplay">${ICO.play}</span></span>
+            </a>
           </div>
           <div class="ap-info">
-            <div class="eyebrow">Album<span class="ap-meta"></span></div>
             <h1 class="ap-title">${esc(a.album)}</h1>
+            <div class="ap-date">${a.year || ''}</div>
             <a class="ap-artist" href="${SD.artistHref(a.artist)}">${SD.artistImg(a.artist) ? `<img src="${esc(SD.artistImg(a.artist))}" alt="">` : ''}<b>${esc(a.artist)}</b></a>
+            <div class="ap-friends"></div>
             <div class="ap-scores">
+              <!-- 12-09: the big number, then bigger vinyls and the bigger rating bars under it -->
+              <!-- 12-09 round 3: number centred over the vinyls; the bars beside them, as tall as both (cap line → vinyls' bottom); hover = the breakdown -->
               <div class="ap-avg">
-                <div class="ap-big">${SD.num(a.rating)}</div>
-                <div>${SD.discs(a.rating)}<div class="ap-count">${SD.fmtN(a.reviewCount || 0)} ratings</div></div>
+                <div class="ap-sc">
+                  <div class="ap-big">${SD.num(a.rating)}</div>
+                  <div class="ap-avg-discs">${SD.discs(a.rating)}</div>
+                  <div class="ap-count">${SD.fmtN(a.reviewCount || 0)} ratings</div>
+                </div>
+                <div class="ap-hist">${apHist(a)}<div class="ap-tip" hidden></div></div>
               </div>
-              <div class="ap-hist">${histHtml(a)}</div>
-              <div class="ap-mine">
-                <div class="ap-mine-l">Your rating</div>
-                <div class="ap-mine-v">${SD.discs(m.rating || 0, { rate: a.key, cls: 'is-mine' })}<b class="ap-mine-n">${m.rating ? SD.num(m.rating) : '—'}</b></div>
+              <!-- the app's round RATE ALBUM button (rateGroupHtml / syncRevCta) → the review sheet; the other four, bigger -->
+              <div class="ap-rg">
+                ${rateCircle(m)}
+                <div class="ap-acts svcs">
+                  <button type="button" class="ib${m.fav ? ' on' : ''}" data-ap="fav" title="Like">${ICO.heart}<span>Like</span></button>
+                  <button type="button" class="ib${m.listened ? ' on' : ''}" data-ap="listened" title="Listened">${ICO.ear}<span>Listened</span></button>
+                  <button type="button" class="ib${m.later ? ' on' : ''}" data-ap="later" title="Listen later">${ICO.clock}<span>Later</span></button>
+                  <button type="button" class="ib" data-ap="share" title="Share">${ICO.share}<span>Share</span></button>
+                </div>
               </div>
-            </div>
-            <div class="ap-acts">
-              <button type="button" class="btn btn-play" data-ap="play">${ICO.play}<span>Play preview</span></button>
-              <button type="button" class="btn" data-ap="review">${ICO.pen}<span>${m.text ? 'Edit your review' : 'Write a review'}</span></button>
-              <button type="button" class="ib${m.fav ? ' on' : ''}" data-ap="fav" title="Like">${ICO.heart}<span>Like</span></button>
-              <button type="button" class="ib${m.listened ? ' on' : ''}" data-ap="listened" title="Listened">${ICO.ear}<span>Listened</span></button>
-              <button type="button" class="ib${m.later ? ' on' : ''}" data-ap="later" title="Listen later">${ICO.clock}<span>Later</span></button>
-              <button type="button" class="ib" data-ap="share" title="Share">${ICO.share}<span>Share</span></button>
             </div>
             ${SD.svcHtml(a)}
           </div>
         </section>
         <section class="ap-body">
-          <div class="ap-songs">
-            <div class="sec-h"><h2>Songs</h2><span class="ap-trk-meta"></span></div>
-            <ol class="tl ap-tracks"><li class="tl-msg">Loading songs…</li></ol>
-            <div class="ap-friends"></div>
-          </div>
           <div class="ap-revs" id="reviews">
             <div class="sec-h"><h2>Reviews <span>${SD.fmtN(a.reviewCount || 0)}</span></h2>
               <div class="seg">${[['popular', 'Popular'], ['new', 'New'], ['controversial', 'Controversial'], ['friends', 'Friends']].map(([id, l]) => `<button type="button" data-rsort="${id}" class="${id === sort ? 'on' : ''}">${l}</button>`).join('')}</div>
             </div>
-            <div class="ap-revlist"></div>
+            <div class="ap-revlist sw-revs"></div>
+          </div>
+          <div class="ap-songs">
+            <div class="sec-h"><h2>Songs</h2><span class="ap-trk-meta"></span></div>
+            <ol class="tl ap-tracks"><li class="tl-msg">Loading songs…</li></ol>
           </div>
         </section>
         <div class="ap-more"></div>
       </div>`;
     const root = view.querySelector('.ap');
     setAccent(root, a);
-
-    const meta = () => {
-      const bits = [a.year, a.genre, a.tracks ? a.tracks + ' songs' : '', a.label].filter(Boolean);
-      root.querySelector('.ap-meta').innerHTML = bits.map(b => `<span>${esc(b)}</span>`).join('');
+    // the bars run from the big number's baseline to its cap line (12-09: "the same height as the large number")
+    const fitBars = () => {
+      const big = root.querySelector('.ap-big'), h = root.querySelector('.ap-hist'); if (!big || !h) return;
+      const fs = parseFloat(getComputedStyle(big).fontSize), box = big.getBoundingClientRect().height;
+      const cx = fitBars.cx || (fitBars.cx = document.createElement('canvas').getContext('2d'));
+      cx.font = `800 ${fs}px "DM Sans"`;
+      const mtr = cx.measureText('4.9');
+      const asc = mtr.fontBoundingBoxAscent, capT = mtr.actualBoundingBoxAscent, half = (box - (asc + mtr.fontBoundingBoxDescent)) / 2;
+      h.style.setProperty('--cap-top', Math.max(0, half + asc - capT) + 'px');
+      const cnt = root.querySelector('.ap-sc .ap-count');   // the bars stop at the vinyls' bottom: the count hangs below
+      h.style.setProperty('--cap-bot', (cnt ? cnt.getBoundingClientRect().height + 8 : 0) + 'px');
     };
+    (document.fonts ? document.fonts.ready : Promise.resolve()).then(fitBars);
+    // 12-09 (Eric: "rate album and icons centred with the nav bar"): the Rate album circle, the four and the streaming
+    // tiles shift sideways as one block so their centre sits under the top bar's centre logo
+    const centreRg = () => {
+      const rg = root.querySelector('.ap-rg'), sv = root.querySelector('.ap-info > .svcs'), logo = document.querySelector('.tb-brand');
+      if (!rg || !logo || !rg.isConnected) return;
+      const els = [rg, sv].filter(Boolean);
+      els.forEach(e => { e.style.transform = ''; });
+      if (getComputedStyle(root.querySelector('.ap-hero')).gridTemplateColumns.split(' ').length < 2) return;   // stacked layout: leave it
+      const r = rg.getBoundingClientRect(), l = logo.getBoundingClientRect();
+      const dx = Math.round(l.left + l.width / 2 - (r.left + r.width / 2));
+      els.forEach(e => { e.style.transform = `translateX(${dx}px)`; });
+    };
+    centreRg(); addEventListener('resize', centreRg);
+    const prevClean = view._cleanup; view._cleanup = () => { removeEventListener('resize', centreRg); if (prevClean) prevClean(); };
+    const hist = root.querySelector('.ap-hist'), tip = hist.querySelector('.ap-tip');
+    hist.addEventListener('mousemove', e => {
+      const b = e.target.closest('.hist i');
+      hist.querySelectorAll('.hist i').forEach(x => x.classList.toggle('on', x === b));
+      if (!b) { tip.hidden = true; return; }
+      tip.innerHTML = `<b>${(+b.dataset.v).toFixed(1)}</b>${SD.discs(+b.dataset.v)}<span>${SD.fmtN(+b.dataset.n)} ratings · ${b.dataset.p}%</span>`;
+      tip.hidden = false;
+      const hr = hist.getBoundingClientRect(), br = b.getBoundingClientRect();
+      tip.style.left = (br.left + br.width / 2 - hr.left) + 'px';
+    });
+    hist.addEventListener('mouseleave', () => { tip.hidden = true; hist.querySelectorAll('.hist i.on').forEach(x => x.classList.remove('on')); });
+
+    // 12-09: just the release YEAR, right under the title, above the artist
+    const meta = () => { root.querySelector('.ap-date').textContent = a.year || (/^\d{4}/.exec(a.released || '') || [''])[0]; };
     meta();
     SD.hydrate(a).then(meta);
 
@@ -215,13 +284,13 @@
       root.classList.toggle('is-playing', !!(t && t.key === a.key && SD.player.playing));
     }
     document.addEventListener('sd:player', syncTl);
-    view._cleanup = () => document.removeEventListener('sd:player', syncTl);
+    const clean0 = view._cleanup; view._cleanup = () => { document.removeEventListener('sd:player', syncTl); if (clean0) clean0(); };
 
     // friends on it
     const fr = SD.friendsOn(a);
     root.querySelector('.ap-friends').innerHTML = fr.length ? `
-      <div class="sec-h"><h2>Friends on this</h2></div>
-      <div class="frs">${fr.map(f => `<div class="fr"><img src="${SD.face(f.user)}" alt=""><div class="fr-t"><b>${esc(f.user)}</b><span>${esc(f.did)}</span></div>${f.rating ? `<div class="fr-r">${SD.num(f.rating)}</div>` : ''}</div>`).join('')}</div>` : '';
+      <div class="apf-h">Friends on this</div>
+      <div class="apf">${fr.slice(0, 6).map(f => `<div class="apf-i"><img src="${SD.face(f.user)}" alt=""><span><b>${esc(f.user)}</b><i>${esc(f.did)}</i></span>${f.rating ? `<em>${SD.num(f.rating)}</em>` : ''}</div>`).join('')}${fr.length > 6 ? `<div class="apf-more">+${fr.length - 6}</div>` : ''}</div>` : '';
 
     // reviews
     function paintRevs() {
@@ -233,7 +302,7 @@
       else if (sort === 'controversial') revs.sort((x, y) => Math.abs(y.rating - a.rating) - Math.abs(x.rating - a.rating));
       else revs = revs.filter(r => r.friend);
       const list = mine.concat(revs);
-      root.querySelector('.ap-revlist').innerHTML = list.length ? list.map(r => SD.reviewCard(r, { clamp: 6 })).join('')
+      root.querySelector('.ap-revlist').innerHTML = list.length ? list.map(r => SD.reviewCard(r, { compact: true, long: true })).join('')   /* 12-09: Discover's cards (big face / score / text, .sw-revs) */
         : '<p class="empty">No friends have reviewed this yet.</p>';
     }
     paintRevs();
@@ -253,34 +322,17 @@
       const t = e.target;
       const so = t.closest('[data-rsort]');
       if (so) { sort = so.dataset.rsort; so.parentNode.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === so)); paintRevs(); return; }
-      const disc = t.closest('.discs--rate .disc');
-      if (disc) {
-        const v = SD.discValue(disc, e), cur = SD.mark(a.key).rating;
-        SD.setMark(a, { rating: cur === v ? 0 : v });
-        const mm = SD.mark(a.key);
-        root.querySelector('.ap-mine-v').innerHTML = `${SD.discs(mm.rating || 0, { rate: a.key, cls: 'is-mine' })}<b class="ap-mine-n">${mm.rating ? SD.num(mm.rating) : '—'}</b>`;
-        paintRevs();
-        return;
-      }
       const b = t.closest('[data-ap]');
       if (!b) return;
       const k = b.dataset.ap;
-      if (k === 'play') {
-        const tt = SD.player.current();
-        if (tt && tt.key === a.key) { SD.player.toggle(); return; }
-        SD.player.wake();
-        SD.tracks(a).then(list => {
-          if (!list) { SD.toast('No preview for this one on Deezer'); return; }
-          const q = SD.queueFor(a, list);
-          SD.player.playOne(q[0], q, 'album');
-        });
-      } else if (k === 'review') SD.openWrite(a);
+      if (k === 'review') SD.openWrite(a);
       else if (k === 'share') SD.share(a);
       else {
         const on = !SD.mark(a.key)[k];
         SD.setMark(a, { [k]: on });
         b.classList.toggle('on', on);
         SD.toast(on ? { fav: 'Liked', listened: 'Marked as listened', later: 'Saved to Listen later' }[k] : 'Removed');
+        const rc = root.querySelector('.ap-rate'); if (rc) rc.outerHTML = rateCircle(SD.mark(a.key));
       }
     });
     if (location.hash.indexOf('#reviews') > 0) setTimeout(() => root.querySelector('#reviews').scrollIntoView({ behavior: 'smooth' }), 60);
@@ -668,7 +720,11 @@
     homeAlbums().forEach(a => { if (HOME.genre && !SD.inGenre(a, HOME.genre)) return; SD.reviewsFor(a).forEach(r => { if ((r.text || '').length >= 40 && agoH(r.ago) <= lim) pool.push(r); }); });
     const by = { popular: (x, y) => y.likes - x.likes, new: (x, y) => agoH(x.ago) - agoH(y.ago) || y.likes - x.likes,
       controversial: (x, y) => Math.abs((y.rating || 0) - (y.album.rating || 0)) - Math.abs((x.rating || 0) - (x.album.rating || 0)) || y.likes - x.likes }[HOME.sort];
-    pool.sort(by);
+    // 12-09 (Eric: "the homepage reviews should change every time"): each visit deals afresh — the sort still leads,
+    // but every review's weight is jittered (popular ×0.3–1.7 of its likes), so a different 12 come up each time
+    pool.forEach(r => { r._j = 0.3 + Math.random() * 1.4; });
+    pool.sort(HOME.sort === 'popular' ? (x, y) => y.likes * y._j - x.likes * x._j : (x, y) => by(x, y) || x._j - y._j);
+    if (HOME.sort !== 'popular') for (let i = pool.length - 1; i > 0; i--) { const j = Math.max(0, i - 1 - Math.floor(Math.random() * 6)); if (Math.random() < .5) [pool[i], pool[j]] = [pool[j], pool[i]]; }
     const lanes = { s: [], m: [], l: [] }; pool.forEach(r => lanes[lenOf(r)].push(r));
     // one per album, and no essay paragraph twice on the page (the mock essays share a pool — core.js ESSAY)
     const seen = new Set(), used = new Set(), out = [];
@@ -769,7 +825,16 @@
   };
 
   /* ── PROFILE ───────────────────────────────────────────────────────────── */
-  SD.pages.profile = function (view) {
+  SD.pages.profile = function (view, tab) {
+    // 12-09: the avatar menu's lists — #/profile/favorites · listened · later
+    const LISTS = { favorites: ['Favorites', m => m.fav], listened: ['Listened', m => m.listened || m.rating], later: ['Listen later', m => m.later] };
+    if (LISTS[tab]) {
+      const [title, keep] = LISTS[tab];
+      const list = SD.allMarks().filter(keep).sort((x, y) => y.at - x.at).map(m => SD.album(m.key)).filter(Boolean);
+      view.innerHTML = `<div class="tr"><a class="back" href="#/profile">${ICO.back}Profile</a><header class="pg-hd"><h1>${title}</h1><p>${list.length} album${list.length === 1 ? '' : 's'}</p></header>
+        ${list.length ? `<div class="grid">${list.map(a => coverTile(a, { sub: a.year })).join('')}</div>` : `<div class="empty-big"><p>Nothing here yet.</p><a class="btn btn-play" href="#/discover">${ICO.note}<span>Start swiping</span></a></div>`}</div>`;
+      return;
+    }
     const marks = SD.allMarks().sort((x, y) => y.at - x.at);
     const rec = m => SD.album(m.key);
     const rated = marks.filter(m => m.rating), reviewed = marks.filter(m => m.text);

@@ -57,17 +57,183 @@
     const b = e.target.closest('[data-act]');
     if (!b) return;
     const k = b.dataset.act;
-    if (k === 'write') SD.openWrite();
-    else if (k === 'activity') openActivity();
+    if (k === 'write') SD.openWrite();   // logged out: the popup opens LOCKED (lockWrite)
+    else if (k === 'login') openLogin();
+    else if (k === 'mode') { const L = document.documentElement.dataset.mode !== 'light'; SD.setMode(L ? 'light' : 'dark'); b.querySelector('.pm-sw').classList.toggle('on', !L); b.setAttribute('aria-checked', String(!L)); }
+    else if (k === 'settings') { closePm(); SD.toast('Settings are coming soon'); }
+    else if (k === 'import') { closePm(); openImport(); }
+    else if (k === 'import-soon') SD.toast('Importing from ' + b.dataset.src + ' is coming soon');
+    else if (k === 'logout') { SD.setLoggedIn(false); SD.toast('Logged out'); }
+    else if (k === 'login-as') { if (b.dataset.auth === 'Eric') seedEric(); SD.setLoggedIn(true); closeLayer(); SD.toast(b.dataset.auth === 'Eric' ? 'Logged in as Eric (developer)' : 'Logged in with ' + b.dataset.auth + ' (mock)'); }
+    else if (k === 'activity') { if (SD.openDms) SD.openDms(); else openActivity(); }   // 12-09: Recent activity lives inside Messages (dms.js)
     else if (k === 'toggle') SD.player.toggle();
     else if (k === 'next') SD.player.next();
     else if (k === 'prev') SD.player.prev();
     else if (k === 'mute') SD.player.toggleMute();
     else if (k === 'np-open') { const t = SD.player.current(); if (t && t.key) location.hash = '#/album/' + encodeURIComponent(t.key); }
     else if (k === 'close') closeLayer();
-    else if (k === 'signup') { const au = b.dataset.auth; SD.toast(au ? (au === 'email' ? 'Email sign-up' : 'Continue with ' + au) + ' is coming soon' : 'Accounts are coming soon'); }
+    else if (k === 'signup') { const au = b.dataset.auth; SD.setLoggedIn(true); SD.toast(au ? 'Signed up with ' + (au === 'email' ? 'Email' : au) + ' (mock)' : 'Signed up (mock)'); }
     else if (k === 'dl-soon') SD.toast('The app is coming soon');   // the home deck's Sign up (no accounts yet)
   });
+
+  /* ── account (12-09, MOCK — no real accounts) ──────────────────────────────
+     Logged out by default: html.sd-out hides Recent activity + the avatar and shows
+     one merged "Log in" pill in their place. Review asks you to log in. Any of the
+     Log in choices (or the home deck's quick sign-up) just flips sdweb:in = 1.
+     Marketing menu → Account → "Logged in" switches it back and forth for demos. */
+  const AUTH_ICO = {
+    Google: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#EA4335" d="M12 10.2v3.9h5.5c-.2 1.3-1.6 3.9-5.5 3.9-3.3 0-6-2.7-6-6.1s2.7-6.1 6-6.1c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.8 3.2 14.6 2.2 12 2.2 6.6 2.2 2.2 6.6 2.2 12s4.4 9.8 9.8 9.8c5.7 0 9.4-4 9.4-9.6 0-.6-.1-1.1-.2-1.6H12z"/></svg>',
+    Apple: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16.4 12.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.4-.9-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.7 1.3 10.2.8 1.2 1.8 2.6 3.1 2.6 1.2-.1 1.7-.8 3.2-.8s1.9.8 3.2.8c1.3 0 2.2-1.2 3-2.4.9-1.4 1.3-2.7 1.3-2.8 0 0-2.6-1-2.6-4.3zM14 5c.7-.8 1.1-1.9 1-3-1 0-2.1.7-2.8 1.5-.6.7-1.2 1.8-1 2.9 1 .1 2.1-.6 2.8-1.4z"/></svg>',
+    Spotify: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#1DB954"/><path fill="none" style="stroke:#111" stroke-width="1.7" stroke-linecap="round" d="M7 9.2c3.4-1 7.2-.7 10.2 1M7.6 12.3c2.8-.8 6-.5 8.5.9M8.2 15.2c2.2-.6 4.6-.4 6.6.7"/></svg>',
+    Email: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m4 7 8 6 8-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>'
+  };
+  SD.loggedIn = () => !document.documentElement.classList.contains('sd-out');
+  SD.setLoggedIn = function (v) {
+    document.documentElement.classList.toggle('sd-out', !v);
+    try { localStorage.setItem('sdweb:in', v ? '1' : '0'); } catch (e) {}
+    hideNeed(); closePm();
+    document.querySelectorAll('[data-acct]').forEach(t => t.classList.toggle('on', !!v));
+    if (!v && /^#\/profile/.test(location.hash)) location.hash = '#/';
+  };
+  function openLogin(why) {
+    hideNeed();
+    const opt = n => `<button type="button" class="li-au li-au--${n.toLowerCase()}" data-act="login-as" data-auth="${n}">${AUTH_ICO[n]}<span>Continue with ${n}</span></button>`;
+    openLayer(`
+      <div class="dlg li" role="dialog" aria-label="Log in">
+        <button type="button" class="dlg-x" data-act="close" aria-label="Close">${ICO.x}</button>
+        <h2>${esc(why || 'Log in to Spindeck')}</h2>
+        <p>Rate albums, write reviews and see what your friends are spinning.</p>
+        <div class="li-list">${['Google', 'Apple', 'Spotify', 'Email'].map(opt).join('')}</div>
+        <div class="li-dev"><span>Developer</span><button type="button" class="li-eric" data-act="login-as" data-auth="Eric"><img src="images/rp-07.jpg" alt=""><span>Log in as Eric</span></button></div>
+        <div class="li-ft">Prototype — no real accounts; this only switches the site to logged in.</div>
+      </div>`, 'layer--center');
+  }
+  // Review while logged out: a little callout under the Review button
+  const need = document.getElementById('tbNeed');
+  let needT = 0;
+  function hideNeed() { if (!need) return; clearTimeout(needT); need.classList.remove('on'); needT = setTimeout(() => { need.hidden = true; }, 180); }
+  function needReview(btn) {
+    if (!need) { openLogin('You must log in to review'); return; }
+    if (!need.hidden && need.classList.contains('on')) { hideNeed(); return; }
+    clearTimeout(needT);
+    need.hidden = false;
+    const box = need.parentNode.getBoundingClientRect(), r = btn.getBoundingClientRect();
+    need.style.setProperty('--ax', Math.max(18, box.right - (r.left + r.width / 2)) + 'px');   // arrow points at the button
+    requestAnimationFrame(() => need.classList.add('on'));
+    needT = setTimeout(hideNeed, 4000);
+  }
+  document.addEventListener('click', e => { if (need && !need.hidden && !e.target.closest('.tb-need, .tb-write')) hideNeed(); });
+  addEventListener('hashchange', hideNeed);
+  // the demo switch, at the bottom of the Marketing menu (themes.js + rain.js build it after this file)
+  setTimeout(() => {
+    const menu = document.querySelector('.mkb-menu');
+    if (!menu) return;
+    menu.insertAdjacentHTML('beforeend', `<div class="mkb-sep"></div><div class="mkb-h">Account</div>
+      <button type="button" class="mkb-tog${SD.loggedIn() ? ' on' : ''}" data-acct><span class="mkb-t"><b>Logged in</b><span>mock — no real accounts</span></span><span class="mkb-sw-t" aria-hidden="true"></span></button>`);
+    menu.querySelector('[data-acct]').addEventListener('click', e => { e.stopPropagation(); SD.setLoggedIn(!SD.loggedIn()); });
+  }, 0);
+
+  /* ── the avatar menu (12-09, Eric: "the profile button shouldn't go straight to the profile —
+     a dropdown with your favorites, listened, listen later and reviews, your profile numbers and
+     review score, and the interactions on your reviews in total as a sort of currency") ───── */
+  const me = document.querySelector('.tb-me');
+  let pm = null;
+  function closePm() { if (!pm) return; const el = pm; pm = null; el.classList.remove('on'); me && me.setAttribute('aria-expanded', 'false'); setTimeout(() => el.remove(), 180); }
+  function openPm() {
+    const marks = SD.allMarks().sort((x, y) => y.at - x.at);
+    const al = m => SD.album(m.key);
+    const pick = f => marks.filter(f).map(al).filter(Boolean);
+    const favs = pick(m => m.fav), listened = pick(m => m.listened || m.rating), later = pick(m => m.later);
+    const revs = marks.filter(m => m.rating || m.text), rated = marks.filter(m => m.rating);
+    const avg = rated.length ? rated.reduce((t, m) => t + m.rating, 0) / rated.length : 0;
+    let likes = 0, cmts = 0;
+    revs.forEach(m => { const e = SD.myEngage(m.key); likes += e.likes; cmts += e.comments; });
+    const n = x => x.toLocaleString('en-US');
+    const covers = list => list.slice(0, 3).map(a => `<img src="${esc(a.image)}" alt="">`).join('');
+    const row = (href, ico, label, count, list) => `<a class="pm-row" href="${href}"><span class="pm-ri">${ico}</span><span class="pm-rl">${label}</span><span class="pm-rc">${covers(list)}</span><b class="pm-rn">${n(count)}</b></a>`;
+    const who = SD.who || 'you';
+    const light = document.documentElement.dataset.mode === 'light';
+    const PI = {
+      imp: '<svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>',
+      gear: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
+      moon: '<svg viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>',
+      help: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9.2 9.3a2.9 2.9 0 0 1 5.6 1c0 1.9-2.8 2.6-2.8 2.6"/><path d="M12 17h.01"/></svg>'
+    };
+    const el = document.createElement('div');
+    el.className = 'pm';
+    el.setAttribute('role', 'menu');
+    el.innerHTML = `
+      <a class="pm-hd" href="#/profile" title="View profile"><img src="images/rp-07.jpg" alt=""><span><b>${esc(who)}</b>
+        <i class="pm-int" title="${n(likes)} likes + ${n(cmts)} comments on your reviews"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" style="fill:var(--gold);stroke:none"/><circle cx="20" cy="20" r="4.5" style="fill:var(--panel);stroke:none"/></svg>${n(likes + cmts)} interactions</i></span>${ICO.arrow}</a>
+      <nav class="pm-list">
+        ${row('#/profile/favorites', ICO.heart, 'Favorites', favs.length, favs)}
+        ${row('#/profile/listened', ICO.ear, 'Listened', listened.length, listened)}
+        ${row('#/profile/later', ICO.clock, 'Listen later', later.length, later)}
+        ${row('#/reviews/yours', ICO.pen, 'Your reviews', revs.length, revs.map(al).filter(Boolean))}
+      </nav>
+      <div class="pm-list">
+        <button type="button" class="pm-row" data-act="import"><span class="pm-ri">${PI.imp}</span><span class="pm-rl">Import music</span></button>
+        <button type="button" class="pm-row" data-act="settings"><span class="pm-ri">${PI.gear}</span><span class="pm-rl">Settings</span></button>
+        <button type="button" class="pm-row" data-act="mode" role="switch" aria-checked="${!light}"><span class="pm-ri">${PI.moon}</span><span class="pm-rl">Dark mode</span><i class="pm-sw${light ? '' : ' on'}" aria-hidden="true"></i></button>
+        <a class="pm-row" href="#/contact"><span class="pm-ri">${PI.help}</span><span class="pm-rl">Contact support</span></a>
+      </div>
+      <button type="button" class="pm-out" data-act="logout">Log out</button>`;
+    me.parentNode.appendChild(el);
+    pm = el;
+    me.setAttribute('aria-expanded', 'true');
+    requestAnimationFrame(() => el.classList.add('on'));
+  }
+  if (me) {
+    me.setAttribute('aria-haspopup', 'true');
+    me.addEventListener('click', e => { e.preventDefault(); if (pm) closePm(); else openPm(); });
+  }
+  document.addEventListener('click', e => { if (pm && !e.target.closest('.pm, .tb-me')) closePm(); if (pm && e.target.closest('.pm a')) closePm(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closePm(); });
+  addEventListener('hashchange', closePm);
+
+  // Dark / light (12-09, first pass: the palette vars flip; marketing themes keep their own colours)
+  SD.setMode = function (m) {
+    if (m === 'light') document.documentElement.dataset.mode = 'light'; else delete document.documentElement.dataset.mode;
+    try { localStorage.setItem('sdweb:mode', m); } catch (e) {}
+  };
+  // Import music — bring a library / ratings over from another app (mock: each source toasts "coming soon")
+  function openImport() {
+    const src = (n, ico, sub) => `<button type="button" class="li-au li-au--imp" data-act="import-soon" data-src="${n}">${ico || ''}<span>${n}</span><small>${sub}</small></button>`;
+    openLayer(`
+      <div class="dlg li" role="dialog" aria-label="Import music">
+        <button type="button" class="dlg-x" data-act="close" aria-label="Close">${ICO.x}</button>
+        <h2>Import your music</h2>
+        <p>Bring your library, likes and ratings over from another app.</p>
+        <div class="li-list">
+          ${src('Spotify', AUTH_ICO.Spotify, 'Liked songs, saved albums')}
+          ${src('Apple Music', AUTH_ICO.Apple, 'Library, loved songs')}
+          ${src('Last.fm', '', 'Your scrobbles')}
+          ${src('A CSV file', '', 'Ratings from RYM, Letterboxd-style exports')}
+        </div>
+      </div>`, 'layer--center');
+  }
+
+  /* "Log in as Eric" (developer): if this browser has (almost) no marks yet, fill in a demo account —
+     ~36 albums off the shelf: listened, rated, ~14 written reviews, favourites, a listen-later pile. */
+  function seedEric() {
+    SD.who = 'Eric';
+    if (SD.allMarks().length >= 5) return;
+    const TXT = ['Front to back without skipping once. The production still sounds ahead of its time.',
+      'Took me three listens to get it and now I can’t stop. The back half is where it really opens up.',
+      'A couple of filler tracks, but the highs are some of the best things they’ve done.',
+      'Perfect late-night album. Headphones, lights off, the whole thing.',
+      'I wanted to love it more than I did. Great sound, but it never quite lands an emotional punch.',
+      'The sequencing on this is unreal — every transition feels planned.',
+      'Comfort album. I’ve had this on repeat every winter for years.',
+      'Gorgeous textures, and the closer is one of my favourite songs ever.'];
+    const shelf = SD.archive.slice().sort((x, y) => SD.hash(x.key, 'eric') - SD.hash(y.key, 'eric')).slice(0, 44);
+    shelf.forEach((a, i) => {
+      if (i >= 36) { SD.setMark(a, { later: true }); return; }
+      const h = SD.hash(a.key, 'eric-r');
+      const rating = i < 30 ? Math.max(2, Math.min(5, 2.5 + (h % 6) * 0.5)) : 0;
+      SD.setMark(a, { listened: true, rating, text: i < 14 ? TXT[h % TXT.length] : '', fav: i % 5 === 0 && rating >= 4, later: false });
+    });
+  }
 
   /* ── layer (dialogs + the activity panel) ──────────────────────────────── */
   function openLayer(html, cls) {
@@ -76,6 +242,7 @@
     layer.hidden = false;
     requestAnimationFrame(() => layer.classList.add('open'));
   }
+  SD.openLayer = (h, c) => openLayer(h, c); SD.closeLayer = () => closeLayer();
   function closeLayer() {
     if (layer.hidden) return;
     layer.classList.remove('open');
@@ -151,52 +318,202 @@
     if (e.key === '/' && !/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) { e.preventDefault(); input.focus(); input.select(); }
   });
 
-  /* ── write a review (the app's log sheet, as a dialog) ─────────────────── */
+  /* ── write a review — THE APP'S LOG SHEET, on desktop (12-09 round 3, Eric: "the vinyl cd review system for
+     the website and mobile should be the same … song reference and lyric reference is required … fav / listened /
+     listen later shouldn't be checkboxes, they should be over the review box"). Ported from csharpdeveloper's
+     ensureLogSheet / openLogSheet:
+       · THE VINYL CONTROL: a TAP cycles the record it lands on, empty → half → full → empty (reads that disc's own
+         state, so only disc 1 clears the score); a press that travels past TAP_SLOP becomes a SLIDE that reads
+         halves off the pointer (left half of a record = the half); sliding off the left clears; the number above
+         follows live; ←/→ by a half, Home/End, Delete. Same gesture on every song row.
+       · Listened · Listen later · Favorite = the app's toggle row (icon + word, coloured when on), above the box.
+       · REFERENCE LYRICS / REFERENCE A SONG over the box: the album's Deezer tracklist as chips; in lyrics mode a
+         chip loads that song's lines (LRCLIB) and a tapped line goes in as “line” between two U+2063; in song mode
+         a chip goes in as its title between two U+2062. A backdrop behind the see-through textarea paints them
+         (amber lyric / orange-red song), the same markers SD.lyricHl colours everywhere reviews render.
+       · SONGS (optional): every track with a heart (song favourite) and its own discs; only rated songs are kept
+         (mark.songs = { title: rating }).
+     Your marks: SD.setMark(a, { rating, text, listened, later, fav, songs }). */
+  const LOG_ICO = {
+    ear: '<svg viewBox="0 0 24 24"><path d="M6 15V11a6 6 0 0 1 12 0v4"/><rect x="3.5" y="14" width="4" height="6" rx="1.5"/><rect x="16.5" y="14" width="4" height="6" rx="1.5"/></svg>',
+    clock: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+    heart: '<svg viewBox="0 0 24 24"><path d="M12 20.5s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.7c0 5.6-7.5 10.2-7.5 10.2z"/></svg>',
+    note: '<svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>',
+    quote: '<svg viewBox="0 0 24 24"><path d="M7 7h4v4c0 3-1.5 5-4 6M14 7h4v4c0 3-1.5 5-4 6"/></svg>',
+    trash: '<svg viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 13h10l1-13"/><path d="M9 7V4h6v3"/></svg>'
+  };
+  const TAP_SLOP = 6;
+  const tapValue = (n, cur) => (cur >= n ? n - 1 : cur === n - 0.5 ? n : n - 0.5);
+  const discsHtml = (v, cls) => `<span class="discs lg-track ${cls || ''}" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="5" aria-valuenow="${v}">${[1, 2, 3, 4, 5].map(i => `<i class="disc ${v >= i ? 'full' : v >= i - 0.5 ? 'half' : 'off'}"></i>`).join('')}</span>`;
+  const paintDiscs = (tr, v) => { tr.querySelectorAll('.disc').forEach((d, i) => { d.className = 'disc ' + (v >= i + 1 ? 'full' : v >= i + 0.5 ? 'half' : 'off'); }); tr.setAttribute('aria-valuenow', v); };
+  // the gesture, on one .lg-track: get() → current value, live(v) paints while you act, set(v) commits on release
+  function bindRater(tr, get, live, set) {
+    const at = x => { const r = tr.getBoundingClientRect(); return { r, cell: r.width / 5, x: x - r.left }; };
+    const disc = x => { const g = at(x); return Math.max(1, Math.min(5, Math.floor(g.x / g.cell) + 1)); };
+    const slide = x => { const g = at(x); if (g.x < -8) return 0; const i = Math.max(0, Math.min(4, Math.floor(g.x / g.cell))); return Math.min(5, i + ((g.x - i * g.cell) < g.cell / 2 ? 0.5 : 1)); };
+    let down = null;
+    tr.addEventListener('pointerdown', e => {
+      e.preventDefault(); try { tr.setPointerCapture(e.pointerId); } catch (x) {}
+      const v = tapValue(disc(e.clientX), get());
+      down = { x0: e.clientX, last: v, slid: false }; tr.classList.add('is-rating'); live(v);
+    });
+    tr.addEventListener('pointermove', e => {
+      if (!down) return;
+      if (!down.slid && Math.abs(e.clientX - down.x0) < TAP_SLOP) return;
+      down.slid = true; const v = slide(e.clientX);
+      if (v !== down.last) { down.last = v; live(v); }
+    });
+    tr.addEventListener('pointerup', () => { if (!down) return; const v = down.last; down = null; tr.classList.remove('is-rating'); set(v); });
+    tr.addEventListener('pointercancel', () => { if (!down) return; down = null; tr.classList.remove('is-rating'); live(get()); });
+    tr.addEventListener('keydown', e => {
+      const c = get(); let v = null;
+      if (e.key === 'ArrowRight' || e.key === 'ArrowUp') v = Math.min(5, c + 0.5);
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') v = Math.max(0, c - 0.5);
+      if (e.key === 'Home') v = 0.5; if (e.key === 'End') v = 5;
+      if (e.key === 'Delete' || e.key === 'Backspace') v = 0;
+      if (v === null) return; e.preventDefault(); live(v); set(v);
+    });
+  }
+  const LYR_LINES = new Map();   // "artist::title" → lines | Promise
+  function songLines(artist, title) {
+    const k = artist + '::' + title;
+    if (LYR_LINES.has(k)) return Promise.resolve(LYR_LINES.get(k));
+    const p = (SD.lrclib ? SD.lrclib(artist, title) : Promise.resolve(null)).then(l => { LYR_LINES.set(k, l || []); return l || []; });
+    LYR_LINES.set(k, p); return p;
+  }
   SD.openWrite = function (a) {
-    if (!a) { openPicker(); return; }
+    if (!a) { openPicker(); lockWrite(); return; }
     const m = SD.mark(a.key);
-    let rating = m.rating || 0;
+    const S = { rating: m.rating || 0, text: m.text || '', listened: m.listened != null ? !!m.listened : !m.at, later: !!m.later, fav: !!m.fav, songs: Object.assign({}, m.songs || {}) };
+    const posted = !!(m.rating || m.text);
+    const num = v => v ? SD.num(v) : '0.0';
     openLayer(`
-      <div class="dlg wr" role="dialog" aria-label="Review ${esc(a.album)}">
+      <div class="dlg wr lg" role="dialog" aria-label="Review ${esc(a.album)}">
         <button type="button" class="dlg-x" data-act="close" aria-label="Close">${ICO.x}</button>
         <div class="wr-rec"><img src="${esc(a.image)}" alt=""><div><b>${esc(a.album)}</b><span>${esc(a.artist)}${a.year ? ' · ' + a.year : ''}</span></div></div>
-        <div class="wr-rate">
-          <div class="wr-big">${rating ? SD.num(rating) : '—'}</div>
-          ${SD.discs(rating, { rate: a.key, cls: 'is-mine discs--xl' })}
-          <div class="wr-hint">Left half of a disc = half a point</div>
+        <div class="lg-rate">
+          <div class="lg-num${S.rating ? '' : ' is-blank'}">${num(S.rating)}</div>
+          ${discsHtml(S.rating, 'is-mine lg-main')}
+          <div class="wr-hint">Tap a record: half → full → empty · drag across to slide</div>
         </div>
-        <textarea class="wr-text" placeholder="What did you think? (optional)" maxlength="4000">${esc(m.text || '')}</textarea>
-        <div class="wr-flags">
-          <label><input type="checkbox" name="listened" ${m.listened || !m.at ? 'checked' : ''}> ${ICO.ear} Listened</label>
-          <label><input type="checkbox" name="fav" ${m.fav ? 'checked' : ''}> ${ICO.heart} Like</label>
-          <label><input type="checkbox" name="later" ${m.later ? 'checked' : ''}> ${ICO.clock} Listen later</label>
+        <div class="lg-opts">
+          <button type="button" class="lg-opt lg-opt--listened${S.listened ? ' on' : ''}" data-k="listened">${LOG_ICO.ear}<span>Listened</span></button>
+          <button type="button" class="lg-opt lg-opt--later${S.later ? ' on' : ''}" data-k="later">${LOG_ICO.clock}<span>Listen later</span></button>
+          <button type="button" class="lg-opt lg-opt--fav${S.fav ? ' on' : ''}" data-k="fav">${LOG_ICO.heart}<span>Favorite</span></button>
         </div>
+        <div class="lg-refs">
+          <button type="button" class="lg-ref" data-ref="lyric">${LOG_ICO.quote}<span>Reference lyrics</span></button>
+          <button type="button" class="lg-ref" data-ref="song">${LOG_ICO.note}<span>Reference a song</span></button>
+        </div>
+        <div class="lg-panel" hidden>
+          <div class="lg-p-hd"></div>
+          <div class="lg-chips"></div>
+          <div class="lg-lines"></div>
+        </div>
+        <div class="lg-box"><div class="lg-hl" aria-hidden="true"></div><textarea class="wr-text lg-text" placeholder="Write a review…" maxlength="6000">${esc(S.text)}</textarea></div>
+        <div class="lg-songs"><div class="lg-songs-hd">Songs <span>optional · only rated songs get logged</span></div><div class="lg-songs-list"><div class="lg-msg">Loading the tracklist…</div></div></div>
         <div class="wr-ft">
-          ${m.rating || m.text ? '<button type="button" class="btn btn-ghost" data-wr="delete">Delete review</button>' : '<span></span>'}
-          <button type="button" class="btn btn-play" data-wr="save" ${rating ? '' : 'disabled'}>Save</button>
+          ${posted ? `<button type="button" class="btn btn-ghost lg-del" data-wr="delete" title="Delete review">${LOG_ICO.trash}<span>Delete</span></button>` : '<span></span>'}
+          <button type="button" class="btn btn-play" data-wr="save">Post review</button>
         </div>
       </div>`, 'layer--center');
-    const dlg = layer.querySelector('.wr');
-    const paint = () => {
-      dlg.querySelector('.wr-big').innerHTML = rating ? SD.num(rating) : '—';
-      dlg.querySelector('.discs').outerHTML = SD.discs(rating, { rate: a.key, cls: 'is-mine discs--xl' });
-      dlg.querySelector('[data-wr="save"]').disabled = !rating && !dlg.querySelector('.wr-text').value.trim();
+    const dlg = layer.querySelector('.lg');
+    const ta = dlg.querySelector('.lg-text'), hl = dlg.querySelector('.lg-hl'), panel = dlg.querySelector('.lg-panel');
+    // the textarea's twin underneath: the same words, references coloured
+    const paintHl = () => { hl.innerHTML = SD.lyricHl(esc(ta.value)) + '\n'; hl.scrollTop = ta.scrollTop; };
+    ta.addEventListener('input', () => { S.text = ta.value; paintHl(); });
+    ta.addEventListener('scroll', () => { hl.scrollTop = ta.scrollTop; });
+    paintHl();
+    // the album rating
+    const main = dlg.querySelector('.lg-main'), big = dlg.querySelector('.lg-num');
+    const liveMain = v => { paintDiscs(main, v); big.innerHTML = num(v); big.classList.toggle('is-blank', !v); };
+    bindRater(main, () => S.rating, liveMain, v => { S.rating = v; liveMain(v); if (v && !S.listened) { S.listened = true; dlg.querySelector('[data-k="listened"]').classList.add('on'); } });
+    // toggles
+    dlg.querySelector('.lg-opts').addEventListener('click', e => {
+      const b = e.target.closest('.lg-opt'); if (!b) return;
+      S[b.dataset.k] = !S[b.dataset.k]; b.classList.toggle('on', S[b.dataset.k]);
+    });
+    // references
+    let mode = '', tracks = null, pick = -1;
+    const insert = s => {
+      const p0 = ta.selectionStart != null && document.activeElement === ta ? ta.selectionStart : ta.value.length, p1 = document.activeElement === ta ? ta.selectionEnd : p0;
+      const before = ta.value.slice(0, p0), pad = before && !/\s$/.test(before) ? ' ' : '';
+      ta.value = before + pad + s + ' ' + ta.value.slice(p1);
+      const at = (before + pad + s + ' ').length; ta.focus(); ta.setSelectionRange(at, at);
+      S.text = ta.value; paintHl();
     };
+    const paintPanel = () => {
+      const hd = panel.querySelector('.lg-p-hd'), chips = panel.querySelector('.lg-chips'), lines = panel.querySelector('.lg-lines');
+      hd.innerHTML = mode === 'song' ? `<b>Pick a song</b><span>it goes in highlighted</span>` : `<b>Pick a song, then a line</b><span>Lyrics from LRCLIB</span>`;
+      if (!tracks) { chips.innerHTML = '<div class="lg-msg">Finding the tracklist…</div>'; lines.innerHTML = ''; return; }
+      if (!tracks.length) { chips.innerHTML = '<div class="lg-msg">No tracklist found for this one.</div>'; lines.innerHTML = ''; return; }
+      chips.innerHTML = tracks.map((t, i) => `<button type="button" class="lg-chip${mode === 'lyric' && i === pick ? ' on' : ''}" data-i="${i}">${esc(t.title)}</button>`).join('');
+      if (mode !== 'lyric') { lines.innerHTML = ''; return; }
+      if (pick < 0) { lines.innerHTML = ''; return; }
+      const t = tracks[pick];
+      lines.innerHTML = '<div class="lg-msg">Looking up the lyrics…</div>';
+      songLines(t.artist || a.artist, t.title).then(ls => {
+        if (mode !== 'lyric' || tracks[pick] !== t) return;
+        lines.innerHTML = ls.length ? ls.map(l => `<button type="button" class="lg-line">${esc(l)}</button>`).join('') : '<div class="lg-msg">No lyrics found for this song.</div>';
+      });
+    };
+    dlg.querySelector('.lg-refs').addEventListener('click', e => {
+      const b = e.target.closest('.lg-ref'); if (!b) return;
+      const m2 = b.dataset.ref;
+      mode = mode === m2 ? '' : m2; pick = -1;
+      dlg.querySelectorAll('.lg-ref').forEach(x => x.classList.toggle('on', x.dataset.ref === mode));
+      panel.hidden = !mode;
+      if (mode) paintPanel();
+    });
+    panel.addEventListener('mousedown', e => e.preventDefault());   // keep the caret in the box
+    panel.addEventListener('click', e => {
+      const c = e.target.closest('.lg-chip');
+      if (c) { const t = tracks[+c.dataset.i]; if (mode === 'song') insert('⁢' + t.title + '⁢'); else { pick = +c.dataset.i; paintPanel(); } return; }
+      const l = e.target.closest('.lg-line');
+      if (l) { insert('⁣“' + l.textContent + '”⁣'); l.classList.add('is-used'); }
+    });
+    // songs
+    const list = dlg.querySelector('.lg-songs-list');
+    SD.tracks(a).then(ts => {
+      tracks = (ts || []).slice().sort((x, y) => x.pos - y.pos);
+      if (mode) paintPanel();
+      if (!dlg.isConnected) return;
+      if (!tracks.length) { list.innerHTML = '<div class="lg-msg">No tracklist for this one.</div>'; return; }
+      list.innerHTML = tracks.map((t, i) => {
+        const fk = SD.norm(a.key) + '::' + SD.norm(t.title), r = S.songs[t.title] || 0;
+        return `<div class="lg-song" data-i="${i}"><span class="lg-sn">${t.pos}</span><span class="lg-st">${esc(t.title)}</span>
+          <button type="button" class="lg-sfav${SD.songFavs && Object.keys(SD.songFavs).some(k => SD.songFavs[k].title === t.title && SD.songFavs[k].album === a.album) ? ' on' : ''}" aria-label="Like ${esc(t.title)}">${LOG_ICO.heart}</button>
+          <span class="lg-sv${r ? '' : ' is-blank'}">${r ? SD.num(r) : '–'}</span>${discsHtml(r, 'is-mine lg-strack')}</div>`;
+      }).join('');
+      list.querySelectorAll('.lg-song').forEach(row => {
+        const t = tracks[+row.dataset.i], tr = row.querySelector('.lg-strack'), sv = row.querySelector('.lg-sv');
+        const live = v => { paintDiscs(tr, v); sv.innerHTML = v ? SD.num(v) : '–'; sv.classList.toggle('is-blank', !v); };
+        bindRater(tr, () => S.songs[t.title] || 0, live, v => { if (v) S.songs[t.title] = v; else delete S.songs[t.title]; live(v); });
+        row.querySelector('.lg-sfav').addEventListener('click', e => { e.currentTarget.classList.toggle('on', SD.toggleSongFav(a, t)); });
+      });
+    });
+    // post / delete
     dlg.addEventListener('click', e => {
-      const d = e.target.closest('.disc');
-      if (d) { const v = SD.discValue(d, e); rating = rating === v ? 0 : v; paint(); return; }
-      const b = e.target.closest('[data-wr]');
-      if (!b) return;
-      if (b.dataset.wr === 'delete') { SD.setMark(a, { rating: 0, text: '' }); closeLayer(); SD.toast('Review deleted'); route(); return; }
-      const f = n => dlg.querySelector(`[name="${n}"]`).checked;
-      SD.setMark(a, { rating, text: dlg.querySelector('.wr-text').value.trim(), listened: f('listened'), fav: f('fav'), later: f('later') });
+      const b = e.target.closest('[data-wr]'); if (!b) return;
+      if (b.dataset.wr === 'delete') { SD.setMark(a, { rating: 0, text: '', songs: {} }); closeLayer(); SD.toast('Review deleted'); route(); return; }
+      SD.setMark(a, { rating: S.rating, text: ta.value.trim(), listened: S.listened, fav: S.fav, later: S.later, songs: S.songs });
       closeLayer();
-      SD.toast('Review saved');
+      SD.toast(S.rating || ta.value.trim() ? 'Review posted' : 'Saved');
       if (document.body.dataset.page !== 'discover') route();
     });
-    dlg.querySelector('.wr-text').addEventListener('input', paint);
-    setTimeout(() => dlg.querySelector('.wr-text').focus(), 60);
+    if (!lockWrite()) setTimeout(() => ta.focus(), 60);
   };
+
+  // 12-09 (Eric: "the you must log in to review — over the review popup that usually comes out"): logged out,
+  // the review popup opens as usual but LOCKED — its contents dimmed + blurred under a "You must log in to
+  // review" card with a Log in button (→ the Log in dialog). Returns true when it locked.
+  function lockWrite() {
+    if (SD.loggedIn()) return false;
+    const d = layer.querySelector('.dlg'); if (!d) return false;
+    d.classList.add('is-locked');
+    d.insertAdjacentHTML('beforeend', `<div class="wr-lock"><div class="wr-lock-in"><b>You must log in to review</b><p>Log in to rate albums, write reviews and keep your lists.</p><button type="button" class="btn btn-play" data-act="login">Log in</button></div></div>`);
+    return true;
+  }
   // No album yet: pick one (the + in the app's nav opens search in review mode).
   function openPicker() {
     openLayer(`
@@ -228,7 +545,7 @@
       }), 260);
     });
     out.addEventListener('click', e => { const b = e.target.closest('[data-pick]'); if (b) SD.openWrite(found[+b.dataset.pick]); });
-    setTimeout(() => q.focus(), 60);
+    setTimeout(() => { if (SD.loggedIn()) q.focus(); }, 60);
   }
 
   /* ── share: a link to the album (or the review) ────────────────────────── */
@@ -265,7 +582,6 @@
     SD.save('act-seen', acts.length);
     document.getElementById('actDot').hidden = true;
   }
-  document.getElementById('actDot').hidden = SD.load('act-seen', 0) >= (window.FRIEND_ACTIVITY || []).length;
 
   /* ── go ────────────────────────────────────────────────────────────────── */
   route();

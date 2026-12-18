@@ -66,9 +66,46 @@
           <a class="bv-art" href="${SD.albumHref(a)}"><img src="${esc(a.image)}" alt="" loading="lazy">
             <button type="button" class="bv-play" data-playalbum="${esc(a.key)}" aria-label="Preview ${esc(a.album)}">${ICO.play}</button></a>
           ${r.rating ? `<div class="bv-score">${SD.discs(r.rating)}<b>${SD.num(r.rating)}</b></div>` : ''}
+          <div class="bv-acts">${actBtns(a)}</div>
         </div>
       </article>`;
   };
+  /* 12-15 (Eric): under the vinyls, Rate album (+) then Preview album (▶) — as wide as the vinyl row, the cover's
+     corners. Rate → the review popup; Preview plays the album's Deezer previews right here (the floating player),
+     and a second press pauses / resumes. The ▶ turns ❚❚ while this album plays (sd:player below). */
+  const PLUS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+  const prevOn = key => { const c = SD.player.current(); return !!(c && c.key === key && SD.player.playing); };
+  function actBtns(a) {
+    const on = prevOn(a.key);
+    return `<button type="button" class="bv-act bv-act--rate" data-ratealbum="${esc(a.key)}">${PLUS}<span>Rate album</span></button>
+            <button type="button" class="bv-act bv-act--prev${on ? ' on' : ''}" data-prevalbum="${esc(a.key)}">${on ? ICO.pause : ICO.play}<span>Preview album</span></button>`;
+  }
+  document.addEventListener('click', e => {
+    const rb = e.target.closest('[data-ratealbum]');
+    if (rb) { e.preventDefault(); e.stopPropagation(); const a = SD.album(rb.dataset.ratealbum); if (a) SD.openWrite(a); return; }
+    const pb = e.target.closest('[data-prevalbum]');
+    if (!pb) return;
+    e.preventDefault(); e.stopPropagation();
+    const key = pb.dataset.prevalbum, a = SD.album(key), c = SD.player.current();
+    if (c && c.key === key) { SD.player.toggle(); return; }
+    if (!a) return;
+    SD.player.wake();
+    pb.classList.add('is-loading');
+    SD.tracks(a).then(list => {
+      pb.classList.remove('is-loading');
+      const q = SD.queueFor(a, list || []);
+      if (!q.length) { SD.toast('No preview for this one'); return; }
+      SD.player.playOne(q[0], q, 'home');
+    }).catch(() => { pb.classList.remove('is-loading'); SD.toast('No preview for this one'); });
+  });
+  document.addEventListener('sd:player', () => {
+    document.querySelectorAll('[data-prevalbum]').forEach(b => {
+      const on = prevOn(b.dataset.prevalbum);
+      if (b.classList.contains('on') === on) return;
+      b.classList.toggle('on', on);
+      b.querySelector('svg').outerHTML = on ? ICO.pause : ICO.play;
+    });
+  });
 
   // A card's clicks: the heart likes, "See translation" swaps the words, anywhere else reads it.
   document.addEventListener('click', e => {
@@ -597,7 +634,7 @@
       else list = list.sort(() => SD.rand('recent')() - 0.5).sort((x, y) => ['2h', '5h', '9h', '1d', '2d', '3d', '5d', '1w', '2w', '3w', '1mo', '2mo'].indexOf(x.ago) - ['2h', '5h', '9h', '1d', '2d', '3d', '5d', '1w', '2w', '3w', '1mo', '2mo'].indexOf(y.ago));
     }
     if (bare) list = list.slice(0, 12);   // home: 12, then the footer (Eric 12-07: "too many reviews on the homepage")
-    if (bare) view.querySelector('.rv-stack').insertAdjacentHTML('beforebegin', homeBar());
+    if (bare) view.querySelector('.rv-stack').insertAdjacentHTML('beforebegin', quickCard() + homeBar());   // 12-15: the quick review over the filters
     const stack = view.querySelector('.rv-stack');
     stack.innerHTML = list.length ? list.map(r => SD.bigReview(r)).join('')
       : `<div class="empty-big"><p>You haven't reviewed anything yet.</p><button type="button" class="btn btn-play" data-act="write">${ICO.pen}<span>Write your first review</span></button></div>`;
@@ -626,7 +663,7 @@
   function revealFeed(stack, view) {
     fadeImgs(stack);
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const top = view ? [view.querySelector('.dk-host'), view.querySelector('.hf')].filter(Boolean) : [];
+    const top = view ? [view.querySelector('.dk-host'), view.querySelector('.bvq'), view.querySelector('.hf')].filter(Boolean) : [];
     const cards = [...stack.querySelectorAll('.bv')];
     top.concat(cards).forEach(el => { el.classList.remove('ld-in'); el.classList.add('ld-wait'); });
     const gen = stack._ld = (stack._ld || 0) + 1, live = () => stack._ld === gen && stack.isConnected;
@@ -714,7 +751,21 @@
     });
     return homePool || SD.archive;
   }
+  // 12-15 (Eric): a Friends pill next to Popular — the feed becomes what friends wrote (FRIEND_ACTIVITY), in the chosen sort
+  function friendFeed() {
+    const out = [], seen = new Set();
+    (window.FRIEND_ACTIVITY || []).forEach(f => {
+      const a = SD.archive.find(x => SD.norm(x.album) === SD.norm(f.album) && SD.norm(x.artist) === SD.norm(f.artist));
+      if (!a || seen.has(a.key + f.user)) return;
+      const r = SD.reviewsFor(a).find(x => x.name === f.user); if (r) { seen.add(a.key + f.user); out.push(r); }
+    });
+    const by = { popular: (x, y) => y.likes - x.likes, new: (x, y) => agoH(x.ago) - agoH(y.ago),
+      controversial: (x, y) => Math.abs((y.rating || 0) - (y.album.rating || 0)) - Math.abs((x.rating || 0) - (x.album.rating || 0)) }[HOME.sort];
+    const lim = (DATES.find(d => d[0] === HOME.date) || DATES[3])[2];
+    return out.filter(r => (!HOME.genre || SD.inGenre(r.album, HOME.genre)) && agoH(r.ago) <= lim).sort(by);
+  }
   function homeList() {
+    if (HOME.friends) return friendFeed();
     const lim = (DATES.find(d => d[0] === HOME.date) || DATES[3])[2];
     let pool = [];
     homeAlbums().forEach(a => { if (HOME.genre && !SD.inGenre(a, HOME.genre)) return; SD.reviewsFor(a).forEach(r => { if ((r.text || '').length >= 40 && agoH(r.ago) <= lim) pool.push(r); }); });
@@ -745,24 +796,84 @@
     }
     return out;
   }
+  /* ── QUICK REVIEW SEARCH (12-15: first a whole blank review card; then Eric: "get rid of everything but that search
+     bar"). One search box between the home deck and the filter row: shelf + home pool instantly, Deezer after 260ms,
+     ↑↓ Enter Esc; picking an album opens the review popup for it (SD.openWrite — locked when logged out). */
+  const QR = { found: [], sel: 0, tok: 0, tm: 0 };
+  const QR_SRCH = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
+  function quickCard() {
+    return `<div class="bvq"><div class="bvq-bg" aria-hidden="true"></div><div class="bvq-find">${QR_SRCH}<input class="bvq-q" type="search" placeholder="Search for an album to review…" autocomplete="off">
+        <div class="bvq-list" hidden></div></div></div>`;
+  }
+  function qrPaint(box, list) {
+    QR.found = list; QR.sel = 0;
+    const out = box.querySelector('.bvq-list');
+    out.innerHTML = list.map((a, i) => `<button type="button" class="sr-row${i === 0 ? ' sel' : ''}" data-qpick="${i}"><img src="${esc(a.image)}" alt=""><span><b>${esc(a.album)}</b><i>${esc(a.artist)}${a.year ? ' · ' + a.year : ''}</i></span></button>`).join('') || '<div class="sr-empty">Nothing yet…</div>';
+    out.hidden = false;
+  }
+  function qrSearch(box, s) {
+    const n = SD.norm(s);
+    if (!s) { box.querySelector('.bvq-list').hidden = true; return; }
+    // 12-15 (Eric: "the search is showing my preference"): NOT the shelf (SD.archive = Eric's own albums) — instant hits come
+    // only from the home pool (Deezer charts / eras), then Deezer's own search fills in
+    const pool = homePool || [], seen0 = new Set();
+    const loc = pool.filter(a => !seen0.has(a.key) && seen0.add(a.key) && SD.norm(a.album + ' ' + a.artist).indexOf(n) >= 0).slice(0, 6);
+    qrPaint(box, loc);
+    clearTimeout(QR.tm);
+    const my = ++QR.tok;
+    QR.tm = setTimeout(() => SD.dz('search/album?limit=8&q=' + encodeURIComponent(s)).then(r => {
+      if (my !== QR.tok || !box.isConnected) return;
+      const seen = new Set(loc.map(a => a.key));
+      qrPaint(box, loc.concat(((r && r.data) || []).filter(x => x.artist).map(x => SD.fromDz(x)).filter(a => !seen.has(a.key))).slice(0, 8));
+    }).catch(() => {}), 260);
+  }
+  function qrPick(box, a) {
+    if (!a) return;
+    const q = box.querySelector('.bvq-q'); q.value = ''; q.blur();
+    box.querySelector('.bvq-list').hidden = true; QR.tok++;
+    SD.openWrite(a);
+  }
+  document.addEventListener('input', e => { const q = e.target.closest('.bvq-q'); if (q) qrSearch(q.closest('.bvq'), q.value.trim()); });
+  document.addEventListener('keydown', e => {
+    const q = e.target.closest && e.target.closest('.bvq-q'); if (!q) return;
+    const box = q.closest('.bvq'), out = box.querySelector('.bvq-list'), rows = [...out.querySelectorAll('[data-qpick]')];
+    if (e.key === 'Escape') { out.hidden = true; return; }
+    if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && rows.length && !out.hidden) {
+      e.preventDefault(); QR.sel = (QR.sel + (e.key === 'ArrowDown' ? 1 : -1) + rows.length) % rows.length;
+      rows.forEach((r, i) => r.classList.toggle('sel', i === QR.sel)); rows[QR.sel].scrollIntoView({ block: 'nearest' }); return;
+    }
+    if (e.key === 'Enter' && !out.hidden) { e.preventDefault(); qrPick(box, QR.found[QR.sel]); }
+  });
+  document.addEventListener('click', e => {
+    const box = e.target.closest('.bvq');
+    document.querySelectorAll('.bvq-list').forEach(l => { if (!box) l.hidden = true; });
+    const pk = box && e.target.closest('[data-qpick]');
+    if (pk) qrPick(box, QR.found[+pk.dataset.qpick]);
+  });
+  document.addEventListener('focusin', e => { const q = e.target.closest && e.target.closest('.bvq-q'); if (q && q.value.trim()) qrSearch(q.closest('.bvq'), q.value.trim()); });
+
   const dd = (kind, label, opts, val) => `<div class="hf-dd" data-hf="${kind}"><button type="button" class="hf-btn${val && kind !== 'sort' ? ' is-set' : ''}" aria-haspopup="true" aria-expanded="false"><span>${esc(label)}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
       <div class="hf-menu" role="menu" hidden>${opts.map(o => `<button type="button" role="menuitemradio" aria-checked="${o[0] === val}" class="${o[0] === val ? 'on' : ''}" data-v="${esc(o[0])}">${esc(o[1])}</button>`).join('')}</div></div>`;
   function homeBar() {
-    const sortL = (SORTS.find(x => x[0] === HOME.sort) || SORTS[0])[1];
     const gL = HOME.genre || 'Genre', dL = HOME.date === 'all' ? 'Recent' : (DATES.find(d => d[0] === HOME.date) || [0, 'Recent'])[1];
-    return `<div class="hf">${dd('sort', sortL, SORTS, HOME.sort)}${dd('genre', gL, [['', 'All genres']].concat(Object.keys(SD.GENRES).map(g => [g, g])), HOME.genre)}
+    // 12-15 (Eric): a Friends toggle next to the sort; all of them plain text now (no pill outlines)
+    // 12-15 round 3 (Eric): no New / Controversial — Popular and Friends are two plain tabs (the white one is on)
+    const tab = (id, l, on) => `<button type="button" class="hf-btn hf-tab${on ? ' is-on' : ''}" data-hftab="${id}" aria-pressed="${on}"><span>${l}</span></button>`;
+    return `<div class="hf">${tab('popular', 'Popular', !HOME.friends)}${tab('friends', 'Friends', !!HOME.friends)}${dd('genre', gL, [['', 'All genres']].concat(Object.keys(SD.GENRES).map(g => [g, g])), HOME.genre)}
       <span class="hf-sp"></span>${dd('date', dL, DATES, HOME.date === 'all' ? '' : HOME.date)}</div>`;
   }
   function repaintHome() {
     const view = document.getElementById('view'), stack = view && view.querySelector('.rv-stack'); if (!stack) return;
     const list = homeList().slice(0, 12);
     view.querySelector('.hf').outerHTML = homeBar();
-    stack.innerHTML = list.length ? list.map(r => SD.bigReview(r)).join('') : '<div class="hf-empty">No long reviews match that — try another genre or a wider date range.</div>';
+    stack.innerHTML = list.length ? list.map(r => SD.bigReview(r)).join('') : `<div class="hf-empty">${HOME.friends ? 'Your friends haven’t reviewed anything yet.' : 'No long reviews match that — try another genre or a wider date range.'}</div>`;
     requestAnimationFrame(() => markMore(stack));
     feedRefs(stack, list);
     revealFeed(stack, null);
   }
   document.addEventListener('click', e => {
+    const tab = e.target.closest('.hf-tab');
+    if (tab) { const f = tab.dataset.hftab === 'friends'; if (f !== !!HOME.friends) { HOME.friends = f; repaintHome(); } return; }
     const btn = e.target.closest('.hf-btn'), opt = e.target.closest('.hf-menu [data-v]');
     document.querySelectorAll('.hf-menu').forEach(m => { if (!btn || m.parentNode !== btn.parentNode) { m.hidden = true; m.parentNode.querySelector('.hf-btn').setAttribute('aria-expanded', 'false'); } });
     if (btn) { const m = btn.parentNode.querySelector('.hf-menu'); m.hidden = !m.hidden; btn.setAttribute('aria-expanded', String(!m.hidden)); return; }

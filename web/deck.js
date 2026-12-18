@@ -17,7 +17,7 @@
 (function () {
   const SD = window.SD, esc = SD.esc, ICO = SD.ICO;
 
-  const H = 260;          // shell height (168 → 210, 12-07: "a bit short"; → 260, 12-09: room for the quick sign-up)
+  const H = 240;          // shell height (168 → 210, 12-07: "a bit short"; → 260, 12-09: room for the quick sign-up; → 240, 12-15: "20px smaller")
   const R = 22;           // shell corner radius = box radius 14 + the 8px margin, so the corners run concentric (round 6)
   const G = 8;            // inset / gap between boxes
   const CDR = 54;         // CD radius
@@ -122,6 +122,8 @@
       + `<button type="button" class="dk-au dk-au--mail" data-act="signup" data-auth="email"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m4 7 8 6 8-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span>Email</span></button>`;
     // 12-09: the shell is filled with the spinning CD's cover, BLURRED (Eric: "use the blurred album image in that custom svg")
     const uid = Math.random().toString(36).slice(2, 8);
+    // 12-15: the homepage search wears the same blurred cover (pages.js .bvq-bg reads --dk-cover)
+    if (a && a.image) document.documentElement.style.setProperty('--dk-cover', 'url("' + String(a.image).replace(/["\\]/g, '') + '")');
     host.innerHTML = `
       <div class="dk" style="--dk-h:${H}px">
         <svg class="dk-svg" aria-hidden="true">
@@ -169,7 +171,7 @@
       svg.querySelector('.dk-shell').setAttribute('d', L.shell);
       svg.querySelector('.dk-clip').setAttribute('d', L.shell);
       svg.querySelector('.dk-dim').setAttribute('d', `M0 0H${W}V${H}H0Z`);
-      Object.entries({ x: -W * 0.1, y: -H * 0.8, width: W * 1.2, height: H * 2.6 }).forEach(([k, v]) => svg.querySelector('.dk-blur').setAttribute(k, v));
+      Object.entries({ x: -W * 0.3, y: -H * 0.8, width: W * 1.6, height: H * 2.6 })   /* 12-16: 1.2 → 1.6 wide, room for the drift (desk.css dkDrift) */.forEach(([k, v]) => svg.querySelector('.dk-blur').setAttribute(k, v));
       Object.entries(L.boxes).forEach(([k, b]) => place(dk.querySelector(`[data-k="${k}"]`), b));
       Object.assign(dk.querySelector('.dk-cd').style, { left: (L.cd.cx - CDR) + 'px', top: (L.cd.cy - CDR) + 'px', width: CDR * 2 + 'px', height: CDR * 2 + 'px' });
     }

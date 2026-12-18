@@ -1,0 +1,143 @@
+{
+ "version": "mxt0eoob",
+ "files": [
+  {
+   "url": "baked/lightmap.png",
+   "kind": "lightmap",
+   "bytes": 3687361
+  },
+  {
+   "url": "baked/lightdir.png",
+   "kind": "lightdir",
+   "bytes": 1449488
+  },
+  {
+   "url": "baked/probes.bin",
+   "kind": "probes",
+   "bytes": 171360,
+   "dim": [
+    21,
+    5,
+    17
+   ],
+   "min": [
+    -4.6,
+    0.3,
+    -3.1
+   ],
+   "max": [
+    7.6,
+    3,
+    7.14
+   ]
+  },
+  {
+   "url": "tex/0_albedo.webp",
+   "kind": "albedo",
+   "layer": 0,
+   "bytes": 101222
+  },
+  {
+   "url": "tex/0_nr.webp",
+   "kind": "nr",
+   "layer": 0,
+   "bytes": 136174
+  },
+  {
+   "url": "tex/1_albedo.webp",
+   "kind": "albedo",
+   "layer": 1,
+   "bytes": 59648
+  },
+  {
+   "url": "tex/1_nr.webp",
+   "kind": "nr",
+   "layer": 1,
+   "bytes": 84246
+  },
+  {
+   "url": "tex/2_albedo.webp",
+   "kind": "albedo",
+   "layer": 2,
+   "bytes": 199516
+  },
+  {
+   "url": "tex/2_nr.webp",
+   "kind": "nr",
+   "layer": 2,
+   "bytes": 21350
+  },
+  {
+   "url": "tex/3_albedo.webp",
+   "kind": "albedo",
+   "layer": 3,
+   "bytes": 93424
+  },
+  {
+   "url": "tex/3_nr.webp",
+   "kind": "nr",
+   "layer": 3,
+   "bytes": 69446
+  },
+  {
+   "url": "tex/4_albedo.webp",
+   "kind": "albedo",
+   "layer": 4,
+   "bytes": 331018
+  },
+  {
+   "url": "tex/4_nr.webp",
+   "kind": "nr",
+   "layer": 4,
+   "bytes": 333694
+  },
+  {
+   "url": "tex/5_albedo.webp",
+   "kind": "albedo",
+   "layer": 5,
+   "bytes": 198588
+  },
+  {
+   "url": "tex/5_nr.webp",
+   "kind": "nr",
+   "layer": 5,
+   "bytes": 357514
+  },
+  {
+   "url": "tex/6_albedo.webp",
+   "kind": "albedo",
+   "layer": 6,
+   "bytes": 344504
+  },
+  {
+   "url": "tex/6_nr.webp",
+   "kind": "nr",
+   "layer": 6,
+   "bytes": 344046
+  },
+  {
+   "url": "tex/7_albedo.webp",
+   "kind": "albedo",
+   "layer": 7,
+   "bytes": 349802
+  },
+  {
+   "url": "tex/7_nr.webp",
+   "kind": "nr",
+   "layer": 7,
+   "bytes": 320628
+  },
+  {
+   "url": "tex/8_albedo.webp",
+   "kind": "albedo",
+   "layer": 8,
+   "bytes": 313876
+  },
+  {
+   "url": "tex/8_nr.webp",
+   "kind": "nr",
+   "layer": 8,
+   "bytes": 364544
+  }
+ ]
+}

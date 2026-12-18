@@ -1,0 +1,6 @@
+Title: Dan Barash — synthetic Gaussian splat
+Author: Dan Barash (https://superspl.at/user/dabadan)
+Source: https://superspl.at/scene/30122eb9
+License: CC Attribution (Creative Commons Attribution)
+License URL: http://creativecommons.org/licenses/by/4.0/
+Requirements: Author must be credited. Commercial use is allowed.

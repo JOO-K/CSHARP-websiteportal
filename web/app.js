@@ -88,9 +88,11 @@
     Email: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m4 7 8 6 8-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>'
   };
   SD.loggedIn = () => !document.documentElement.classList.contains('sd-out');
+  if (SD.loggedIn()) SD.who = SD.load('who', null) || undefined;   // who you logged in as, back after a reload
   SD.setLoggedIn = function (v) {
     document.documentElement.classList.toggle('sd-out', !v);
     try { localStorage.setItem('sdweb:in', v ? '1' : '0'); } catch (e) {}
+    if (!v) { SD.who = undefined; SD.save('who', null); }
     hideNeed(); closePm();
     document.querySelectorAll('[data-acct]').forEach(t => t.classList.toggle('on', !!v));
     if (!v && /^#\/profile/.test(location.hash)) location.hash = '#/';
@@ -217,7 +219,7 @@
   /* "Log in as Eric" (developer): if this browser has (almost) no marks yet, fill in a demo account —
      ~36 albums off the shelf: listened, rated, ~14 written reviews, favourites, a listen-later pile. */
   function seedEric() {
-    SD.who = 'Eric';
+    SD.who = 'Eric'; SD.save('who', 'Eric');   // remembered with the login (12-15)
     if (SD.allMarks().length >= 5) return;
     const TXT = ['Front to back without skipping once. The production still sounds ahead of its time.',
       'Took me three listens to get it and now I can’t stop. The back half is where it really opens up.',
@@ -391,16 +393,16 @@
     openLayer(`
       <div class="dlg wr lg" role="dialog" aria-label="Review ${esc(a.album)}">
         <button type="button" class="dlg-x" data-act="close" aria-label="Close">${ICO.x}</button>
-        <div class="wr-rec"><img src="${esc(a.image)}" alt=""><div><b>${esc(a.album)}</b><span>${esc(a.artist)}${a.year ? ' · ' + a.year : ''}</span></div></div>
+        <div class="wr-rec lg-rec"><img src="${esc(a.image)}" alt=""><div><b>${esc(a.album)}</b><span>${esc(a.artist)}${a.year ? ' · ' + a.year : ''}</span></div></div>
         <div class="lg-rate">
           <div class="lg-num${S.rating ? '' : ' is-blank'}">${num(S.rating)}</div>
           ${discsHtml(S.rating, 'is-mine lg-main')}
           <div class="wr-hint">Tap a record: half → full → empty · drag across to slide</div>
         </div>
         <div class="lg-opts">
-          <button type="button" class="lg-opt lg-opt--listened${S.listened ? ' on' : ''}" data-k="listened">${LOG_ICO.ear}<span>Listened</span></button>
-          <button type="button" class="lg-opt lg-opt--later${S.later ? ' on' : ''}" data-k="later">${LOG_ICO.clock}<span>Listen later</span></button>
           <button type="button" class="lg-opt lg-opt--fav${S.fav ? ' on' : ''}" data-k="fav">${LOG_ICO.heart}<span>Favorite</span></button>
+          <button type="button" class="lg-opt lg-opt--later${S.later ? ' on' : ''}" data-k="later">${LOG_ICO.clock}<span>Listen later</span></button>
+          <button type="button" class="lg-opt lg-opt--listened${S.listened ? ' on' : ''}" data-k="listened">${LOG_ICO.ear}<span>Listened</span></button>
         </div>
         <div class="lg-refs">
           <button type="button" class="lg-ref" data-ref="lyric">${LOG_ICO.quote}<span>Reference lyrics</span></button>
@@ -480,17 +482,39 @@
       if (mode) paintPanel();
       if (!dlg.isConnected) return;
       if (!tracks.length) { list.innerHTML = '<div class="lg-msg">No tracklist for this one.</div>'; return; }
+      // 12-15 (Eric: "like mobile"): number · title · length · favourite · comments · discs — the app's row
+      // (no score number, the discs say it), plus the song's length on desktop. The bubble opens the song's
+      // thread under the row (the same thread as Discover / the album page: SD.songComments).
+      const likesOf = t => Math.max(3, Math.round((t.rank || 0) / 240));
       list.innerHTML = tracks.map((t, i) => {
-        const fk = SD.norm(a.key) + '::' + SD.norm(t.title), r = S.songs[t.title] || 0;
-        return `<div class="lg-song" data-i="${i}"><span class="lg-sn">${t.pos}</span><span class="lg-st">${esc(t.title)}</span>
-          <button type="button" class="lg-sfav${SD.songFavs && Object.keys(SD.songFavs).some(k => SD.songFavs[k].title === t.title && SD.songFavs[k].album === a.album) ? ' on' : ''}" aria-label="Like ${esc(t.title)}">${LOG_ICO.heart}</button>
-          <span class="lg-sv${r ? '' : ' is-blank'}">${r ? SD.num(r) : '–'}</span>${discsHtml(r, 'is-mine lg-strack')}</div>`;
+        const r = S.songs[t.title] || 0, fav = !!SD.songFavs[a.key + '::' + t.id], nc = SD.songCmtCount(a, t);
+        // the song's like count — the same seeded number Discover / the album page show (swipe.js trackRows)
+        return `<div class="lg-song${r ? ' is-logged' : ''}" data-i="${i}"><span class="lg-sn">${t.pos}</span><span class="lg-st">${esc(t.title)}</span>
+          <span class="lg-sd">${SD.fmtT(t.dur)}</span>
+          <button type="button" class="lg-sfav${fav ? ' on' : ''}" aria-label="Favourite ${esc(t.title)}">${LOG_ICO.heart}<span>${SD.fmtN(likesOf(t) + (fav ? 1 : 0))}</span></button>
+          <button type="button" class="lg-scmt" aria-expanded="false" aria-label="Comments on ${esc(t.title)}">${ICO.chat}<span>${nc || ''}</span></button>
+          ${discsHtml(r, 'is-mine lg-strack')}</div>`;
       }).join('');
       list.querySelectorAll('.lg-song').forEach(row => {
-        const t = tracks[+row.dataset.i], tr = row.querySelector('.lg-strack'), sv = row.querySelector('.lg-sv');
-        const live = v => { paintDiscs(tr, v); sv.innerHTML = v ? SD.num(v) : '–'; sv.classList.toggle('is-blank', !v); };
+        const t = tracks[+row.dataset.i], tr = row.querySelector('.lg-strack');
+        const live = v => { paintDiscs(tr, v); row.classList.toggle('is-logged', !!v); };
         bindRater(tr, () => S.songs[t.title] || 0, live, v => { if (v) S.songs[t.title] = v; else delete S.songs[t.title]; live(v); });
-        row.querySelector('.lg-sfav').addEventListener('click', e => { e.currentTarget.classList.toggle('on', SD.toggleSongFav(a, t)); });
+        row.querySelector('.lg-sfav').addEventListener('click', e => { const on = SD.toggleSongFav(a, t), b = e.currentTarget; b.classList.toggle('on', on); b.querySelector('span').textContent = SD.fmtN(likesOf(t) + (on ? 1 : 0)); });
+        row.querySelector('.lg-scmt').addEventListener('click', e => {
+          const btn = e.currentTarget, nx = row.nextElementSibling, was = nx && nx.classList.contains('lg-thread');
+          list.querySelectorAll('.lg-thread').forEach(x => x.remove());
+          list.querySelectorAll('.lg-scmt.open').forEach(x => { x.classList.remove('open'); x.setAttribute('aria-expanded', 'false'); });
+          if (was) return;
+          const th = document.createElement('div');
+          th.className = 'tl-thread lg-thread';
+          th.innerHTML = `<form class="tl-compose"><img src="images/rp-07.jpg" alt=""><input type="text" placeholder="Comment on ${esc(t.title)}…" maxlength="400"><button type="submit">Post</button></form><ul class="tl-cl"></ul>`;
+          const paint = () => { const cs = SD.songComments(a, t); th.querySelector('.tl-cl').innerHTML = cs.length ? cs.slice().reverse().map(SD.cmtHtml).join('') : '<li class="empty">No comments on this song yet. Start it.</li>'; btn.querySelector('span').textContent = cs.length || ''; };
+          row.after(th); paint();
+          th.querySelector('form').addEventListener('submit', ev => { ev.preventDefault(); const inp = ev.target.querySelector('input'), v = inp.value.trim(); if (!v) return; SD.addSongComment(a, t, v); inp.value = ''; paint(); });
+          btn.classList.add('open'); btn.setAttribute('aria-expanded', 'true');
+          th.querySelector('input').focus({ preventScroll: true });
+          th.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        });
       });
     });
     // post / delete

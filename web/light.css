@@ -168,8 +168,10 @@
 :where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .lg-num.is-blank { color: var(--ink3); }
 :where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .lg-track { outline: none; }
 :where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .lg-track:focus-visible { outline: 2px solid rgba(79,209,139,.5); }
-:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .lg-opt { border: 1px solid var(--line); background: rgba(26,18,8,0.027); color: var(--ink2); }
-:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .lg-opt:hover { background: rgba(26,18,8,0.063); color: var(--ink); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .lg-opt { border: 0; background: none; color: rgba(26,18,8,0.7); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .lg-opt svg { color: rgba(26,18,8,0.55); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .lg-opt:hover, :where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .lg-opt:hover svg { color: var(--ink); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .lg-opt.on, :where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .lg-opt.on svg { color: var(--gold); }
 :where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .lg-ref { border: 1px solid var(--line); background: none; color: var(--ink2); }
 :where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .lg-ref[data-ref="lyric"] svg { color: var(--gold); }
 :where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .lg-ref[data-ref="song"] svg { color: #ff5a36; }
@@ -190,12 +192,20 @@
 :where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .lg-box .lg-text::placeholder { color: var(--ink3); }
 :where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .lg-box .lg-text::selection { background: rgba(232,168,60,.3); color: transparent; }
 :where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .lg-songs-hd span { color: var(--ink3); }
-:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .lg-song:hover { background: rgba(26,18,8,0.027); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .lg-song { border-top: 1px solid rgba(26,18,8,0.06); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .lg-song:first-child { border-top: 0; }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .lg-song:hover { background: rgba(26,18,8,0.04); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .lg-song.is-logged { background: rgba(79,209,139,.07); box-shadow: inset 2px 0 0 var(--green); }
 :where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .lg-sn { color: var(--ink3); }
-:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .lg-sfav { border: 0; background: none; color: var(--ink3); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .lg-song.is-logged .lg-sn { color: var(--green); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .lg-st { color: var(--ink); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .lg-sd { color: var(--ink3); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .lg-sfav { border: 0; background: none; color: rgba(26,18,8,0.45); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .lg-sfav:hover { color: rgba(26,18,8,0.75); }
 :where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .lg-sfav.on { color: var(--pink); }
-:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .lg-sv { color: var(--green); }
-:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .lg-sv.is-blank { color: var(--ink3); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .lg-scmt { border: 0; background: none; color: rgba(26,18,8,0.45); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .lg-scmt:hover { color: rgba(26,18,8,0.8); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .lg-scmt.open { color: var(--gold); }
 :where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .wr-lock { background: radial-gradient(closest-side, rgba(17,17,22,.75), rgba(17,17,22,.2)); }
 :where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .wr-lock-in p { color: var(--ink2); }
 :where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .act { background: var(--panel); border-left: 1px solid var(--line); }
@@ -355,6 +365,9 @@
 :where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .bv-artist { color: var(--ink2); }
 :where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .bv-score b { color: var(--gold); }
 :where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .bv--mine .bv-score b { color: var(--green); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .bv-act { border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .bv-act:hover { border-color: rgba(26,18,8,0.3); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .bv-act--prev.on { color: var(--gold); border-color: color-mix(in srgb, var(--gold) 45%, transparent); }
 :where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .bv-text { color: rgba(26,18,8,0.86); }
 :where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .bv-text--none { color: var(--ink3); }
 :where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .bv-ft { color: var(--ink3); }
@@ -362,6 +375,14 @@
 :where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .bv-ft .rc-like.on { color: var(--pink); }
 :where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .bv-ft .rc-more { color: var(--ink3); }
 :where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .bv:hover .bv-ft .rc-more { color: var(--ink); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .bvq { background: #e4ddd0; }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .bvq-bg::before { background: var(--dk-cover, none) center / cover no-repeat; }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .bvq-bg::after { background: rgba(10,10,14,.36); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .bvq-find > svg { color: rgba(26,18,8,0.72); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .bvq-q { border: 0; background: var(--bg); color: var(--ink); outline: none; }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .bvq-q::placeholder { color: rgba(26,18,8,0.72); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .bvq-q:focus { box-shadow: 0 0 0 1px rgba(26,18,8,0.2) inset; }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .bvq-list { background: var(--panel); box-shadow: 0 18px 40px rgba(60,40,10,0.144), 0 0 0 1px var(--line); }
 :where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .bv-art { box-shadow: 0 0 0 1px rgba(26,18,8,0.072) inset, 0 8px 20px rgba(60,40,10,0.112); }
 :where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .bv-play { border: 0; background: rgba(17,17,22,.75); }
 :where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf-pic { box-shadow: 0 0 0 4px rgba(232,168,60,.5); }
@@ -402,16 +423,15 @@
 :where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .ft-col a:hover { color: var(--ink); }
 :where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .ft-base { border-top: 1px solid var(--line); color: var(--ink3); }
 :where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .ft { background: var(--bg); }
-:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .hf-btn { border: 1px solid var(--line); background: rgba(26,18,8,0.027); color: var(--ink); }
-:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .hf-btn:hover, :where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .hf-btn[aria-expanded="true"] { background: rgba(26,18,8,0.072); }
-:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .hf-btn.is-set { border-color: color-mix(in srgb, var(--gold) 60%, transparent); color: var(--gold); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .hf-btn { border: 0; background: none; color: var(--ink2); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .hf-btn:hover, :where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .hf-btn[aria-expanded="true"] { color: var(--ink); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .hf-btn.is-set { color: var(--gold); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .hf-tab.is-on { color: var(--ink); }
 :where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .hf-menu { background: var(--panel); box-shadow: 0 18px 40px rgba(60,40,10,0.144), 0 0 0 1px var(--line); }
 :where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .hf-menu button { border: 0; background: none; color: var(--ink2); }
 :where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .hf-menu button:hover { background: rgba(26,18,8,0.054); color: var(--ink); }
 :where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .hf-menu button.on { color: var(--gold); }
 :where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .hf-empty { color: var(--ink3); }
-:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .tb-brand:not(.has-cd) .tb-cd-w { color: var(--ink2); }
-:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .tb-brand:not(.has-cd):hover .tb-cd-w { color: var(--ink); }
 :where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .dl-badge { border: 1px solid var(--line); background: var(--ink); color: #e4ddd0; }
 :where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .dl-note { color: var(--ink3) !important; }
 :where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .mkb-sep { background: var(--line); }
@@ -435,6 +455,158 @@
 :where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .mkb-flow input { background: linear-gradient(90deg, #9fc4dc var(--fv, 50%), rgba(26,18,8,0.126) var(--fv, 50%)); }
 :where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .mkb-flow input::-webkit-slider-thumb { background: #fff; box-shadow: 0 1px 4px rgba(60,40,10,0.16); }
 :where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .mkb-flow input::-moz-range-thumb { border: 0; background: #fff; }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf2-pic { background: var(--panel2) center / cover no-repeat; box-shadow: 0 18px 44px rgba(60,40,10,0.09); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf2-at { color: var(--ink2); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf2-bio { color: var(--ink); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf2-loc { color: var(--ink2); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf2-tag { background: rgba(var(--t), .2); box-shadow: 0 0 0 1px rgba(var(--t), .55) inset; color: var(--ink); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf2-tag-x { border: 0; background: none; color: var(--ink2); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf2-tag--add { border: 1.5px dashed var(--ink3); background: none; box-shadow: none; color: var(--ink2); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf2-tag--add:hover { color: var(--ink); border-color: var(--ink2); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf2-editbtn { background: color-mix(in srgb, var(--ink) 9%, transparent); color: var(--ink); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf2-editbtn:hover { background: color-mix(in srgb, var(--ink) 15%, transparent); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf2-stats div > span { color: var(--ink2); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf2-quick { border-bottom: 1px solid var(--line); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf2-quick a { color: var(--ink); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf2-quick a span { color: var(--ink2); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf2-sec { border-bottom: 1px solid var(--line); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf2-h span { color: var(--pf-title, var(--ink)); background: color-mix(in srgb, var(--pf-title, var(--ink)) 12%, transparent); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf2-plus { color: var(--ink3); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf2-chg { background: rgba(26,18,8,0.1); color: #fff; }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf2-alb { border: 0; background: none; color: var(--ink); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf2-disc { background: #0c0b0a center / cover no-repeat; box-shadow: 0 12px 28px rgba(60,40,10,0.102); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf2-disc i { background: var(--pf-hole, var(--bg)); box-shadow: inset 0 1px 3px rgba(60,40,10,0.192), 0 0 0 2px rgba(60,40,10,0.09); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf2-alb-a { color: var(--ink2); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf2-alb--empty .pf2-disc { background: none; box-shadow: none; border: 1.5px dashed var(--ink3); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf2-alb--empty .pf2-alb-t { color: var(--ink3); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf2-alb--empty:hover .pf2-disc { border-color: var(--ink2); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf2-pair { border-bottom: 1px solid var(--line); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf2-pair .pf2-sec { border-bottom: 0; }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf2-song { border: 0; background: none; color: var(--ink); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf2-song:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf2-n { color: var(--ink3); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf2-song-art { background: var(--panel2) center / cover no-repeat; }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf2-song-m i { color: var(--ink2); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf2-song-lk { color: var(--ink2); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf2-song--empty .pf2-song-art { background: none; border: 1.5px dashed var(--ink3); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf2-song--empty b { color: var(--ink3); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf2-bub { border: 0; background: none; color: var(--ink); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf2-bub-img { background: var(--panel2) center / cover no-repeat; color: var(--ink3); box-shadow: 0 10px 24px rgba(60,40,10,0.08); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf2-bub--empty .pf2-bub-img { background: none; box-shadow: none; border: 1.5px dashed var(--ink3); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf2-bub--empty .pf2-bub-n { color: var(--ink3); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf2-pin-chg { border: 0; background: var(--ink); color: #e4ddd0; }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf2-pin-add { border: 1.5px dashed var(--ink3); background: none; color: var(--ink3); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf2-pin-add:hover { color: var(--ink2); border-color: var(--ink2); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf2-none { color: var(--ink3); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pfe2-top { border-bottom: 1px solid var(--line); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pfe2-picbtn { border: 0; background: none; color: var(--gold); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pfe2-f span, :where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pfe2-lbl { color: var(--ink2); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pfe2-f input, :where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pfe2-f textarea { border: 1px solid var(--line); background: color-mix(in srgb, var(--ink) 5%, transparent); color: var(--ink); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pfe2-f input::placeholder, :where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pfe2-f textarea::placeholder { color: var(--ink3); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pfe2-f input:focus, :where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pfe2-f textarea:focus { outline: none; border-color: var(--ink3); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pfe2-sec { border-bottom: 1px solid var(--line); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pfe2-theme { border: 0; background: none; color: var(--ink); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pfe2-sw { background: var(--tb); box-shadow: 0 0 0 1px var(--line) inset; }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pfe2-sw b { color: var(--ti); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pfe2-sw i { background: var(--ta); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pfe2-theme.on .pfe2-sw { box-shadow: 0 0 0 2.5px var(--ink); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pfe2-note { color: var(--ink3); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pfe2-favs .pf2-sec:last-child { border-bottom: 0; }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pfe2-bar { background: var(--panel2); box-shadow: 0 18px 50px rgba(60,40,10,0.128), 0 0 0 1px var(--line); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pfe2-bar button { border: 0; }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pfe2-discard { background: none; color: var(--ink2); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pfe2-save { background: var(--gold); color: var(--bg); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pfp-rm { border: 0; background: rgba(255,79,123,.12); color: var(--pink); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pfp-dot { background: rgb(var(--t)); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf3-bg { background: var(--bg); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf3-alb { border: 0; background: none; color: var(--ink); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf3-alb:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf3-alb-n { color: var(--ink3); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf3-alb-art { box-shadow: 0 10px 24px rgba(60,40,10,0.096); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf3-alb-m i { color: var(--ink2); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf3-alb--empty .pf3-alb-art { background: none; box-shadow: none; border: 1.5px dashed var(--ink3); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf3-alb--empty b { color: var(--ink3); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf3-left .pf2-sec { border-bottom: 0; }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf3-left .pf2-h span { background: none; color: var(--ink); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf3-pic { background: var(--panel2) center / cover no-repeat; box-shadow: 0 30px 70px rgba(60,40,10,0.128); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf3-right .bv-text { color: var(--ink); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf3-right .bv--pinned .bv-by::after { color: var(--pf-title, var(--ink2)); background: color-mix(in srgb, var(--pf-title, var(--ink)) 12%, transparent); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf3-none { color: var(--ink2); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf4-pic { background: var(--panel2) url('../images/rp-07.jpg') center / cover no-repeat; box-shadow: 0 30px 70px rgba(60,40,10,0.128); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf4-edit { background: var(--bg); color: var(--ink); box-shadow: 0 6px 18px rgba(60,40,10,0.112), 0 0 0 1px var(--line); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf4-cd { border: 0; background: none; color: var(--ink); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf4-cd-face { background: #0c0b0a center / cover no-repeat; box-shadow: 0 12px 28px rgba(60,40,10,0.122); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf4-cd > i { background: var(--bg); box-shadow: inset 0 1px 3px rgba(60,40,10,0.192), 0 0 0 2px rgba(60,40,10,0.09); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf4-cd-t { color: var(--ink2); background: var(--panel); box-shadow: 0 8px 22px rgba(60,40,10,0.096); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf4-cd-t b { color: var(--ink); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf4-cd--empty { border: 1.5px dashed var(--ink3); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf4-cd--empty:hover { border-color: var(--ink2); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf4-line { background: var(--line); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf4-art { border: 0; background: none; color: var(--ink); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf4-art-img { background: var(--panel2) center / cover no-repeat; box-shadow: 0 0 0 4px var(--bg), 0 8px 20px rgba(60,40,10,0.096) !important; }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf4-art--empty .pf4-art-img { background: var(--bg); box-shadow: 0 0 0 4px var(--bg) !important; border: 1.5px dashed var(--ink3); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf4-songs .tl-like.on { color: var(--pink); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf4-addsong { color: var(--ink3); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf4-addsong-b { border: 1.5px dashed var(--ink3); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf4-line { background: color-mix(in srgb, var(--ink) 28%, transparent); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf4-lbl { color: var(--pf-title, var(--ink)); background: color-mix(in srgb, var(--pf-title, var(--ink)) 12%, transparent); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf4-art--empty .pf4-art-img { border-color: color-mix(in srgb, var(--ink) 40%, transparent); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf4-cd--empty { border-color: color-mix(in srgb, var(--ink) 40%, transparent); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf4-cd--empty .pf2-plus, :where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf4-art--empty .pf2-plus { color: var(--ink2); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf4-addsong .tl-t, :where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf4-addsong .tl-t small, :where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf4-addsong .tl-like, :where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf4-addsong .tl-like span, :where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf4-addsong .tl-d { color: var(--ink3); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf4-addsong:hover .tl-t { color: var(--ink2); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf4-song-art { background: var(--panel2) center / cover no-repeat; }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf4-lbl { background: none; color: var(--ink); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf5-pic { background: var(--panel2) url('../images/rp-07.jpg') center / cover no-repeat; box-shadow: 0 30px 70px rgba(60,40,10,0.128); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf5-wheel { outline: none; }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf5-wheel > .pf5-cd { border: 0; background: none; color: var(--ink); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf5-cd-face { background: #0c0b0a center / cover no-repeat; box-shadow: 0 14px 30px rgba(60,40,10,0.128); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf5-cd > i { background: var(--bg); box-shadow: inset 0 1px 3px rgba(60,40,10,0.192), 0 0 0 2px rgba(60,40,10,0.09); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf5-cd--empty { border: 1.5px dashed color-mix(in srgb, var(--ink) 40%, transparent); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf5-cd--empty .pf2-plus { color: var(--ink2); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf5-info span { color: var(--ink2); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf5-art { border: 0; background: #eee8dd; color: #fff; }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf5-art-img { box-shadow: none !important; background: #e0d9cb center / cover no-repeat; color: rgba(26,18,8,0.36); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf5-art-img::after { background: linear-gradient(180deg, transparent 45%, rgba(26,18,8,0.1)); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf5-art--empty { background: none; border: 1.5px dashed color-mix(in srgb, var(--ink) 35%, transparent); color: var(--ink3); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .sl-photo { background: #f4efe6; box-shadow: 0 18px 40px rgba(60,40,10,0.144); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .sl-photo img { background: #2a211d; }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .sl-photo figcaption { color: #ff8a2a; }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .sl-photo::after { background: radial-gradient(circle at 50% 38%, rgba(26,18,8,0.108), transparent 46%, rgba(26,18,8,0.08)); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .sl-cab { background: linear-gradient(180deg, #1c1513, #0e0a09); box-shadow: 0 0 0 3px #2c221e, 0 20px 40px rgba(60,40,10,0.16); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .sl-neon { color: #ffd6de; }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .sl-name { color: #f6e7c8; }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .sl-board { background: linear-gradient(180deg, #fffaf0, #efe5d0); border: 4px solid #2c221e; box-shadow: 0 0 24px rgba(255,236,200,.35), 0 14px 30px rgba(60,40,10,0.128); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .sl-row i { color: #141010; border-bottom: 2px solid rgba(26,18,8,0.02); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .sl-row--sm i { color: #b3122f; }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .sl-btn { border: 0; color: #1a0608; background: #ff4f6d; box-shadow: 0 0 20px rgba(255,79,109,.55); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .sl-btn:hover { box-shadow: 0 0 30px rgba(255,79,109,.8); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .sl-pole { background: linear-gradient(90deg, #120d0b, #2b221e 45%, #0d0a09); box-shadow: 0 0 0 1px rgba(60,40,10,0.096); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .sl-mock { color: rgba(241,230,214,.55); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .sl-sign { background: #0e6a3e; box-shadow: inset 0 0 0 2px #0e6a3e, inset 0 0 0 4px #f4f1e8, 0 10px 24px rgba(60,40,10,0.128); color: #f4f1e8; }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .sl-sign i { background: #f4f1e8; color: #0e6a3e; }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .sl-photo::after { background: radial-gradient(circle at 50% 38%, rgba(26,18,8,0.054), transparent 46%, rgba(26,18,8,0.095)); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .sl-cap { color: var(--ink); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .sl-pre { border: 1px solid rgba(26,18,8,0.63); background: rgba(26,18,8,0.108); color: #fff; }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .sl-pre:hover { background: rgba(26,18,8,0.216); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .sl-load { color: rgba(241,230,214,.6); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .sl-load i { border: 2px solid rgba(255,79,109,.2); border-top-color: #ff4f6d; }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .sy-rows { color: var(--ink); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .sy-enter { border: 0; background: none; color: var(--ink); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .sy-enter:hover, :where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .sy-enter:focus-visible { color: var(--sy-blue); outline: 0; }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .sy-exp-box { background: #0d0c0b; }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .sy-exp-box::after { background: linear-gradient(rgba(26,18,8,0.1), transparent); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .sy-leave { border: 0; background: none; color: #fff; }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .sy-leave:hover { color: var(--sy-blue); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .sy-exp-box iframe { border: 0; }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .sy-date { color: var(--ink2); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .sy-form label { color: var(--sy-blue); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .sy-in { border-bottom: 1px solid var(--ink3); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .sy-in:focus-within { border-color: var(--sy-blue); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .sy-in input { border: 0; outline: 0; background: none; color: var(--ink); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .sy-in input::placeholder { color: var(--ink3); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .sy-in button { border: 0; background: var(--sy-blue); color: #04122b; }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .sy-count { color: var(--ink2); }
 
 /* ══ HAND-WRITTEN (tools/gen-light.py HAND) — after the generated block, so these win ══ */
 html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]):not(:has(body[data-page="discover"])) {

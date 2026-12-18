@@ -409,6 +409,10 @@ body:not([data-page="discover"]) .pb:not(.has-track) { transform: translate(-50%
 .wr-rec img { width: 120px; height: 120px; border-radius: 12px; object-fit: cover; box-shadow: 0 12px 30px rgba(0,0,0,.45); }
 .wr-rec b { display: block; font-size: 27px; font-weight: 800; line-height: 1.15; letter-spacing: -.01em; }
 .wr-rec span { display: block; margin-top: 6px; font-size: 17px; color: var(--ink2); }
+.lg-rec { flex-direction: column; text-align: center; gap: 18px; padding: 0 48px; }   /* 12-15 (Eric): the review popup's cover, album + artist centred */
+.lg-rec img { width: 150px; height: 150px; }
+.lg-rec b { font-size: 26px; }
+.lg-rec span { font-size: 16.5px; }
 .wr-rate { display: flex; flex-direction: column; align-items: center; gap: 12px; margin: 32px 0 26px; }
 .wr-big { font-size: 84px; font-weight: 800; line-height: 1; letter-spacing: -.03em; color: var(--green); min-height: 84px; }
 .discs--xl { --ds: 54px; gap: 6px; }
@@ -434,6 +438,7 @@ body:not([data-page="discover"]) .pb:not(.has-track) { transform: translate(-50%
 .wr-list .sr-row i { font-size: 15px; margin-top: 3px; }
 /* THE LOG SHEET (12-09 round 3 — the app's review sheet: vinyl gesture, toggle row, references, songs) */
 .dlg.wr.lg { width: min(760px, calc(100vw - 40px)); }
+@media (max-width: 2399px) { .dlg.wr.lg { width: min(730px, calc(100vw - 40px)); } }   /* 12-15 (Eric): 30px narrower under 4K */
 .lg-rate { display: flex; flex-direction: column; align-items: center; gap: 12px; margin: 30px 0 24px; }
 .lg-num { font-size: 84px; font-weight: 800; line-height: 1; letter-spacing: -.03em; color: var(--green); min-height: 84px; }
 .lg-num.is-blank { color: var(--ink3); opacity: .5; }
@@ -441,13 +446,14 @@ body:not([data-page="discover"]) .pb:not(.has-track) { transform: translate(-50%
 .lg-track:focus-visible { outline: 2px solid rgba(79,209,139,.5); outline-offset: 6px; border-radius: 8px; }
 .lg-main { --ds: 56px; gap: 8px; }
 .lg-track.is-rating .disc { transition: none; }
-.lg-opts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
-.lg-opt { display: flex; align-items: center; justify-content: center; gap: 10px; height: 56px; border-radius: 16px; border: 1px solid var(--line); background: rgba(255,255,255,.03); color: var(--ink2); font: 600 16px/1 var(--font); cursor: pointer; transition: background .15s, color .15s, border-color .15s; }
-.lg-opt:hover { background: rgba(255,255,255,.07); color: var(--ink); }
-.lg-opt svg { width: 23px; height: 23px; stroke-width: 1.9; }
-.lg-opt--listened.on { color: #5b9bff; border-color: rgba(59,130,246,.45); background: rgba(59,130,246,.12); }
-.lg-opt--later.on { color: var(--gold); border-color: rgba(232,168,60,.45); background: rgba(232,168,60,.12); }
-.lg-opt--fav.on { color: var(--pink); border-color: rgba(255,79,123,.45); background: rgba(255,79,123,.12); }
+/* 12-15 (Eric: "no boxes, like mobile — Favorite, Listen later, Listened, the words under the icons"): the app's
+   .sd-log-opts scaled up ~1.35 — bare icon over its word, centred; on = icon + word in the toggle's colour */
+.lg-opts { display: flex; justify-content: center; gap: 34px; margin: 0 0 18px; }
+.lg-opt { display: flex; flex-direction: column; align-items: center; gap: 9px; padding: 8px 12px; border: 0; background: none; color: rgba(232,226,214,.7); font: 600 14.5px/1 var(--font); cursor: pointer; transition: color .15s; }
+.lg-opt svg { width: 30px; height: 30px; stroke-width: 1.8; color: rgba(232,226,214,.55); transition: color .15s; }
+.lg-opt:hover, .lg-opt:hover svg { color: var(--ink); }
+.lg-opt.on, .lg-opt.on svg { color: var(--gold); }
+.lg-opt--fav.on, .lg-opt--fav.on svg { color: var(--pink); }
 .lg-opt--fav.on svg path { fill: currentColor; }
 .lg-refs { display: flex; gap: 8px; margin-bottom: 10px; }
 .lg-ref { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px 0 13px; border-radius: 999px; border: 1px solid var(--line); background: none; color: var(--ink2); font: 600 14.5px/1 var(--font); cursor: pointer; }
@@ -482,16 +488,27 @@ body:not([data-page="discover"]) .pb:not(.has-track) { transform: translate(-50%
 .lg-songs { margin-top: 26px; }
 .lg-songs-hd { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; font-size: 18px; font-weight: 800; }
 .lg-songs-hd span { font-size: 13.5px; font-weight: 500; color: var(--ink3); }
-.lg-song { display: grid; grid-template-columns: 30px 1fr 34px 34px auto; align-items: center; gap: 10px; min-height: 50px; padding: 0 6px; border-radius: 12px; }
-.lg-song:hover { background: rgba(255,255,255,.03); }
-.lg-sn { font: 500 14px/1 'SD Mono', 'DM Mono', monospace; color: var(--ink3); text-align: right; }
-.lg-st { font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lg-sfav { width: 32px; height: 32px; border: 0; border-radius: 50%; background: none; color: var(--ink3); display: grid; place-items: center; cursor: pointer; }
-.lg-sfav svg { width: 19px; height: 19px; }
+/* 12-15 (Eric: "like mobile + the length on desktop, same margins as the rest"): the app's row — number · title ·
+   length · favourite · comments · discs, hairlines between, the tint bleeding to the dialog's padding (margin
+   -14 / padding 14, so the numbers line up with the box and the header above) */
+.lg-song { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto 62px 48px auto; align-items: center; gap: 12px; min-height: 54px; margin: 0 -14px; padding: 0 14px; border-top: 1px solid rgba(232,226,214,.06); transition: background .15s, box-shadow .15s; }
+.lg-song:first-child { border-top: 0; }
+.lg-song:hover { background: rgba(232,226,214,.04); }
+.lg-song.is-logged { background: rgba(79,209,139,.07); box-shadow: inset 2px 0 0 var(--green); }
+.lg-sn { font: 500 13.5px/1 'SD Mono', 'DM Mono', monospace; color: var(--ink3); text-align: left; }
+.lg-song.is-logged .lg-sn { color: var(--green); }
+.lg-st { font-size: 16px; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lg-sd { font: 500 13.5px/1 'SD Mono', 'DM Mono', monospace; color: var(--ink3); font-variant-numeric: tabular-nums; }
+.lg-sfav { width: 62px; height: 30px; padding: 0; border: 0; background: none; color: rgba(232,226,214,.45); display: inline-flex; align-items: center; justify-content: flex-start; gap: 5px; font: 600 13.5px/1 var(--font); font-variant-numeric: tabular-nums; cursor: pointer; transition: color .15s; }   /* heart + like count (12-15) */
+.lg-sfav svg { width: 19px; height: 19px; stroke-width: 2; }
+.lg-sfav:hover { color: rgba(232,226,214,.75); }
 .lg-sfav.on { color: var(--pink); } .lg-sfav.on svg path { fill: currentColor; }
-.lg-sv { font-size: 15px; font-weight: 800; color: var(--green); text-align: right; }
-.lg-sv.is-blank { color: var(--ink3); font-weight: 500; }
-.lg-strack { --ds: 22px; gap: 3px; padding: 6px 0; }
+.lg-scmt { width: 48px; height: 30px; padding: 0; border: 0; background: none; display: inline-flex; align-items: center; justify-content: flex-start; gap: 5px; color: rgba(232,226,214,.45); font: 600 13.5px/1 var(--font); font-variant-numeric: tabular-nums; cursor: pointer; transition: color .15s; }
+.lg-scmt svg { width: 18px; height: 18px; stroke-width: 2; }
+.lg-scmt:hover { color: rgba(232,226,214,.8); }
+.lg-scmt.open { color: var(--gold); }
+.lg-strack { --ds: 24px; gap: 2px; padding: 6px 0; }
+.lg-thread { margin: 2px 0 12px 38px; }
 .lg-del svg { width: 18px; height: 18px; }
 /* logged out: the popup opens LOCKED (app.js lockWrite) */
 .dlg.is-locked { overflow: hidden; }
@@ -722,6 +739,16 @@ body:not([data-page="discover"]) .pb:not(.has-track) { transform: translate(-50%
 /* fixed room for the score and a two-line title, so the CD (and the mark in it) never moves: not between the
    loading state and an album, not between a one-line and a two-line title */
 .sw-score { min-height: calc(clamp(56px, 7.4vh, 84px) * .9 + 66px); justify-content: flex-start; }   /* + the count line above */
+/* 12-15 (Eric: "on smaller monitors the Discover centre is a bit too large — the CD mostly, the big score and the
+   number of ratings"): under 4K the CD tops out at 480 (was 580), the score is ~20% smaller, the count line and vinyls too */
+@media (max-width: 2399px) {
+  .sw { --cd: min(calc(100cqw - 190px), calc(100cqh - 366px), 480px); }
+  .sw-big { font-size: clamp(46px, 6vh, 66px); }
+  .sw-score { min-height: calc(clamp(46px, 6vh, 66px) * .9 + 58px); }
+  .sw-side b { font-size: 17px; }
+  .sw-side span { font-size: 14px; }
+  .sw-score .discs { --ds: 24px; }
+}
 .sw-title { min-height: calc(clamp(24px, 3.2vh, 34px) * 2.24 + 30px * var(--k, 1)); }
 .sw-center.is-empty.is-loading .sw-cd { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .sw-center.is-loading.show-mark .sw-loader { animation: none; } }
@@ -1213,6 +1240,17 @@ html.nj-light .sd-song { color: #d23a14; }
 .bv-score b { order: -1; font-size: 42px; font-weight: 700; line-height: .9; letter-spacing: -.03em; color: var(--gold); font-variant-numeric: tabular-nums; }   /* 3× (was 16px) */
 .bv-score .discs { --ds: 25px; gap: 2px; }   /* 12-09: the album side +50px (178 → 228), its words and score scaled with it */
 .bv--mine .bv-score b { color: var(--green); }
+/* 12-15 (Eric): Rate album + Preview album under the vinyls — the vinyl row's width (5 × 25 + 4 × 2 = 133px),
+   the cover's corner radius (6px) */
+.bv-acts { margin-top: 14px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.bv-act { width: 133px; height: 34px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 0 8px; border-radius: 6px;
+  border: 1px solid var(--line); background: var(--bg); color: var(--ink); font: 600 13px/1 var(--font); white-space: nowrap; cursor: pointer; transition: background .15s, border-color .15s; }
+.bv-act:hover { border-color: rgba(232,226,214,.3); }
+.bv-act svg { width: 15px; height: 15px; flex: 0 0 auto; }
+.bv-act--rate svg { stroke-width: 2.4; }
+.bv-act--prev svg { fill: currentColor; stroke: none; width: 12px; height: 12px; }
+.bv-act--prev.on { color: var(--gold); border-color: color-mix(in srgb, var(--gold) 45%, transparent); }
+.bv-act.is-loading { opacity: .6; pointer-events: none; }
 .bv--mine .discs { --dg: var(--green); }
 .bv-text { --fs: 15.5px; --lh: calc(var(--fs) * 1.65); margin: 14px 0 16px; font-size: var(--fs); line-height: 1.65; color: rgba(232,226,214,.86);
   overflow: hidden; max-height: 60vh; }   /* 12-09: a long review reads naturally up to 3/5 of the window, then fades */
@@ -1229,6 +1267,20 @@ html.nj-light .sd-song { color: #d23a14; }
 .bv-ft .rc-like svg, .bv-ft .rc-cm svg { width: 27px; height: 27px; }
 .bv-ft .rc-more { margin-left: auto; font-size: 14px; font-weight: 600; color: var(--ink3); }
 .bv:hover .bv-ft .rc-more { color: var(--ink); }
+/* 12-15 QUICK REVIEW SEARCH (.bvq, pages.js quickCard): just a search box over the filter row; a pick opens the review popup */
+.bvq { position: relative; margin: 0 0 26px; padding: 8px; border-radius: 22px; background: #0a0a0e; }   /* 12-15: framed like the home deck — */
+/* the deck's blurred CD cover (--dk-cover, set by deck.js) under a .5 dark wash, 8px of it round the box (the deck's G),
+   corners 22 outside / 14 inside like the deck's shell + boxes; its own clipping layer so the results list isn't cut */
+.bvq-bg { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; }
+.bvq-bg::before { content: ''; position: absolute; inset: -60% -30%; background: var(--dk-cover, none) center / cover no-repeat; filter: blur(38px); opacity: .82; animation: dkDrift 33s ease-in-out -11s infinite; }   /* 12-16: wider (-10% → -30%) and drifting, like the deck */
+.bvq-bg::after { content: ''; position: absolute; inset: 0; background: rgba(10,10,14,.36); }
+.bvq-find { position: relative; z-index: 1; }
+.bvq-find > svg { position: absolute; z-index: 1; left: 18px; top: 13px; width: 20px; height: 20px; color: rgba(232,226,214,.72); pointer-events: none; }
+.bvq-q { width: 100%; height: 46px; padding: 0 18px 0 50px; border-radius: 14px; border: 0; background: var(--bg); color: var(--ink); font: 500 16px var(--font); outline: none; box-sizing: border-box; transition: border-color .15s, background .15s; }   /* the page's own bg (12-15) */
+.bvq-q::placeholder { color: rgba(232,226,214,.72); }   /* 12-15: lighter so it draws the eye, not pure white */
+.bvq-q:focus { box-shadow: 0 0 0 1px rgba(232,226,214,.2) inset; }   /* no stroke at rest (12-15); a faint one only while typing */
+.bvq-list { position: absolute; z-index: 30; left: -8px; right: -8px; top: 54px; max-height: 380px; overflow-y: auto; padding: 6px; border-radius: 14px; background: var(--panel); box-shadow: 0 18px 40px rgba(0,0,0,.45), 0 0 0 1px var(--line); }
+.bvq-list[hidden] { display: none; }
 .bv-art { position: relative; display: block; aspect-ratio: 1; border-radius: 6px; overflow: hidden; box-shadow: 0 0 0 1px rgba(255,255,255,.08) inset, 0 8px 20px rgba(0,0,0,.35); }
 .bv-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .bv-play { position: absolute; inset: 0; margin: auto; width: 40px; height: 40px; border-radius: 50%; border: 0; cursor: pointer;
@@ -1302,8 +1354,18 @@ html, body, * { scrollbar-width: none; }
 .dk { --dk-acc: #6b6b78; --dk-base: #1a1a22; position: relative; height: var(--dk-h); }
 .dk-svg { position: absolute; left: 0; top: 0; width: 100%; height: var(--dk-h); overflow: visible; stroke: none; }   /* sized here: the global svg rule (1em, for icons) shrank the shell to a 15px smudge */
 .dk-shell { stroke: none; fill-rule: evenodd; fill: var(--deck, #0a0a0e); }   /* the site background (#111116), darker — the base under the blurred cover */
-.dk-blur { opacity: .7; }   /* 12-09: the CD's cover, blurred, inside the shell (Eric) */
-.dk-dim { fill: rgba(10,10,14,.5); stroke: none; }   /* and darkened, so the boxes' words hold */
+.dk-blur { opacity: .82; transform-box: fill-box; transform-origin: center; animation: dkDrift 26s ease-in-out infinite; }
+/* 12-16 (Eric: "move the album image around, it's hard to tell the edges"): the blurred cover drifts — mostly sideways,
+   a little diagonal wander — so the moving colour shows where the box ends. Used by .dk-blur and .bvq-bg::before,
+   at different speeds so the two don't move in step. % = of the image itself (deck.js makes it 1.6× the deck wide). */
+@keyframes dkDrift {
+  0%, 100% { transform: translate(-9%, 1.5%); }
+  28% { transform: translate(2%, -2%); }
+  52% { transform: translate(9%, 1%); }
+  77% { transform: translate(-1%, 2.5%); }
+}
+@media (prefers-reduced-motion: reduce) { .dk-blur, .bvq-bg::before { animation: none; } }   /* 12-09: the CD's cover, blurred, inside the shell (Eric) */
+.dk-dim { fill: rgba(10,10,14,.36); stroke: none; }   /* 12-15: .5 → .36, a bit lighter (Eric) */   /* and darkened, so the boxes' words hold */
 .dk-box, .dk-pill, .dk-slot, .dk-cd { position: absolute; }
 .dk-box {
   border-radius: 14px; overflow: hidden; isolation: isolate;
@@ -1373,6 +1435,13 @@ body[data-page="home"] .rv { max-width: 1190px; }   /* +50 with the album side, 
 body[data-page="home"] .rv-stack { max-width: none; }
 body[data-page="home"] .dk-host { margin-left: -100px; margin-right: -100px; margin-bottom: 32px; }   /* 12-09: the bar 200px wider than the feed, still centred */
 @media (max-width: 1120px) { body[data-page="home"] .dk-host { margin-left: 0; margin-right: 0; } }
+/* 12-15 (Eric: "on smaller monitors the whole review section a bit smaller"): under 4K the feed column (search, filters,
+   cards — text and album side together) is 60px narrower (1190 → 1130); the deck overhangs 30px more a side so it keeps its width */
+@media (min-width: 1121px) and (max-width: 2399px) {
+  body[data-page="home"] .rv { max-width: 1130px; }
+  body[data-page="home"] .dk-host { margin-left: -130px; margin-right: -130px; }
+}
+@media (max-width: 2399px) { .bv-score b { font-size: 37px; } }   /* 12-15 (Eric): the big score 5px smaller under 4K (42 → 37) */
 @media (max-width: 760px) { .dk-host { display: none; } }
 
 /* Artists / Albums / Songs browse pages (12-07, the home deck's boxes) */
@@ -1879,14 +1948,15 @@ html[data-theme]:not([data-theme=""]) #view > .ft { z-index: 46; }
 #mkt.mk-on { position: fixed; inset: 0; z-index: 34; pointer-events: none; transform: translateY(calc(var(--ftlift, 0px) * -1)); }
 
 /* home filters above the reviews (12-07): sort ▾ · genre ▾ ······ recent ▾ */
-.hf { display: flex; align-items: center; gap: 8px; max-width: 860px; margin: 0 0 32px; }   /* +18px before the reviews (12-07) */
+.hf { display: flex; align-items: center; gap: 30px; max-width: 860px; margin: 0 0 32px; }   /* +18px before the reviews (12-07) */
 .hf-sp { flex: 1; }
 .hf-dd { position: relative; }
-.hf-btn { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px 0 15px; border-radius: 999px; border: 1px solid var(--line); background: rgba(255,255,255,.03);
-  color: var(--ink); font: 600 13.5px/1 var(--font); cursor: pointer; transition: background .15s, border-color .15s; }
-.hf-btn:hover, .hf-btn[aria-expanded="true"] { background: rgba(255,255,255,.08); }
-.hf-btn.is-set { border-color: color-mix(in srgb, var(--gold) 60%, transparent); color: var(--gold); }
-.hf-btn svg { width: 15px; height: 15px; transition: transform .15s; }
+.hf-btn { display: inline-flex; align-items: center; gap: 5px; height: 36px; padding: 0; border: 0; background: none;   /* 12-15 (Eric): plain text, no pill */
+  color: var(--ink2); font: 600 18px/1 var(--font); cursor: pointer; transition: color .15s; }
+.hf-btn:hover, .hf-btn[aria-expanded="true"] { color: var(--ink); }
+.hf-btn.is-set { color: var(--gold); }
+.hf-tab.is-on { color: var(--ink); }   /* 12-15: the Popular / Friends tab that's on */
+.hf-btn svg { width: 19px; height: 19px; transition: transform .15s; }
 .hf-btn[aria-expanded="true"] svg { transform: rotate(180deg); }
 .hf-menu { position: absolute; z-index: 20; top: 42px; left: 0; min-width: 180px; max-height: 340px; overflow-y: auto; padding: 6px; border-radius: 14px; background: var(--panel); box-shadow: 0 18px 40px rgba(0,0,0,.45), 0 0 0 1px var(--line); }
 .hf-dd:last-child .hf-menu { left: auto; right: 0; }
@@ -1895,11 +1965,9 @@ html[data-theme]:not([data-theme=""]) #view > .ft { z-index: 46; }
 .hf-menu button:hover { background: rgba(255,255,255,.06); color: var(--ink); }
 .hf-menu button.on { color: var(--gold); font-weight: 600; }
 .hf-empty { padding: 40px 0; color: var(--ink3); text-align: center; }
-html.nj-light .hf-btn { background: rgba(12,18,51,.03); } html.nj-light .hf-btn:hover { background: rgba(12,18,51,.07); }
 
-/* no countdown: "Shop" sits under the nav logo all the time (12-07) */
-.tb-brand:not(.has-cd) .tb-cd-w { opacity: 1; translate: 0 0; color: var(--ink2); }
-.tb-brand:not(.has-cd):hover .tb-cd-w { color: var(--ink); }
+
+/* 12-15 (Eric): "Shop" under the logo only on hover again (no countdown → hidden at rest; the base hover rule shows it) */
 
 /* Download app page (12-07) */
 .dl-row { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 8px; }
@@ -2087,3 +2155,531 @@ body[data-page="home"] .hf, body[data-page="home"] .rv-stack { width: 100%; max-
 body[data-page="home"] .hf-dd:last-child { margin-right: 0; }
 
 /* LIGHT MODE lives in web/light.css (generated by tools/gen-light.py from this file — re-run it after colour changes here) */
+
+/* ═══ PROFILE (12-15, web/profile.js — the app's 12-15 profile on the desktop) ═══════════════════
+   Side column: picture, name, @handle, bio, location, festival tags, Edit profile, stats, quick row.
+   Main column: Favourite albums (5 discs) · Favourite songs + artists side by side · Pinned reviews.
+   Section titles = the app's: a 10px-radius bubble, DM Sans 600, the theme's title colour; every
+   section ends in a 1px line. The THEME sets the page vars on <body> (profile.js wearTheme). */
+body.pf-themed { background: var(--bg); color: var(--ink); }
+body.pf-themed svg.lg { color: var(--ink); }
+body.pf-lt .tb-write { color: var(--bg); }
+body.pf-lt .tb-nav a:hover { background: rgba(0,0,0,.06); }
+.pf2 { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: clamp(40px, 5vw, 88px); max-width: 1480px; margin: 0 auto; padding: 40px clamp(28px, 5vw, 88px) 80px; align-items: start; }
+.pf2-side { position: sticky; top: calc(var(--tb) + 30px); display: flex; flex-direction: column; align-items: center; text-align: center; }
+.pf2-pic { width: 200px; height: 200px; border-radius: 50%; background: var(--panel2) center / cover no-repeat; box-shadow: 0 18px 44px rgba(0,0,0,.28); }
+.pf2-name { margin: 22px 0 2px; font-size: 34px; font-weight: 800; letter-spacing: -.03em; line-height: 1.1; }
+.pf2-at { color: var(--ink2); font-size: 15px; }
+.pf2-bio { margin: 14px 0 0; font-size: 15px; line-height: 1.5; color: var(--ink); max-width: 300px; }
+.pf2-loc { display: inline-flex; align-items: center; gap: 5px; margin-top: 10px; color: var(--ink2); font-size: 14px; }
+.pf2-loc svg { width: 15px; height: 15px; }
+.pf2-tags { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; margin-top: 14px; }
+.pf2-tag { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 600;
+  background: rgba(var(--t), .2); box-shadow: 0 0 0 1px rgba(var(--t), .55) inset; color: var(--ink); }
+.pf2-tag-x { width: 18px; height: 18px; margin-right: -6px; border: 0; padding: 0; border-radius: 50%; background: none; cursor: pointer; display: grid; place-items: center; color: var(--ink2); }
+.pf2-tag-x svg { width: 12px; height: 12px; }
+.pf2-tag--add { border: 1.5px dashed var(--ink3); background: none; box-shadow: none; color: var(--ink2); cursor: pointer; font: 600 13px var(--font); }
+.pf2-tag--add:hover { color: var(--ink); border-color: var(--ink2); }
+.pf2-editbtn { display: inline-flex; align-items: center; gap: 8px; margin-top: 20px; height: 40px; padding: 0 20px; border-radius: 999px; font-weight: 700; font-size: 14px;
+  background: color-mix(in srgb, var(--ink) 9%, transparent); color: var(--ink); transition: background .15s; }
+.pf2-editbtn:hover { background: color-mix(in srgb, var(--ink) 15%, transparent); }
+.pf2-editbtn svg { width: 16px; height: 16px; }
+.pf2-stats { display: flex; justify-content: space-between; width: 100%; margin-top: 28px; }
+.pf2-stats div { display: flex; flex-direction: column; align-items: center; }
+.pf2-stats b { font-size: 26px; font-weight: 700; line-height: 1.15; letter-spacing: -.02em; }
+.pf2-stats div > span { font-size: 13px; color: var(--ink2); }
+/* the quick row: Reviews + Favorites / Listen later / Listened, no bubbles, a line under, ends = the stats' ends */
+.pf2-quick { display: flex; justify-content: space-between; align-items: center; width: 100%; margin-top: 22px; padding-bottom: 18px; border-bottom: 1px solid var(--line); }
+.pf2-quick a { display: inline-flex; align-items: center; gap: 7px; color: var(--ink); font-size: 16px; transition: opacity .15s; }
+.pf2-quick a:hover { opacity: .7; }
+.pf2-quick a svg { width: 22px; height: 22px; }
+.pf2-quick a span { font-family: 'SD Mono', var(--font); font-weight: 500; font-size: 15px; color: var(--ink2); }
+.pf2-q-rev b { font-weight: 700; font-size: 16px; }
+.pf2-main { min-width: 0; }
+/* section title + end line */
+.pf2-sec { padding-bottom: 36px; margin-bottom: 36px; border-bottom: 1px solid var(--line); }
+.pf2-h { display: flex; justify-content: center; margin: 0 0 22px; }
+.pf2-h span { padding: 6px 13px; border-radius: 10px; font: 600 14.5px/1.2 var(--font); letter-spacing: 0;
+  color: var(--pf-title, var(--ink)); background: color-mix(in srgb, var(--pf-title, var(--ink)) 12%, transparent); }
+.pf2-plus { font-size: 30px; font-weight: 300; line-height: 1; color: var(--ink3); }
+.pf2-chg { position: absolute; top: 8px; right: 8px; font-style: normal; font-size: 11.5px; font-weight: 700; padding: 4px 9px; border-radius: 999px; background: rgba(0,0,0,.62); color: #fff; opacity: 0; transition: opacity .15s; }
+button:hover > .pf2-chg { opacity: 1; }
+/* favourite albums: five discs */
+.pf2-discs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: clamp(14px, 2vw, 30px); }
+.pf2-alb { position: relative; display: flex; flex-direction: column; align-items: center; min-width: 0; padding: 0; border: 0; background: none; cursor: pointer; text-align: center; color: var(--ink); }
+.pf2-disc { position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 1; border-radius: 50%; background: #0c0b0a center / cover no-repeat;
+  box-shadow: 0 12px 28px rgba(0,0,0,.32); transition: transform .3s var(--ease); }
+.pf2-disc i { position: absolute; left: 50%; top: 50%; width: 13%; height: 13%; transform: translate(-50%, -50%); border-radius: 50%; background: var(--pf-hole, var(--bg)); box-shadow: inset 0 1px 3px rgba(0,0,0,.6), 0 0 0 2px rgba(0,0,0,.28); }
+.pf2-alb:hover .pf2-disc { transform: rotate(14deg) scale(1.02); }
+.pf2-alb-t { margin-top: 12px; max-width: 100%; font-weight: 700; font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pf2-alb-a { max-width: 100%; font-size: 13px; color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pf2-alb--empty .pf2-disc { background: none; box-shadow: none; border: 1.5px dashed var(--ink3); }
+.pf2-alb--empty .pf2-alb-t { color: var(--ink3); font-weight: 600; }
+.pf2-alb--empty:hover .pf2-disc { transform: none; border-color: var(--ink2); }
+.pf2-alb .pf2-chg { top: 4px; right: 50%; transform: translateX(50%); }
+/* songs + artists side by side */
+.pf2-pair { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: clamp(28px, 4vw, 60px); border-bottom: 1px solid var(--line); margin-bottom: 36px; }
+.pf2-pair .pf2-sec { border-bottom: 0; margin-bottom: 0; }
+.pf2-songlist { display: flex; flex-direction: column; }
+.pf2-song { position: relative; display: grid; grid-template-columns: 22px 46px minmax(0, 1fr) auto; align-items: center; gap: 12px; width: 100%; padding: 7px 8px; border: 0; border-radius: 10px; background: none; cursor: pointer; text-align: left; color: var(--ink); font: inherit; }
+.pf2-song:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.pf2-n { font-family: 'SD Mono', var(--font); font-weight: 500; font-size: 14px; color: var(--ink3); text-align: left; }
+.pf2-song-art { width: 46px; height: 46px; border-radius: 6px; background: var(--panel2) center / cover no-repeat; display: grid; place-items: center; }
+.pf2-song-m { display: flex; flex-direction: column; min-width: 0; }
+.pf2-song-m b { font-weight: 700; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pf2-song-m i { font-style: normal; font-size: 13px; color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pf2-song-lk { display: inline-flex; align-items: center; gap: 5px; color: var(--ink2); }
+.pf2-song-lk svg { width: 17px; height: 17px; }
+.pf2-song-lk span { font-family: 'SD Mono', var(--font); font-weight: 500; font-size: 13px; }
+.pf2-song--empty .pf2-song-art { background: none; border: 1.5px dashed var(--ink3); }
+.pf2-song--empty .pf2-plus { font-size: 22px; }
+.pf2-song--empty b { color: var(--ink3); font-weight: 600; }
+.pf2-song .pf2-chg { top: 50%; transform: translateY(-50%); }
+/* artist bubbles */
+.pf2-bubs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px 14px; }
+.pf2-bub { position: relative; display: flex; flex-direction: column; align-items: center; gap: 9px; min-width: 0; padding: 0; border: 0; background: none; cursor: pointer; color: var(--ink); font: inherit; }
+.pf2-bub-img { width: 100%; max-width: 118px; aspect-ratio: 1; border-radius: 50%; background: var(--panel2) center / cover no-repeat; display: grid; place-items: center;
+  font-size: 34px; font-weight: 800; color: var(--ink3); box-shadow: 0 10px 24px rgba(0,0,0,.25); transition: transform .25s var(--ease); }
+.pf2-bub:hover .pf2-bub-img { transform: scale(1.04); }
+.pf2-bub-n { max-width: 100%; font-weight: 700; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pf2-bub--empty .pf2-bub-img { background: none; box-shadow: none; border: 1.5px dashed var(--ink3); }
+.pf2-bub--empty .pf2-bub-n { color: var(--ink3); font-weight: 600; }
+.pf2-bub .pf2-chg { top: 4px; right: 50%; transform: translateX(50%); }
+/* pinned reviews: the review card, no lines between */
+.pf2-pingrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 20px; align-items: start; }
+.pf2-pin { position: relative; min-width: 0; }
+.pf2-pin .rc { height: 100%; }
+.pf2-pin.is-edit .rc { pointer-events: none; }
+.pf2-pin-chg { position: absolute; top: 14px; right: 14px; z-index: 2; height: 30px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--ink); color: var(--bg); font: 700 13px var(--font); cursor: pointer; }
+.pf2-pin-add { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 200px; border-radius: 18px; border: 1.5px dashed var(--ink3); background: none; color: var(--ink3); cursor: pointer; font: 600 14px var(--font); }
+.pf2-pin-add:hover { color: var(--ink2); border-color: var(--ink2); }
+.pf2-none { text-align: center; color: var(--ink3); margin: 0; }
+/* EDIT PROFILE */
+.pfe2 { max-width: 1120px; margin: 0 auto; padding: 36px clamp(28px, 5vw, 88px) 140px; }
+.pfe2-hd h1 { font-size: 40px; letter-spacing: -.03em; margin-bottom: 28px; }
+.pfe2-top { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 48px; align-items: start; padding-bottom: 34px; border-bottom: 1px solid var(--line); margin-bottom: 30px; }
+.pfe2-pic { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.pfe2-pic .pf2-pic { width: 160px; height: 160px; }
+.pfe2-picbtn { border: 0; background: none; color: var(--gold); font: 700 14px var(--font); cursor: pointer; }
+.pfe2-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 22px; }
+.pfe2-f { display: flex; flex-direction: column; gap: 7px; }
+.pfe2-f--wide { grid-column: 1 / -1; }
+.pfe2-f span, .pfe2-lbl { font: 600 13px var(--font); color: var(--ink2); letter-spacing: 0; }
+.pfe2-f input, .pfe2-f textarea { width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: color-mix(in srgb, var(--ink) 5%, transparent); color: var(--ink); font: 400 15px/1.45 var(--font); resize: vertical; }
+.pfe2-f input::placeholder, .pfe2-f textarea::placeholder { color: var(--ink3); }
+.pfe2-f input:focus, .pfe2-f textarea:focus { outline: none; border-color: var(--ink3); }
+.pfe2-sec { padding-bottom: 30px; margin-bottom: 30px; border-bottom: 1px solid var(--line); }
+.pfe2-lbl { margin: 0 0 14px; }
+.pfe2-themes { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; }
+.pfe2-theme { display: flex; flex-direction: column; gap: 9px; padding: 0; border: 0; background: none; cursor: pointer; color: var(--ink); font: 600 14px var(--font); text-align: left; }
+.pfe2-sw { position: relative; display: flex; align-items: flex-end; justify-content: space-between; height: 84px; padding: 12px 14px; border-radius: 14px; background: var(--tb); box-shadow: 0 0 0 1px var(--line) inset; transition: box-shadow .15s; }
+.pfe2-sw b { color: var(--ti); font-size: 26px; font-weight: 800; letter-spacing: -.02em; line-height: 1; }
+.pfe2-sw i { width: 16px; height: 16px; border-radius: 50%; background: var(--ta); }
+.pfe2-theme.on .pfe2-sw { box-shadow: 0 0 0 2.5px var(--ink); }
+.pfe2-note { margin: 12px 0 0; font-size: 13px; color: var(--ink3); }
+.pf2-tags--edit { justify-content: flex-start; margin-top: 0; }
+.pfe2-favs .pf2-sec:last-child { border-bottom: 0; }
+.pfe2-bar { position: fixed; z-index: 45; left: 50%; bottom: 28px; display: flex; gap: 10px; padding: 8px; border-radius: 999px; background: var(--panel2); box-shadow: 0 18px 50px rgba(0,0,0,.4), 0 0 0 1px var(--line);
+  transform: translate(-50%, 30px); opacity: 0; pointer-events: none; transition: transform .25s var(--ease), opacity .2s; }
+.pfe2-bar.on { transform: translate(-50%, 0); opacity: 1; pointer-events: auto; }
+.pfe2-bar button { height: 44px; padding: 0 22px; border: 0; border-radius: 999px; font: 700 15px var(--font); cursor: pointer; }
+.pfe2-discard { background: none; color: var(--ink2); }
+.pfe2-save { background: var(--gold); color: var(--bg); min-width: 180px; }
+.pfp-rm { width: 100%; margin-top: 12px; height: 40px; border: 0; border-radius: 12px; background: rgba(255,79,123,.12); color: var(--pink); font: 700 14px var(--font); cursor: pointer; }
+.pfp-dot { flex: 0 0 auto !important; width: 14px; height: 14px; border-radius: 50%; background: rgb(var(--t)); margin: 0 6px; }
+@media (max-width: 1100px) {
+  .pf2 { grid-template-columns: 1fr; }
+  .pf2-side { position: static; max-width: 420px; margin: 0 auto; width: 100%; }
+  .pf2-pair { grid-template-columns: 1fr; }
+}
+/* themed profile: review cards read in the theme's ink; on a light theme your green becomes the theme's accent */
+body.pf-themed .pf2 .rc, body.pf-themed .pfe2 .rc { background: color-mix(in srgb, var(--ink) 5%, transparent); border-color: color-mix(in srgb, var(--ink) 10%, transparent); box-shadow: none; }
+body.pf-themed .pf2 .rc:hover { background: color-mix(in srgb, var(--ink) 9%, transparent); }
+body.pf-themed .pf2 .rc-text, body.pf-themed .pfe2 .rc-text { color: var(--ink); }
+body.pf-lt .pf2 .rc--mine, body.pf-lt .pfe2 .rc--mine { border-color: color-mix(in srgb, var(--ink) 16%, transparent); }
+body.pf-lt .pf2 .rc--mine .discs, body.pf-lt .pfe2 .rc--mine .discs { --dg: var(--gold); }
+body.pf-lt .pf2 .rc--mine .rc-score b, body.pf-lt .pfe2 .rc--mine .rc-score b { color: var(--ink); }
+
+/* ═══ PROFILE round 2 (12-15): DISCOVER'S FRAME — albums left · the picture centred, big · reviews right ═══ */
+body.pf-full { overflow: hidden; height: 100vh; padding-top: 0; padding-bottom: 0; }
+.pf3 { position: relative; height: 100vh; box-sizing: border-box; padding-top: var(--tb); overflow: hidden; display: grid; grid-template-rows: 1fr; }
+.pf3-bg { position: absolute; inset: 0; z-index: 0; overflow: hidden; background: var(--bg); }
+.pf3-bgimg { position: absolute; inset: -160px; background-size: cover; background-position: center; filter: blur(120px) saturate(1.4); opacity: .3; }
+body.pf-lt .pf3-bgimg { opacity: .14; }
+.pf3 > *:not(.pf3-bg) { position: relative; z-index: 1; }
+.pf3-grid { display: grid; grid-template-columns: minmax(280px, 1fr) minmax(400px, 1.15fr) minmax(300px, 1fr); gap: clamp(24px, 3.2vw, 56px); padding: 15px clamp(24px, 3vw, 48px) 18px; min-height: 0; }
+.pf3-col { min-height: 0; position: relative; }
+.pf3-pane { position: absolute; inset: 0; overflow-y: auto; padding: 14px 6px 40px 2px; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--ink) 18%, transparent) transparent;
+  -webkit-mask: linear-gradient(transparent, #000 14px, #000 calc(100% - 46px), transparent); mask: linear-gradient(transparent, #000 14px, #000 calc(100% - 46px), transparent); }
+/* left: the five favourite albums, all one size, numbered */
+.pf3-albs { display: flex; flex-direction: column; gap: 4px; margin-bottom: 34px; }
+.pf3-alb { display: grid; grid-template-columns: 22px 92px minmax(0, 1fr); align-items: center; gap: 14px; width: 100%; padding: 6px 8px; border: 0; border-radius: 12px; background: none; color: var(--ink); text-align: left; cursor: pointer; font: inherit; }
+.pf3-alb:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.pf3-alb-n { font-family: 'SD Mono', var(--font); font-weight: 500; font-size: 14px; color: var(--ink3); }
+.pf3-alb-art { width: 92px; height: 92px; border-radius: 8px; object-fit: cover; box-shadow: 0 10px 24px rgba(0,0,0,.3); display: grid; place-items: center; }
+.pf3-alb-m { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.pf3-alb-m b { font-size: 17px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pf3-alb-m i { font-style: normal; font-size: 14px; color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pf3-alb--empty { grid-template-columns: 92px minmax(0, 1fr); padding-left: 44px; }
+.pf3-alb--empty .pf3-alb-art { background: none; box-shadow: none; border: 1.5px dashed var(--ink3); }
+.pf3-alb--empty b { color: var(--ink3); font-weight: 600; font-size: 15px; }
+.pf3-left .pf2-sec { padding-bottom: 0; margin-bottom: 34px; border-bottom: 0; }
+.pf3-left .pf2-h { justify-content: flex-start; margin-bottom: 12px; }
+.pf3-left .pf2-h span { padding: 0; background: none; font: 800 15px var(--font); color: var(--ink); }
+.pf3-left .pf2-bubs { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px 10px; }
+.pf3-left .pf2-bub-n { font-size: 12.5px; }
+.pf3-left .pf2-bub-img { font-size: 24px; }
+/* centre: the picture where Discover's CD is, as big as the column allows */
+.pf3-center { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 0; text-align: center; container-type: size; }
+.pf3-pic { width: min(calc(100cqw - 60px), calc(100cqh - 330px), 520px); aspect-ratio: 1; flex: 0 0 auto; border-radius: 50%; background: var(--panel2) center / cover no-repeat; box-shadow: 0 30px 70px rgba(0,0,0,.4); }
+.pf3-center .pf2-name { margin-top: 20px; font-size: 38px; }
+.pf3-center .pf2-at { display: inline-flex; align-items: center; gap: 4px; }
+.pf3-center .pf2-at svg { width: 14px; height: 14px; margin-left: 2px; }
+.pf3-center .pf2-bio { max-width: 460px; margin-top: 10px; }
+.pf3-center .pf2-tags { margin-top: 10px; }
+.pf3-meta { width: min(100%, 380px); }
+.pf3-meta .pf2-stats { margin-top: 18px; }
+.pf3-meta .pf2-quick { margin-top: 16px; padding-bottom: 14px; }
+.pf3-center .pf2-editbtn { margin-top: 16px; }
+/* right: your reviews in the home feed's card (cover on the right), pinned first */
+.pf3-right .bv { grid-template-columns: minmax(0, 1fr) 132px; gap: 20px; padding: 22px 0; }
+.pf3-right .bv:first-child { padding-top: 4px; }
+.pf3-right .bv-rec b { font-size: 15px; }
+.pf3-right .bv-artist { font-size: 13px; }
+.pf3-right .bv-score b { font-size: 30px; }
+.pf3-right .bv-score .discs { --ds: 17px; }
+.pf3-right .bv-acts { display: none; }
+.pf3-right .bv-text { max-height: 40vh; color: var(--ink); }
+.pf3-right .bv--pinned .bv-by::after { content: 'Pinned'; margin-left: auto; font-size: 11.5px; font-weight: 700; padding: 3px 9px; border-radius: 999px;
+  color: var(--pf-title, var(--ink2)); background: color-mix(in srgb, var(--pf-title, var(--ink)) 12%, transparent); }
+body.pf-lt .pf3-right .bv--mine .discs { --dg: var(--gold); }
+body.pf-lt .pf3-right .bv--mine .bv-score b { color: var(--ink); }
+.pf3-none { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; color: var(--ink2); }
+.pf3-none p { margin: 0; }
+@media (max-width: 1100px) {
+  body.pf-full { overflow: auto; height: auto; }
+  .pf3 { height: auto; overflow: visible; }
+  .pf3-grid { grid-template-columns: 1fr; }
+  .pf3-center { order: -1; container-type: normal; padding: 20px 0; }
+  .pf3-pic { width: min(60vw, 380px); }
+  .pf3-pane { position: static; -webkit-mask: none; mask: none; overflow: visible; }
+}
+
+/* ═══ PROFILE round 3 (12-15): the CD ARC — artists line · five CDs on a third of a circle · the picture ═══
+   Everything on the stage is placed in units of --p (the picture's diameter) by profile.js. */
+.pf4-grid { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(360px, 1fr); gap: clamp(24px, 3.2vw, 56px); padding: 15px clamp(24px, 3vw, 48px) 18px; min-height: 0; }
+.pf4-center { --p: min(calc(100cqw / 1.75), calc((100cqh - 235px) / 1.5), 500px);
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 0; text-align: center; container-type: size; }
+.pf4-stage { position: relative; flex: 0 0 auto; width: calc(var(--p) * 1.61); height: calc(var(--p) * 1.5); }
+.pf4-pic { position: absolute; width: var(--p); height: var(--p); border-radius: 50%; background: var(--panel2) url('../images/rp-07.jpg') center / cover no-repeat; box-shadow: 0 30px 70px rgba(0,0,0,.4); }
+.pf4-edit { position: absolute; right: 6%; bottom: 6%; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--bg); color: var(--ink); box-shadow: 0 6px 18px rgba(0,0,0,.35), 0 0 0 1px var(--line); transition: transform .15s; }
+.pf4-edit:hover { transform: scale(1.08); }
+.pf4-edit svg { width: 19px; height: 19px; }
+.pf4-cd { position: absolute; width: calc(var(--p) * .3); aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; padding: 0; border: 0; background: none; cursor: pointer; color: var(--ink); z-index: 1; }
+.pf4-cd-face { position: absolute; inset: 0; border-radius: 50%; background: #0c0b0a center / cover no-repeat; box-shadow: 0 12px 28px rgba(0,0,0,.38); transition: transform .6s var(--ease); }
+.pf4-cd > i { position: absolute; left: 50%; top: 50%; width: 14%; height: 14%; transform: translate(-50%, -50%); border-radius: 50%; background: var(--bg);
+  box-shadow: inset 0 1px 3px rgba(0,0,0,.6), 0 0 0 2px rgba(0,0,0,.28); }
+.pf4-cd:hover .pf4-cd-face { transform: rotate(90deg); }
+.pf4-cd-t { position: absolute; right: calc(100% + 10px); top: 50%; transform: translate(6px, -50%); width: max-content; max-width: 200px; text-align: right; font-size: 12.5px; line-height: 1.3; color: var(--ink2);
+  opacity: 0; pointer-events: none; transition: opacity .15s, transform .15s; padding: 6px 10px; border-radius: 10px; background: var(--panel); box-shadow: 0 8px 22px rgba(0,0,0,.3); z-index: 3; }
+.pf4-cd-t b { display: block; color: var(--ink); font-size: 13.5px; }
+.pf4-cd:hover .pf4-cd-t { opacity: 1; transform: translate(0, -50%); }
+.pf4-cd--empty { border: 1.5px dashed var(--ink3); }
+.pf4-cd--empty:hover { border-color: var(--ink2); }
+.pf4-line { position: absolute; width: 1px; background: var(--line); }
+.pf4-art { position: absolute; width: calc(var(--p) * .2); display: flex; flex-direction: column; align-items: center; padding: 0; border: 0; background: none; cursor: pointer; color: var(--ink); z-index: 1; }
+.pf4-art-img { width: 100% !important; max-width: none !important; aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; background: var(--panel2) center / cover no-repeat;
+  box-shadow: 0 0 0 4px var(--bg), 0 8px 20px rgba(0,0,0,.3) !important; font-size: calc(var(--p) * .07) !important; }
+.pf4-art-n { position: absolute; top: calc(100% + 5px); width: max-content; max-width: calc(var(--p) * .3 + 20px); font-size: 12px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pf4-art--empty .pf4-art-img { background: var(--bg); box-shadow: 0 0 0 4px var(--bg) !important; border: 1.5px dashed var(--ink3); }
+.pf4-art:hover .pf4-art-img { transform: scale(1.06); }
+.pf4-info { flex: 0 0 auto; width: max(340px, calc(var(--p) * 1.1)); transform: translateX(calc(var(--p) * .305)); display: flex; flex-direction: column; align-items: center; }
+.pf4-info .pf2-name { margin: 6px 0 2px; font-size: 34px; }
+.pf4-info .pf2-at { display: inline-flex; align-items: center; gap: 4px; }
+.pf4-info .pf2-at svg { width: 14px; height: 14px; margin-left: 2px; }
+.pf4-info .pf2-bio { margin-top: 8px; max-width: 100%; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.pf4-info .pf2-tags { margin-top: 8px; }
+.pf4-info .pf2-stats { margin-top: 14px; max-width: 380px; }
+.pf4-info .pf2-quick { margin-top: 12px; padding-bottom: 12px; max-width: 380px; }
+/* right pane: favourite songs, Discover's rows, then the reviews */
+.pf4-songs { margin-bottom: 8px; }
+.pf4-songs .tl-row.is-wait { opacity: .6; }
+.pf4-songs .tl-like.on { color: var(--pink); }
+.pf4-songs .tl-like.on svg { fill: currentColor; }
+.pf4-addsong { color: var(--ink3); }
+.pf4-addsong-b { width: 30px; height: 30px; border-radius: 6px; border: 1.5px dashed var(--ink3); display: grid; place-items: center; flex: 0 0 auto; }
+.pf4-addsong-b .pf2-plus { font-size: 18px; }
+.pf4-revh { margin-top: 34px; }
+@media (max-width: 1100px) {
+  .pf4-grid { grid-template-columns: 1fr; }
+  .pf4-center { container-type: inline-size; padding: 20px 0; --p: min(calc(100cqw / 1.75), 420px); }
+  .pf4-info { transform: none; }
+}
+.pf4-cd-t { right: auto; left: 50%; top: auto; bottom: calc(100% + 8px); transform: translate(-50%, 6px); text-align: center; }
+.pf4-cd:hover .pf4-cd-t { transform: translate(-50%, 0); }
+/* round 3b (12-15, Eric: "the CD isn't centred, no line, no fav artists, the info isn't centred and too small"):
+   the PICTURE is the column's centre (stage = 2 × 1.11p, symmetric), info centred under it and bigger,
+   five slots always (the artists' line shows), labels over the artists and the albums */
+.pf4-grid { grid-template-columns: minmax(0, 2fr) minmax(360px, 1fr); }
+.pf4-center { --p: min(calc(100cqw / 2.3), calc((100cqh - 290px) / 1.5), 520px); }
+.pf4-stage { width: calc(var(--p) * 2.22); margin-top: 40px; }
+.pf4-info { transform: none; width: min(100%, 460px); }
+.pf4-info .pf2-name { margin: 10px 0 2px; font-size: 42px; }
+.pf4-info .pf2-at { font-size: 16px; }
+.pf4-info .pf2-bio { font-size: 16px; }
+.pf4-info .pf2-stats { max-width: 440px; margin-top: 16px; }
+.pf4-info .pf2-stats b { font-size: 30px; }
+.pf4-info .pf2-stats div > span { font-size: 14px; }
+.pf4-info .pf2-quick { max-width: 440px; margin-top: 14px; }
+.pf4-info .pf2-quick a, .pf4-info .pf2-q-rev b { font-size: 17px; }
+.pf4-info .pf2-quick a svg { width: 24px; height: 24px; }
+.pf4-line { background: color-mix(in srgb, var(--ink) 28%, transparent); }
+.pf4-lbl { position: absolute; transform: translateX(-50%); white-space: nowrap; padding: 5px 11px; border-radius: 10px; font: 600 13px/1.2 var(--font);
+  color: var(--pf-title, var(--ink)); background: color-mix(in srgb, var(--pf-title, var(--ink)) 12%, transparent); }
+.pf4-art--empty .pf4-art-img { border-color: color-mix(in srgb, var(--ink) 40%, transparent); }
+.pf4-cd--empty { border-color: color-mix(in srgb, var(--ink) 40%, transparent); }
+.pf4-cd--empty .pf2-plus, .pf4-art--empty .pf2-plus { color: var(--ink2); }
+@media (max-width: 1100px) { .pf4-center { --p: min(calc(100cqw / 2.3), 420px); } }
+/* round 3c (12-15, Eric: "fav songs on the left side like Discover"): songs · the profile · reviews */
+.pf4-grid { grid-template-columns: minmax(280px, 1fr) minmax(0, 1.6fr) minmax(320px, 1fr); }
+@media (max-width: 1100px) { .pf4-grid { grid-template-columns: 1fr; } .pf4-left { order: 1; } }
+/* round 3d (12-15, Eric: "the content below the profile is still not centred and not enlarged"): the info
+   SCALES WITH THE PICTURE (--p), so on a big screen it grows with it; one centred column, the stats + quick
+   row as wide as the block */
+.pf4-info { width: max(420px, calc(var(--p) * 1.15)); margin: 0 auto; align-self: center; transform: none !important; }
+.pf4-info .pf2-name { font-size: max(36px, calc(var(--p) * .12)); margin-top: calc(var(--p) * .02); }
+.pf4-info .pf2-at, .pf4-info .pf2-bio { font-size: max(15px, calc(var(--p) * .04)); }
+.pf4-info .pf2-at svg { width: 1em; height: 1em; }
+.pf4-info .pf2-tags .pf2-tag { font-size: max(13px, calc(var(--p) * .03)); height: auto; padding: .45em 1em; }
+.pf4-info .pf2-stats, .pf4-info .pf2-quick { max-width: none; width: 100%; }
+.pf4-info .pf2-stats { margin-top: calc(var(--p) * .05); }
+.pf4-info .pf2-stats b { font-size: max(28px, calc(var(--p) * .085)); }
+.pf4-info .pf2-stats div > span { font-size: max(13px, calc(var(--p) * .032)); }
+.pf4-info .pf2-quick { margin-top: calc(var(--p) * .04); padding-bottom: calc(var(--p) * .035); }
+.pf4-info .pf2-quick a, .pf4-info .pf2-q-rev b, .pf4-info .pf2-quick a span { font-size: max(16px, calc(var(--p) * .042)); }
+.pf4-info .pf2-quick a svg { width: max(22px, calc(var(--p) * .055)); height: max(22px, calc(var(--p) * .055)); }
+/* 12-15: an empty song row keeps the whole row — number, + box, title / artist · album, heart, length — so the
+   list's width reads before anything is picked; all of it faint */
+.pf4-addsong .tl-t, .pf4-addsong .tl-t small, .pf4-addsong .tl-like, .pf4-addsong .tl-like span, .pf4-addsong .tl-d { color: var(--ink3); }
+.pf4-addsong .tl-t small { opacity: .7; }
+.pf4-addsong .tl-like svg { fill: none; }
+.pf4-addsong:hover .tl-t { color: var(--ink2); }
+.pf4-songs .pf4-addsong-b { width: 34px; height: 34px; }
+.pf4-song-art { width: 34px; height: 34px; flex: 0 0 auto; border-radius: 6px; background: var(--panel2) center / cover no-repeat; }
+/* 12-15 (Eric: "the font sizes and margins don't match Discover — match them"): the profile's headers ARE
+   Discover's .sw-h (800 15px, ×--k on 4K) and its song rows are Discover's .tl rows untouched (40px min, 15px,
+   white heart + length); only the cover, the sub-line and the empty rows are ours. Discover's left header sits
+   16px in, the rows 10px. The stage's labels use the same type, no bubble. */
+.pf4-left .pf3-pane > .sw-h { padding-left: 16px; }
+.pf3-pane > .sw-h { margin-top: 6px; min-height: 30px; }
+.pf4-revh { margin-top: 34px; }
+.pf4-song-art, .pf4-songs .pf4-addsong-b { width: calc(34px * var(--k, 1)); height: calc(34px * var(--k, 1)); }
+.pf4-songs .tl-row { padding-top: 4px; padding-bottom: 4px; }
+.pf4-songs .tl-like { cursor: default; }
+.pf4-lbl { padding: 0; background: none; border-radius: 0; font: 800 calc(15px * var(--k, 1))/1.2 var(--font); color: var(--ink); letter-spacing: -.02em; }
+.pf3-pane > .sw-h { min-height: calc(30px * var(--k, 1)); }
+.pf4-songs { margin-left: 6px; }
+/* 12-15 (Eric: "the follower count and stuff still isn't centred"): equal columns, each centred, so the
+   middle stat sits exactly under the picture's centre whatever the words' widths; same for the quick row */
+.pf4-info .pf2-stats { display: grid; grid-template-columns: repeat(3, 1fr); justify-items: center; }
+.pf4-info .pf2-quick { display: grid; grid-template-columns: repeat(4, 1fr); justify-items: center; }
+
+/* ═══ PROFILE round 4 (12-15): LEFT = songs · the album wheel · artist boxes; CENTRE = the picture alone ═══ */
+.pf4-grid { grid-template-columns: minmax(340px, 1.15fr) minmax(0, 1.3fr) minmax(320px, 1fr); }
+.pf5-center { --p: min(calc(100cqw - 40px), calc(100cqh - 290px), 620px); }
+.pf5-pic { position: relative; flex: 0 0 auto; width: var(--p); height: var(--p); border-radius: 50%; background: var(--panel2) url('../images/rp-07.jpg') center / cover no-repeat; box-shadow: 0 30px 70px rgba(0,0,0,.4); margin-bottom: calc(var(--p) * .03); }
+.pf5-center .pf4-info { width: max(420px, calc(var(--p) * .9)); }
+.pf5-h { margin-top: calc(34px * var(--k, 1)); }
+.pf4-left .pf3-pane > .pf5-h { padding-left: 16px; }
+/* the wheel: a disc-height band, discs absolutely centred and moved by profile.js */
+.pf5-wheel { --cd: min(46%, calc(190px * var(--k, 1))); position: relative; height: 0; padding-bottom: calc(var(--cd) * 1.22); margin: 6px 0 0; outline: none; touch-action: pan-y; user-select: none;
+  -webkit-mask: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); mask: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); }
+.pf5-wheel > .pf5-cd { position: absolute; left: 50%; top: calc(var(--cd) * .55); width: var(--cd); aspect-ratio: 1; border-radius: 50%; padding: 0; border: 0; background: none; cursor: pointer;
+  display: grid; place-items: center; color: var(--ink); transition: transform .45s var(--ease), opacity .45s; }
+.pf5-cd-face { position: absolute; inset: 0; border-radius: 50%; background: #0c0b0a center / cover no-repeat; box-shadow: 0 14px 30px rgba(0,0,0,.4); }
+.pf5-cd > i { position: absolute; left: 50%; top: 50%; width: 13%; height: 13%; transform: translate(-50%, -50%); border-radius: 50%; background: var(--bg); box-shadow: inset 0 1px 3px rgba(0,0,0,.6), 0 0 0 2px rgba(0,0,0,.28); }
+.pf5-cd.is-mid .pf5-cd-face { animation: pf5spin 14s linear infinite; }
+@keyframes pf5spin { to { transform: rotate(360deg); } }
+.pf5-cd--empty { border: 1.5px dashed color-mix(in srgb, var(--ink) 40%, transparent); }
+.pf5-cd--empty .pf2-plus { font-size: calc(var(--cd) * .2); color: var(--ink2); }
+.pf5-info { display: flex; flex-direction: column; align-items: center; text-align: center; margin-top: 2px; min-height: calc(46px * var(--k, 1)); }
+.pf5-info b { font-size: calc(17px * var(--k, 1)); font-weight: 700; }
+.pf5-info span { font-size: calc(14px * var(--k, 1)); color: var(--ink2); }
+/* artist boxes: the home deck's Artists / Albums / Songs box (radius 14, #141418), portrait, photo + name */
+.pf5-arts { display: flex; gap: 8px; overflow-x: auto; padding: 4px 2px 8px; scrollbar-width: none; scroll-snap-type: x mandatory;
+  -webkit-mask: linear-gradient(90deg, #000 85%, transparent); mask: linear-gradient(90deg, #000 85%, transparent); }
+.pf5-arts::-webkit-scrollbar { display: none; }
+.pf5-art { flex: 0 0 calc(150px * var(--k, 1)); height: calc(210px * var(--k, 1)); scroll-snap-align: start; position: relative; border-radius: 14px; overflow: hidden; border: 0; padding: 0;
+  background: #141418; color: #fff; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; cursor: pointer; font: inherit; text-align: left; transition: transform .25s var(--ease); }
+.pf5-art:hover { transform: translateY(-3px); }
+.pf5-art-img { position: absolute !important; inset: 0; width: auto !important; max-width: none !important; aspect-ratio: auto !important; border-radius: 0 !important; box-shadow: none !important;
+  background: #1c1c22 center / cover no-repeat; display: grid; place-items: center; font-size: 40px !important; color: rgba(255,255,255,.4); }
+.pf5-art-img::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 45%, rgba(0,0,0,.72)); }
+.pf5-art b { position: relative; z-index: 1; padding: 12px 14px; font-size: calc(16px * var(--k, 1)); font-weight: 600; line-height: 1.2; }
+.pf5-art--empty { background: none; border: 1.5px dashed color-mix(in srgb, var(--ink) 35%, transparent); color: var(--ink3); align-items: center; justify-content: center; gap: 8px; }
+.pf5-art--empty b { padding: 0; font-size: calc(14px * var(--k, 1)); font-weight: 600; }
+@media (max-width: 1100px) { .pf5-center { --p: min(70vw, 420px); } }
+.pf5-wheel { height: auto; padding-bottom: 0; }
+.pf5-wheel > .pf5-cd { top: calc(var(--cd) * .5 + 4px); }
+.pf5-center { --p: min(calc(100cqw - 60px), calc(100cqh * .52), 520px); }
+.pf5-center .pf4-info { width: max(400px, var(--p)); }
+.pf5-center .pf4-info .pf2-bio { font-size: max(15px, calc(var(--p) * .036)); }
+/* 12-15 (Eric: "more gap between the albums, more space between albums and songs, artists a consistent
+   distance from the bottom"): the left pane is a column; the artists block is pushed to its foot and sits
+   40px above the window's bottom edge (Discover's streaming tiles do the same); no fade at the foot */
+.pf4-left .pf3-pane { display: flex; flex-direction: column; padding-bottom: 40px;
+  -webkit-mask: linear-gradient(transparent, #000 14px); mask: linear-gradient(transparent, #000 14px); }
+.pf4-left .pf3-pane > * { flex: 0 0 auto; }
+.pf5-h--albums { margin-top: calc(56px * var(--k, 1)); }
+.pf5-artblock { margin-top: auto; padding-top: calc(28px * var(--k, 1)); }
+.pf5-artblock .pf5-h { margin-top: 0; padding-left: 16px; }
+.pf5-arts { padding-bottom: 0; }
+.pf4-left .pf3-pane > .pf5-h--albums { margin-top: calc(56px * var(--k, 1)); }
+.pf4-left .pf3-pane { overflow-x: hidden; scrollbar-width: none; }
+.pf4-left .pf3-pane::-webkit-scrollbar { display: none; }
+/* 12-15 (Eric: "albums a bit more right, the artist portraits more right — match the left side of the songs"):
+   the portraits start where the song numbers do (the list's 6px + the row's 10px×k); the wheel and its
+   title move right by the same */
+.pf5-arts { padding-left: calc(6px + 10px * var(--k, 1)); scroll-padding-left: calc(6px + 10px * var(--k, 1)); }
+.pf5-wheel, .pf5-info { margin-left: calc(2 * (6px + 10px * var(--k, 1))); }
+/* 12-15 (Eric: "is the centre really centred? it's off the nav's centre line"): it wasn't — the side columns
+   were 1.15fr / 1fr. Equal side columns (same min) so the picture's centre = the window's centre = the logo's */
+.pf4-grid { grid-template-columns: minmax(340px, 1fr) minmax(0, 1.25fr) minmax(340px, 1fr); }
+@media (max-width: 1100px) { .pf4-grid { grid-template-columns: 1fr; } }
+
+/* ═══ SLAYYYTER · MIDWE$T PRINCE$$ (12-15, MOCK — themes.js SLAY + ART.slay) ═════════════════════════════
+   Midwest dusk: warm cream ink on a near-black, a neon pink-red for her $. The sides are one canvas (sky,
+   land, power lines, parking lot, prairie grass) masked off the reviews like Burial's glass. */
+html[data-theme="slay"] {
+  --bg: #100c0b; --panel: #181311; --panel2: #211a17;
+  --ink: #f1e6d6; --ink2: rgba(241,230,214,.64); --ink3: rgba(241,230,214,.38); --line: rgba(241,230,214,.1);
+  --gold: #ff4f6d; --disc-empty: rgba(241,230,214,.14); --deck: #0b0807; --np-accent: #ff4f6d;
+}
+html[data-theme="slay"] .tb-write, html[data-theme="slay"] .dk-go { color: #1a0608; }
+#mkt .sl-sky { position: fixed; z-index: -1; inset: 0; width: 100vw; height: 100vh; pointer-events: none; opacity: 0; transition: opacity 1.6s;
+  -webkit-mask: linear-gradient(90deg, #000 0, #000 calc(50% - var(--mk-out)), transparent calc(50% - var(--mk-in)), transparent calc(50% + var(--mk-in)), #000 calc(50% + var(--mk-out)), #000 100%);
+  mask: linear-gradient(90deg, #000 0, #000 calc(50% - var(--mk-out)), transparent calc(50% - var(--mk-in)), transparent calc(50% + var(--mk-in)), #000 calc(50% + var(--mk-out)), #000 100%); }
+#mkt.mk-in .sl-sky { opacity: 1; }
+#mkt .sl-l, #mkt .sl-r { z-index: 40; pointer-events: none; }
+.sl-l > *, .sl-r > * { opacity: 0; transition: opacity 1.4s, transform 1.4s var(--ease); }
+#mkt.mk-in .sl-l > *, #mkt.mk-in .sl-r > * { opacity: 1; }
+/* the disposable-camera print: flash-flat colour, a white border, the orange date stamp */
+.sl-photo { position: absolute; top: 2%; left: 12%; width: min(46%, 260px); margin: 0; padding: 9px 9px 30px; background: #f4efe6; border-radius: 3px;
+  box-shadow: 0 18px 40px rgba(0,0,0,.45); transform: rotate(-4deg) translateY(calc(var(--sy, 0) * -.04px)); }
+.sl-photo img { display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: cover; background: #2a211d; opacity: 0; transition: opacity 1s;
+  filter: saturate(1.25) contrast(1.08) sepia(.12) brightness(1.04); }
+.sl-photo img.ok { opacity: 1; }
+.sl-photo figcaption { position: absolute; right: 18px; bottom: 40px; font: 500 15px/1 'DM Mono', monospace; letter-spacing: .06em; color: #ff8a2a;
+  text-shadow: 0 0 6px rgba(255,120,30,.9), 0 0 1px #ffb070; }
+.sl-photo::after { content: ''; position: absolute; inset: 9px 9px 30px; pointer-events: none; background: radial-gradient(circle at 50% 38%, rgba(255,255,255,.12), transparent 46%, rgba(0,0,0,.32)); }
+/* the roadside pylon: a sign cabinet with the neon $, the letter board, PRE-$AVE, a pole down into the grass */
+.sl-pylon { position: absolute; left: 10%; bottom: 0; top: 47%; width: min(62%, 330px); display: flex; flex-direction: column; align-items: center; transform: rotate(calc(var(--sv, 0) * -.4deg)); transform-origin: 50% 100%; }
+.sl-cab { position: relative; z-index: 1; width: 100%; padding: 6px 0 10px; border-radius: 18px 18px 10px 10px; background: linear-gradient(180deg, #1c1513, #0e0a09);
+  box-shadow: 0 0 0 3px #2c221e, 0 20px 40px rgba(0,0,0,.5); display: flex; flex-direction: column; align-items: center; }
+.sl-neon { font: 500 clamp(84px, 9vw, 160px)/1 'Barlow Condensed', sans-serif; color: #ffd6de;
+  text-shadow: 0 0 4px #ff9fb2, 0 0 14px #ff4f6d, 0 0 32px #ff2d55, 0 0 64px rgba(255,45,85,.55); animation: sl-flick 7s infinite steps(1); }
+@keyframes sl-flick { 0%, 41%, 44%, 46%, 100% { opacity: 1; } 42%, 45% { opacity: .35; } 43% { opacity: .8; } }
+.sl-name { margin-top: -4px; font: 500 15px/1 'Barlow Condensed', sans-serif; letter-spacing: .42em; padding-left: .42em; color: #f6e7c8; text-shadow: 0 0 8px rgba(255,214,150,.5); }
+.sl-board { position: relative; z-index: 1; width: 92%; margin-top: 10px; padding: 10px 8px; background: linear-gradient(180deg, #fffaf0, #efe5d0); border: 4px solid #2c221e; border-radius: 4px;
+  box-shadow: 0 0 24px rgba(255,236,200,.35), 0 14px 30px rgba(0,0,0,.4); display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.sl-row { display: flex; justify-content: center; gap: 3px; }
+.sl-row i { font: 500 clamp(18px, 1.9vw, 30px)/1 'Barlow Condensed', sans-serif; font-style: normal; color: #141010; min-width: .62em; text-align: center; padding: 3px 2px 1px;
+  border-bottom: 2px solid rgba(0,0,0,.08); transform: rotate(var(--r)) translateY(var(--y)); }
+.sl-row--sm i { font-size: clamp(13px, 1.1vw, 18px); color: #b3122f; }
+.sl-btn { position: relative; z-index: 1; margin-top: 14px; pointer-events: auto; cursor: pointer; border: 0; border-radius: 999px; padding: 11px 26px;
+  font: 500 16px/1 'Barlow Condensed', sans-serif; letter-spacing: .22em; padding-left: calc(26px + .22em); color: #1a0608; background: #ff4f6d;
+  box-shadow: 0 0 20px rgba(255,79,109,.55); transition: transform .15s, box-shadow .15s; }
+.sl-btn:hover { transform: translateY(-1px); box-shadow: 0 0 30px rgba(255,79,109,.8); }
+.sl-pole { flex: 1; width: 14px; margin-top: -2px; background: linear-gradient(90deg, #120d0b, #2b221e 45%, #0d0a09); box-shadow: 0 0 0 1px rgba(0,0,0,.3); }
+.sl-mock { position: absolute; left: 12%; bottom: 6px; font: 500 10px/1 'DM Mono', monospace; letter-spacing: .14em; color: rgba(241,230,214,.55); }
+/* the tracklist as green highway signs (right), swaying a touch with a fast scroll */
+.sl-r { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; padding: 2% 10% 0 12%; }
+.sl-signs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; width: 100%; max-width: 460px; }
+.sl-sign { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 10px 14px 12px; border-radius: 8px; background: #0e6a3e;
+  box-shadow: inset 0 0 0 2px #0e6a3e, inset 0 0 0 4px #f4f1e8, 0 10px 24px rgba(0,0,0,.4); color: #f4f1e8; font-family: 'Barlow Condensed', sans-serif; text-transform: uppercase;
+  transform: rotate(calc(var(--sv, 0) * .25deg * (var(--d) - 4) / 4)); transition-delay: calc(var(--d) * .08s); }
+.sl-sign i { font-style: normal; font-weight: 500; font-size: 11px; letter-spacing: .12em; padding: 2px 7px; border-radius: 3px; background: #f4f1e8; color: #0e6a3e; }
+.sl-sign b { font-weight: 500; font-size: clamp(14px, 1.15vw, 19px); line-height: 1.1; letter-spacing: .04em; }
+.sl-sign--big { width: 100%; max-width: 460px; align-items: center; text-align: center; padding: 14px 16px 16px; }
+.sl-sign--big b { font-size: clamp(22px, 2vw, 34px); letter-spacing: .14em; }
+.sl-sign--big span { font-weight: 500; font-size: clamp(15px, 1.25vw, 22px); letter-spacing: .1em; }
+.sl-sign--big em { font-style: normal; font-weight: 300; font-size: 12px; letter-spacing: .3em; opacity: .85; margin-top: 4px; }
+.sl-r { padding: 18px 26px 0 30px; }
+.sl-photo img { filter: saturate(1.3) contrast(1.16) sepia(.1) brightness(.94); }
+.sl-photo::after { background: radial-gradient(circle at 50% 38%, rgba(255,255,255,.06), transparent 46%, rgba(0,0,0,.38)); }
+/* round 2 (12-16): the three.js prairie fades in once three has loaded and drawn */
+#mkt .sl-sky { opacity: 0 !important; transition: opacity 1.8s; }
+#mkt.mk-in .sl-sky.ready { opacity: 1 !important; }
+/* round 3 (12-16): the glass logo scene (web/slay-glass.js) + one small caption, plain type */
+.sl-cap { position: absolute; left: 0; right: 0; bottom: 8%; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; color: #fff; text-shadow: 0 1px 14px rgba(0,0,0,.55); }
+.sl-cap b { font: 700 15px/1.2 var(--font); letter-spacing: .32em; padding-left: .32em; }
+.sl-cap span { font: 500 13px/1.3 var(--font); opacity: .85; }
+.sl-pre { pointer-events: auto; margin-top: 10px; border: 1px solid rgba(255,255,255,.7); background: rgba(255,255,255,.12); color: #fff; border-radius: 999px; padding: 8px 20px; font: 600 13px/1 var(--font); cursor: pointer;
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.sl-pre:hover { background: rgba(255,255,255,.24); }
+.sl-cap i { margin-top: 6px; font: 500 10px/1 var(--font); font-style: normal; letter-spacing: .12em; text-transform: uppercase; opacity: .6; }
+/* 12-16: a quiet loader where the logo will stand, until the scene is up (libraries + a 5.8 MB HDR + the GPU) */
+.sl-load { position: absolute; left: 0; right: 0; top: 42%; display: flex; flex-direction: column; align-items: center; gap: 12px; color: rgba(241,230,214,.6);
+  font: 600 11px/1 var(--font); letter-spacing: .24em; text-transform: uppercase; transition: opacity .8s; }
+.sl-load i { width: 54px; height: 54px; border-radius: 50%; border: 2px solid rgba(255,79,109,.2); border-top-color: #ff4f6d; animation: sl-spin 1s linear infinite; }
+@keyframes sl-spin { to { transform: rotate(360deg); } }
+#mkt .sl-sky.ready ~ .sl-l .sl-load { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .sl-load i { animation: none; } }
+/* ── SLAYYYTER round 5 (12-18): THE FAN WALL, all text (themes.js SLAY). Each side area is a wall of 9px rows of
+   7px marquees in the ink colour (round 3: the video behind the letters is gone). The logo + album (top-left),
+   "Enter experience" (middle of the left wall, three rows tall) and the message box (centre of the right wall,
+   blue) sit on top with NO panel: themes.js draws their letters and shapes into a hidden canvas and cuts every
+   row where it would touch one, so the lines wrap round each letter and each form. ── */
+#mkt .sy-l, #mkt .sy-r { z-index: 40; top: var(--tb); bottom: 0; pointer-events: none; color: var(--ink); opacity: 0; transition: opacity .8s; --sy-blue: #3d8bff; }
+#mkt.mk-in .sy-l, #mkt.mk-in .sy-r { opacity: 1; }
+.sy-wall { position: absolute; inset: 0; overflow: hidden; }
+.sy-rows { position: absolute; inset: 0; overflow: hidden; color: var(--ink); user-select: none; }
+.sy-l .sy-rows { -webkit-mask: linear-gradient(90deg, #000 calc(100% - 80px), transparent); mask: linear-gradient(90deg, #000 calc(100% - 80px), transparent); }   /* the lines fade out towards the page */
+.sy-r .sy-rows { -webkit-mask: linear-gradient(270deg, #000 calc(100% - 80px), transparent); mask: linear-gradient(270deg, #000 calc(100% - 80px), transparent); }
+.sy-row { position: relative; height: 9px; white-space: nowrap; font: 600 7px/9px var(--font); letter-spacing: .08em; text-transform: uppercase; opacity: var(--o, .6); }
+/* a row is cut into the stretches that are free: where it meets the title, the logo or the message box it stops and carries on past them */
+.sy-seg { position: absolute; top: 0; height: 9px; overflow: hidden; }
+.sy-track { display: inline-flex; animation: sy-run 90s linear infinite; }
+.sy-row.rev .sy-track { animation-direction: reverse; }
+.sy-track i { font-style: normal; }
+.sy-track b { font-weight: 800; }
+.sy-track u { padding: 0 .9em; text-decoration: none; }
+@keyframes sy-run { to { transform: translateX(-50%); } }
+.sy-head { position: absolute; z-index: 4; left: 0; top: 0; padding: 22px 26px 20px 26px; }   /* no panel: the lines wrap round the logo and each line of type */
+.sy-logo { display: block; width: 192px; height: 192px; }   /* 12-18: 3x (was 64) */
+.sy-album { margin: 16px 0 0; max-width: 13em; font: 500 20px/1.15 var(--font); letter-spacing: -.01em; text-wrap: balance; }
+.sy-enter { position: absolute; z-index: 4; left: 50%; top: 50%; translate: -50% 0; margin: 0; padding: 0; border: 0; background: none; pointer-events: auto; cursor: pointer; white-space: nowrap; color: var(--ink); font: 600 27px/27px var(--font); letter-spacing: -.01em; transition: color .15s; }   /* 27px = three 9px rows; no panel, the lines wrap round its letters */
+.sy-enter:hover, .sy-enter:focus-visible { color: var(--sy-blue); outline: 0; }
+/* the experience (html.sy-exp, set by SLAY.enter): the page under the nav turns into the room */
+html.sy-exp { overflow: hidden; }
+#view :is(.dk-box, .dk-svg, .dk-pill, .dk-slot, .bvq, .hf, .rv-stack), .ft { transition: opacity .5s; }
+html.sy-exp #view :is(.dk-box, .dk-svg, .dk-pill, .dk-slot, .bvq, .hf, .rv-stack), html.sy-exp .ft { opacity: 0; pointer-events: none; }
+.sy-exp-box { position: fixed; z-index: 30; inset: 0; overflow: hidden; background: #0d0c0b; opacity: 0; transition: opacity .9s .25s; }   /* the whole page, sides included; the nav floats over it (no bar) */
+.sy-exp-box::after { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 120px; pointer-events: none; background: linear-gradient(rgba(0,0,0,.5), transparent); }   /* just enough shade for the nav's words */
+html.sy-exp #view, html.sy-exp #view * { pointer-events: none !important; }   /* the faded home page sat on top of the room and swallowed every click */
+html.sy-exp #view .dk-cd { z-index: 35; position: fixed !important; left: var(--sy-cd-left, 26px) !important; top: var(--sy-cd-top, 420px) !important; width: 96px !important; height: 96px !important; }   /* the CD sits under "Leave experience" */
+html.sy-exp #view .dk-cd, html.sy-exp #view .dk-cd * { pointer-events: auto !important; cursor: pointer; }   /* and can be clicked: it opens the room's jukebox (themes.js cdClick) */
+html.sy-exp #view .dk-cd .cd { width: 100% !important; height: 100% !important; }
+html.sy-exp #view .dk-cd-t { left: 0; transform: none; }
+html.sy-exp .sy-wall, html.sy-exp .sy-form, html.sy-exp .sy-enter { opacity: 0; pointer-events: none; }   /* only the album info stays */
+.sy-wall, .sy-form, .sy-enter { transition: opacity .5s, color .15s; }
+html.sy-exp .sy-head, html.sy-exp #view .dk-cd-t { text-shadow: 0 1px 10px rgba(0,0,0,.75); }
+html.sy-exp .sy-head, html.sy-exp .sy-date { color: #fff; }
+.sy-leave { display: none; margin: 14px 0 0; padding: 0; border: 0; background: none; pointer-events: auto; cursor: pointer; color: #fff; font: 500 12px/1.3 var(--font); text-decoration: underline; text-underline-offset: 3px; text-shadow: inherit; }
+html.sy-exp .sy-leave { display: block; }
+.sy-leave:hover { color: var(--sy-blue); }
+.sy-exp-box.in { opacity: 1; }
+.sy-exp-box iframe { display: block; width: 100%; height: 100%; border: 0; }
+.sy-date { margin: 6px 0 0; font: 500 12px/1.3 var(--font); letter-spacing: .04em; color: var(--ink2); font-variant-numeric: tabular-nums; }
+.sy-form { position: absolute; z-index: 4; left: 50%; top: 46%; translate: -50% -50%; width: min(300px, calc(100% - 40px)); pointer-events: auto; display: flex; flex-direction: column; gap: 10px; padding: 0; }
+.sy-form label { font: 500 20px/1.15 var(--font); letter-spacing: -.01em; text-wrap: balance; color: var(--sy-blue); }
+.sy-in { display: flex; align-items: center; gap: 8px; padding-bottom: 7px; border-bottom: 1px solid var(--ink3); transition: border-color .15s; }
+.sy-in:focus-within { border-color: var(--sy-blue); }
+.sy-in input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--ink); font: 400 14px/1.4 var(--font); }
+.sy-in input::placeholder { color: var(--ink3); }
+.sy-in button { flex: 0 0 auto; border: 0; border-radius: 999px; padding: 7px 14px; background: var(--sy-blue); color: #04122b; font: 600 12px/1 var(--font); cursor: pointer; }
+.sy-count { margin: 0; font: 500 12px/1.3 var(--font); color: var(--ink2); font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) { .sy-track { animation: none; } }
+/* the chain (12-16): grabbing a link */
+html.sl-grabbing, html.sl-grabbing * { cursor: grabbing !important; user-select: none !important; }

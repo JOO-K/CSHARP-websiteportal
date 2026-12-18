@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0d0c0b">
+<title>Slayyyter · the room</title>
+<script>if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('embed');</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  html, body { margin: 0; height: 100%; background: #0d0c0b; color: #efe9df; font-family: 'DM Sans', system-ui, sans-serif; overflow: hidden; }
+  #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }   /* only the room's own canvas: games and the laptop draw on canvases too */
+  #gate { position: fixed; inset: 0; display: grid; place-items: center; background: radial-gradient(120% 90% at 50% 30%, #2a2016 0%, #0d0c0b 70%); transition: opacity .6s; z-index: 5; }
+  #gate.gone { opacity: 0; pointer-events: none; }
+  .card { text-align: center; width: min(340px, 82vw); }
+  .card h1 { font-weight: 500; font-size: 26px; margin: 0 0 6px; letter-spacing: -.01em; }
+  .card p { margin: 0 0 22px; color: #a89f92; font-size: 14px; line-height: 1.45; }
+  .track { height: 3px; border-radius: 3px; background: #2b2620; overflow: hidden; margin-bottom: 18px; }
+  #bar { height: 100%; width: 0; background: #e8a83c; transition: width .2s; }
+  #enter { font: inherit; font-weight: 500; font-size: 15px; color: #14110d; background: #e8a83c; border: 0; border-radius: 999px; padding: 13px 26px; cursor: pointer; }
+  #enter:disabled { background: #3a332a; color: #857b6d; cursor: default; }
+  #status { margin-top: 14px; font-size: 12px; color: #857b6d; min-height: 16px; }
+  #hud { position: fixed; left: 14px; bottom: 12px; font-size: 12px; color: #d9d2c6; opacity: .75; text-shadow: 0 1px 3px #000; pointer-events: none; z-index: 3; line-height: 1.5; }
+  #hud b { font-weight: 600; }
+  #fps { position: fixed; right: 14px; top: 10px; font-size: 12px; color: #d9d2c6; opacity: .7; text-shadow: 0 1px 3px #000; z-index: 3; }
+  #stick { position: fixed; width: 110px; height: 110px; border-radius: 50%; border: 1.5px solid #ffffff44; display: none; z-index: 3; pointer-events: none; }
+  #stick i { position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; margin: -22px; border-radius: 50%; background: #ffffff55; }
+  .embed #gate { background: #0d0c0b; } .embed .card h1, .embed .card p, .embed #enter, .embed #fps { display: none; }
+</style>
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="gate"><div class="card">
+  <h1>Walk3D lab</h1>
+  <p>A brutalist living room, late afternoon. Built and lit entirely in code.</p>
+  <div class="track"><div id="bar"></div></div>
+  <button id="enter" disabled>Loading…</button>
+  <div id="status"></div>
+</div></div>
+<div id="hud"></div>
+<div id="fps"></div>
+<div id="stick"><i></i></div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

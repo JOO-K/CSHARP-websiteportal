@@ -27,6 +27,7 @@
     { id: 'nina', name: 'Nina Jirachi', sub: 'Heartware · mock', sw: ['#6ef6ff', '#ff3df2', '#05060c'] },
     { id: 'aero', name: 'Aerosmith', sub: 'Night Train to Boston · mock', sw: ['#e2a634', '#d4572a', '#120d0a'] },
     { id: 'burial', name: 'Burial', sub: 'Sodium · mock EP', sw: ['#f39a3d', '#c4ccd1', '#080a0c'] },
+    { id: 'slay', name: 'Slayyyter', sub: 'MIDWE$T PRINCE$$ · mock', sw: ['#ff4f6d', '#f1e6d6', '#100c0b'] },
   ];
 
   /* ── THE WINGS (round 6, Eric 12-07: back to the paper style, but "the
@@ -243,6 +244,26 @@
      tilted paper prints ("the story so far"). All behind the page (z -1)
      except the Pre-save tab. */
   const ART = {
+    // SLAYYYTER round 5 (12-18, Eric: "take out the 3D scene … the whole thing text based"): THE FAN WALL.
+    // Left: her circle-$ logo top-left, the album (20px) and its date under it. Right: a box to leave a
+    // message. Everything else in both side areas is rows of 7px marquees of the fans' messages (SLAY below).
+    slay() {
+      // 12-18 round 2: the letters ARE the screen — a close-up of her face (the "Hollywood Starlet" GIF from her own
+      // GIPHY channel, I Love Hollywood! video) plays behind each wall and only shows through the text (desk.css: white
+      // text on black, multiplied over the video). Hot-linked from GIPHY: fine for the mock-up, swap for footage
+      // from her team before anything public.
+      return `<section class="mk-zone mk-zone--l sy-l" aria-label="Slayyyter">
+          <div class="sy-wall"><div class="sy-rows" aria-hidden="true"></div></div>
+          <button class="sy-enter" id="syEnter" type="button">Enter experience</button>
+          <div class="sy-head"><img class="sy-logo" src="images/mk/slayyyter-logo-cut.png" alt="Slayyyter"><h2 class="sy-album" id="syAlbum">WOR$T GIRL IN AMERICA</h2><p class="sy-date" id="syDate">03.27.26</p><button class="sy-leave" id="syLeave" type="button">Leave experience</button></div>
+        </section>
+        <section class="mk-zone mk-zone--r sy-r" aria-label="The fan wall">
+          <div class="sy-wall"><div class="sy-rows" aria-hidden="true"></div></div>
+          <form class="sy-form" id="syForm"><label for="syMsg">Leave a message on the wall</label>
+            <div class="sy-in"><input id="syMsg" type="text" maxlength="90" autocomplete="off" placeholder="say something to her"><button type="submit">Post</button></div>
+            <p class="sy-count" id="syCount"></p></form>
+        </section>`;
+    },
     // THE MARÍAS (Eric 12-07: "moody, not edgy … use the bottom of the screen as
     // if there's a body of water there, but you can only tell by the ripples
     // when a drop falls into it — isometric, ~20° perspective"). Just the
@@ -1960,6 +1981,166 @@ void main(){
 
   addEventListener('resize', () => WATER.resize());
 
+  // Round 5 (12-18): the fan wall. Both side areas are stacked 9px rows; each row is one line of messages
+  // that scrolls sideways forever (the text is laid out twice and slid by half its width, so the loop has
+  // no seam). Rows alternate direction and drift at slightly different speeds. A message you post is saved
+  // on this device (sdweb:slaywall) and joins the rows at once. ⚠ PROTOTYPE: nothing is sent
+  // anywhere — a public archive needs a server and moderation. The seed lines are invented.
+  // (web/slay-chain.js and web/slay-glass.js are kept on disk but no longer loaded.)
+  const SLAY = (() => {
+    const SEED = ['i have not known peace since track 3', 'midwest princess forever', 'play it at my funeral and my wedding', 'she ate and left no crumbs',
+      'best night of my life was a slayyyter show', 'this album fixed my credit score', 'crying in the club (complimentary)', 'need the vinyl like i need air',
+      'the bridge on track 5 changed my brain chemistry', 'i drove four hours and would do it again', 'pop music is so back', 'mother is mothering',
+      'saw her in a basement in 2019, look at her now', 'my roommate knows every word against her will', 'put this on and the dishes did themselves', 'no skips, checked twice',
+      'someone tell my boss i am not coming in', 'the dollar sign is a lifestyle', 'she said what she said', 'glitter in my car for six months and counting',
+      'i learned the choreography in a parking lot', 'tour when', 'come to brazil', 'come to ohio', 'come to manila', 'this is the one', 'album of the year, do not argue',
+      'i have listened 41 times today', 'my gym playlist is just this now', 'the synths!!!', 'whoever mixed the low end, thank you', 'screamed so loud i lost my voice',
+      'front row, worth the 9 hour line', 'she waved at me, i think', 'this got me through finals', 'this got me through a breakup', 'this got me through the dmv',
+      'red lipstick, bad decisions', 'turn it up', 'again', 'again again', 'the outro, are you kidding', 'she really is that girl', 'letting this one ruin my life',
+      'my mom likes it too, sorry', 'summer starts when this plays', 'wrote this from the pit', 'i would follow her into battle'];
+    const KEY = 'sdweb:slaywall';
+    let mine = [], timer = 0, on = false;
+    const load = () => { try { mine = JSON.parse(localStorage.getItem(KEY) || '[]').filter(m => m && typeof m.t === 'string').slice(0, 200); } catch (e) { mine = []; } };
+    const save = () => { try { localStorage.setItem(KEY, JSON.stringify(mine.slice(0, 200))); } catch (e) {} };
+    // a small seeded generator, so the wall is the same lines every visit and only the new messages change it
+    const rng = seed => () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+    // What the lines must flow AROUND, in a wall's own coordinates. Not boxes: the real SHAPES. Every letter of the
+    // title, the date, "Enter experience" and the message label is drawn into a hidden canvas exactly where it sits
+    // on the page, the logo is drawn from its own cut-out, and the input row is filled in (you type there). Each 9px
+    // row then reads that picture to find where it is free, so the lines follow each letter and each form.
+    function obstacles(wall, W, H) {
+      const zone = wall.parentNode, w0 = wall.getBoundingClientRect();
+      const cv = document.createElement('canvas'); cv.width = Math.max(1, W); cv.height = Math.max(1, H);
+      const g = cv.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#000'; g.textBaseline = 'alphabetic';
+      zone.querySelectorAll('.sy-album, .sy-date, .sy-enter, .sy-form label, .sy-count').forEach(el => {
+        const cs = getComputedStyle(el), up = cs.textTransform === 'uppercase';
+        g.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+        const asc = g.measureText('H').fontBoundingBoxAscent, rg = document.createRange();
+        const tw = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        for (let n = tw.nextNode(); n; n = tw.nextNode()) for (let i = 0; i < n.data.length; i++) {
+          const ch = n.data[i]; if (!ch.trim()) continue;
+          rg.setStart(n, i); rg.setEnd(n, i + 1); const q = rg.getClientRects()[0]; if (!q) continue;
+          g.fillText(up ? ch.toUpperCase() : ch, q.left - w0.left, q.top - w0.top + asc);
+        }
+      });
+      zone.querySelectorAll('.sy-in').forEach(el => { const q = el.getBoundingClientRect(); g.fillRect(q.left - w0.left, q.top - w0.top, q.width, q.height); });
+      zone.querySelectorAll('.sy-logo').forEach(el => {
+        const q = el.getBoundingClientRect();
+        if (el.complete && el.naturalWidth) g.drawImage(el, q.left - w0.left, q.top - w0.top, q.width, q.height);
+        else el.addEventListener('load', () => { if (on) build(); }, { once: true });
+      });
+      let a = null; try { a = g.getImageData(0, 0, cv.width, cv.height).data; } catch (e) {}   // a page opened as a file can't read the logo back
+      return { a, W: cv.width, H: cv.height };
+    }
+    // the stretches of one 9px row that are free: every column where no letter or shape crosses the row (+ a small gap)
+    function freeSpans(y, W, ob) {
+      if (!ob.a) return [[0, W]];
+      const GX = 5, GY = 2, MIN = 12, y0 = Math.max(0, y - GY), y1 = Math.min(ob.H, y + 9 + GY), out = [];
+      let x = 0, start = -1, last = -1;   // start/last: the first and last filled column of the shape being passed
+      const flush = () => { if (start < 0) return; if (start - GX - x >= MIN) out.push([x, start - GX]); x = last + 1 + GX; start = -1; };
+      for (let c = 0; c < ob.W; c++) {
+        let hit = false; for (let r = y0; r < y1 && !hit; r++) hit = ob.a[(r * ob.W + c) * 4 + 3] > 60;
+        if (hit) { if (start >= 0 && c - last > 2 * GX + MIN) flush(); if (start < 0) start = c; last = c; }
+      }
+      flush();
+      if (W - x >= MIN) out.push([x, W]);
+      return out;
+    }
+    function build() {
+      const boxes = document.querySelectorAll('#mkt .sy-rows'); if (!boxes.length) return;
+      const fresh = mine.slice(0, 6);
+      boxes.forEach((box, side) => {
+        const r = rng(7 + side * 101), W = box.clientWidth, rows = Math.max(0, Math.floor(box.clientHeight / 9)), need = Math.ceil(W / 3.4) + 40;   // characters to overfill one row
+        const en = box.parentNode.parentNode.querySelector('.sy-enter'); if (en) en.style.top = Math.round((box.clientHeight / 2 - 13.5) / 9) * 9 + 'px';   // three rows tall, sitting exactly on three rows
+        const ob = obstacles(box.parentNode, W, box.clientHeight);
+        let html = '';
+        for (let k = 0; k < rows; k++) {
+          let seq = '', len = 0, first = true;
+          while (len < need) {
+            // every third row opens with one of your own recent messages, so a post shows up straight away
+            const own = first && fresh.length && k % 3 === side % 3 ? fresh[(k / 3 | 0) % fresh.length] : (mine.length && r() < 0.04 ? mine[Math.floor(r() * mine.length)] : null);
+            const t = own ? own.t : SEED[Math.floor(r() * SEED.length)];
+            seq += (own ? '<b>' + esc(t) + '</b>' : esc(t)) + '<u>$</u>'; len += t.length + 3; first = false;
+          }
+          const o = (0.6 + r() * 0.4).toFixed(2), v = (9 + r() * 16).toFixed(1), rev = k % 2 ? ' rev' : '';
+          // one moving line per free stretch: a row that meets the title or the logo splits and carries on past it
+          html += `<div class="sy-row${rev}" style="--o:${o};--v:${v}">` + freeSpans(k * 9, W, ob).map(([a, b]) => `<span class="sy-seg" style="left:${a.toFixed(1)}px;width:${(b - a).toFixed(1)}px"><span class="sy-track"><i>${seq}</i><i>${seq}</i></span></span>`).join('') + '</div>';
+        }
+        box.innerHTML = html;
+        // speed is in px per second, so long and short lines drift at the same pace
+        box.querySelectorAll('.sy-track').forEach(t => { const w = t.scrollWidth / 2, v = +t.closest('.sy-row').style.getPropertyValue('--v'); t.style.animationDuration = (w / v).toFixed(1) + 's'; t.style.animationDelay = (-r() * w / v).toFixed(1) + 's'; });
+      });
+      const c = document.getElementById('syCount'); if (c) { const n = SEED.length + mine.length, txt = n + ' messages on the wall' + (mine.length ? ' · ' + mine.length + ' from you' : ''); if (c.textContent !== txt) { c.textContent = txt; return build(); } }   // the count's own width changed: wrap again
+    }
+    const onResize = () => { clearTimeout(timer); timer = setTimeout(() => { build(); placeExp(); }, 180); };
+    // ENTER EXPERIENCE: the home page turns into the room. The nav and the deck's CD stay (the CD takes her album's
+    // cover), the deck's boxes, the search and the reviews fade out, and the walkable 3D room (exp/slay3d, the
+    // walk3d-lab scene with the jukebox, loaded only now, in a frame) fades in where the reviews were.
+    let exp = false, cover = '', cdWas = null;
+    const cdImg = () => document.querySelector('#view .dk-cd .cd img');
+    // in the room the deck's CD sits under "Leave experience" (desk.css pins it there) and a click opens the room's jukebox
+    function placeExp() {
+      const lv = document.getElementById('syLeave'), q = lv && lv.getBoundingClientRect(); if (!q || !q.height) return;
+      document.documentElement.style.setProperty('--sy-cd-top', Math.round(q.bottom + 18) + 'px'); document.documentElement.style.setProperty('--sy-cd-left', Math.round(q.left) + 'px');
+    }
+    function cdClick(e) {
+      if (!exp || !e.target.closest || !e.target.closest('#view .dk-cd')) return; e.preventDefault(); e.stopPropagation();
+      const f = document.querySelector('#syExp iframe'), w = f && f.contentWindow; try { if (w && w.__jb) { w.__jb.isOpen() ? w.__jb.close() : w.__jb.open(); w.focus(); } } catch (err) {}
+    }
+    function paintCd() { const im = cdImg(); if (!exp || !im || !cover || im.src === cover) return; if (cdWas === null) cdWas = im.getAttribute('src'); im.src = cover; }
+    // WARM-UP: the moment the pointer comes near the button (or the page has sat idle a few seconds) the room's files
+    // start downloading quietly into the browser's cache, so pressing Enter does not wait on the network.
+    const ROOM_FILES = ["baked/manifest.json", "baked/lightmap.png", "baked/lightdir.png", "baked/probes.bin", "tex/0_albedo.webp", "tex/0_nr.webp", "tex/1_albedo.webp", "tex/1_nr.webp", "tex/2_albedo.webp", "tex/2_nr.webp", "tex/3_albedo.webp", "tex/3_nr.webp", "tex/4_albedo.webp", "tex/4_nr.webp", "tex/5_albedo.webp", "tex/5_nr.webp", "tex/6_albedo.webp", "tex/6_nr.webp", "tex/7_albedo.webp", "tex/7_nr.webp", "tex/8_albedo.webp", "tex/8_nr.webp", "tex/slayyyter-logo.png", "splat/meta.json", "splat/means_l.webp", "splat/means_u.webp", "splat/quats.webp", "splat/scales.webp", "splat/sh0.webp"];
+    let warmed = false;
+    function warm() {
+      if (warmed || (navigator.connection && navigator.connection.saveData)) return; warmed = true;
+      ROOM_FILES.forEach((f, i) => setTimeout(() => { fetch('exp/slay3d/' + f, { priority: 'low' }).catch(() => {}); }, i * 60));
+      fetch('https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js', { priority: 'low' }).catch(() => {});
+    }
+    function enter() {
+      if (exp || !document.querySelector('#view .dk-host')) return;
+      exp = true; scrollTo(0, 0); document.documentElement.classList.add('sy-exp');
+      paintCd();
+      const box = document.createElement('div'); box.id = 'syExp'; box.className = 'sy-exp-box';
+      box.innerHTML = '<iframe title="Slayyyter: the room" src="exp/slay3d/index.html?embed=1" allow="autoplay; fullscreen"></iframe>';
+      document.body.appendChild(box); requestAnimationFrame(() => { box.classList.add('in'); placeExp(); }); setTimeout(placeExp, 400);
+    }
+    const onRoomMsg = e => { if (e.origin === location.origin && e.data && e.data.type === 'slay3d-exit') leave(); };   // the room's exit door was pushed
+    function leave() {
+      if (!exp) return; exp = false; document.documentElement.classList.remove('sy-exp');
+      const im = cdImg(); if (im && cdWas !== null) im.src = cdWas; cdWas = null;
+      const box = document.getElementById('syExp'); if (box) box.remove();   // removing the frame stops the room and its music
+      if (on) build();
+    }
+    function post(e) {
+      e.preventDefault();
+      const inp = document.getElementById('syMsg'); if (!inp) return;
+      const t = inp.value.replace(/\s+/g, ' ').trim().slice(0, 90); if (!t) return;
+      mine.unshift({ t, at: Date.now() }); save(); inp.value = ''; build();
+      if (window.SD && SD.toast) SD.toast('On the wall');
+    }
+    return {
+      start() {
+        if (on) return; on = true; load(); build(); addEventListener('resize', onResize);
+        const en = document.getElementById('syEnter'); if (en) en.addEventListener('click', enter); en.addEventListener('pointerenter', warm);
+        const zl = document.querySelector('#mkt .sy-l'); if (zl) zl.addEventListener('pointermove', warm, { once: true });
+        setTimeout(() => { if (on) warm(); }, 4000);
+        const lv = document.getElementById('syLeave'); if (lv) lv.addEventListener('click', leave);
+        addEventListener('hashchange', leave); addEventListener('message', onRoomMsg); document.addEventListener('click', cdClick, true);
+        const f = document.getElementById('syForm'); if (f) f.addEventListener('submit', post);
+        if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (on) build(); });
+        // the album and its date are her real latest album, from Deezer (the markup carries a fallback)
+        SD.dz('artist/50452132/albums?limit=50').then(al => {
+          const list = ((al && al.data) || []).filter(x => x.record_type === 'album').sort((x, y) => (y.release_date || '').localeCompare(x.release_date || ''));
+          const a = list[0], ti = document.getElementById('syAlbum'), da = document.getElementById('syDate'); if (!a || !ti || !da) return;
+          const d = (a.release_date || '').split('-'); ti.textContent = a.title; cover = a.cover_xl || a.cover_big || ''; paintCd(); if (d.length === 3) da.textContent = d[1] + '.' + d[2] + '.' + d[0].slice(2);
+          if (on) build();
+        }).catch(() => {});
+      },
+      stop() { leave(); on = false; removeEventListener('resize', onResize); removeEventListener('hashchange', leave); removeEventListener('message', onRoomMsg); document.removeEventListener('click', cdClick, true); clearTimeout(timer); },
+    };
+  })();
+
   /* ── mount ─────────────────────────────────────────────────────────────── */
   const host = document.createElement('div');
   host.id = 'mkt';
@@ -1976,6 +2157,10 @@ void main(){
     NINA[t === 'nina' ? 'start' : 'stop']();
     AERO[t === 'aero' ? 'start' : 'stop']();
     BURIAL[t === 'burial' ? 'start' : 'stop']();
+    SLAY.stop();
+    if (t === 'slay') {
+      requestAnimationFrame(() => { SLAY.start(); host.classList.add('mk-in'); if (typeof kick === 'function') kick(); });
+    }
     if (t === 'burial') requestAnimationFrame(() => { host.classList.add('mk-in'); if (typeof kick === 'function') kick(); });
     if (t === 'aero') requestAnimationFrame(() => { host.classList.add('mk-in'); if (typeof kick === 'function') kick(); });
     if (t === 'nina') requestAnimationFrame(() => { host.classList.add('mk-in'); if (typeof kick === 'function') kick(); });
@@ -2042,6 +2227,7 @@ void main(){
   document.addEventListener('click', e => { if (!wrap.contains(e.target)) open(false); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') open(false); });
   host.addEventListener('click', e => { if (e.target.closest('[data-mk="presave-bu"]')) SD.toast('Mockup — there is no Sodium EP'); });
+  host.addEventListener('click', e => { if (e.target.closest('[data-mk="presave-sl"]')) SD.toast('Mockup — this is not a real release'); });
   host.addEventListener('click', e => { if (e.target.closest('[data-mk="presave-ae"]')) SD.toast('Mockup — there is no Night Train to Boston album'); });
   host.addEventListener('click', e => { if (e.target.closest('[data-mk="presave-nj"]')) SD.toast('Mockup — there is no HEARTWARE album'); });
   host.addEventListener('click', e => { if (e.target.closest('[data-mk="presave-mr"]')) SD.toast('Mockup — there is no agua lenta album'); });

@@ -27,7 +27,7 @@ const INTEGRATED = /Intel|Iris|UHD|HD Graphics|Radeon\(TM\) (Vega|R\d|Graphics)|
 const MOBILE = Q.get('q') === 'low' || (Q.get('q') !== 'high' && (WEAK || INTEGRATED || matchMedia('(pointer:coarse)').matches || /Android|iPhone|iPad/i.test(navigator.userAgent)));
 const QUAL = MOBILE ? { maxPx: INTEGRATED && !matchMedia('(pointer:coarse)').matches ? 1.15e6 : 0.85e6, shaft: 18, ao: 6, shadow: 2048, tex: 512, mirror: false, dust: 0 } : { maxPx: 3.2e6, shaft: 30, ao: 12, shadow: 4096, tex: 1024, mirror: true, dust: 1 };
 let renderScale = 1;        // lowered automatically if frames get slow
-let lite = 0, perfAt = 0;   // and if that is not enough, effects go one at a time: 1 floor reflections, 2 the wall mirror, 3 light shafts, 4 contact shadows
+let lite = 0, perfAt = 0, autoPerf = true, wallOn = true;   // and if that is not enough, effects go one at a time: 1 floor reflections, 2 the wall mirror, 3 light shafts, 4 contact shadows
 window.__q = () => ({ gpu: GPU, low: MOBILE, scale: renderScale, lite });
 
 // ------------------------------------------------------------------ renderer
@@ -1431,15 +1431,73 @@ function fullCheck() { if (shaders.late === 0 && splatSettled) window.__full = t
 const clock = new THREE.Clock(), prevVP = new THREE.Matrix4(), cleanVP = new THREE.Matrix4(), tmp = new THREE.Matrix4();
 const halton = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
 let fpsN = 0, fpsT = 0, emaMs = 16;
+// ------------------------------------------------------------------ the performance panel, lower left: frames a second, and switches to try on a slow machine.
+// Click the fps line to open it (Esc frees the mouse first), or press P. "Auto" is the room adjusting itself; touching Resolution turns Auto off.
+let perfEl = null, perfSync = () => {}, perfRead = () => {};
+function perfPanel() {
+  const st = document.createElement('style');
+  st.textContent = `#perf { position: fixed; left: 14px; bottom: 58px; z-index: 5; font: 500 12px/1.35 'DM Sans', system-ui, sans-serif; color: #f1ece3; text-shadow: 0 1px 3px #000; user-select: none; }
+    #perf .pf-top { all: unset; cursor: pointer; font: 600 13px 'DM Mono', ui-monospace, monospace; padding: 4px 9px; border-radius: 8px; background: rgba(12,12,16,.55); }
+    #perf .pf-box { display: none; margin-bottom: 6px; width: 268px; padding: 10px 12px; border-radius: 12px; background: rgba(12,12,16,.82); backdrop-filter: blur(8px); text-shadow: none; }
+    #perf.open .pf-box { display: block; }
+    #perf .pf-info { font: 400 11px/1.45 'DM Mono', ui-monospace, monospace; opacity: .75; margin-bottom: 8px; word-break: break-word; }
+    #perf .pf-h { font-weight: 600; margin: 8px 0 4px; opacity: .9; }
+    #perf .pf-row { display: flex; flex-wrap: wrap; gap: 4px; }
+    #perf .pf-row button { all: unset; cursor: pointer; padding: 4px 8px; border-radius: 999px; background: rgba(255,255,255,.1); font-size: 12px; }
+    #perf .pf-row button.on { background: #f1ece3; color: #111; }
+    #perf label { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 3px 0; cursor: pointer; }
+    #perf label.off { opacity: .4; cursor: default; }
+    #perf input { accent-color: #e8a83c; width: 15px; height: 15px; margin: 0; }
+    #perf .pf-note { font-size: 11px; opacity: .55; margin-top: 8px; }`;
+  document.head.appendChild(st);
+  const T = [   // label, read, write, available
+    ['Floor reflections', () => U.reflOn.value > 0.5, v => { U.reflOn.value = v ? 1 : 0; }, () => !!QUAL.mirror],
+    ['Wall mirror', () => wallOn, v => { wallOn = v; }, () => !!QUAL.mirror],
+    ['Light shafts', () => taaMat.uniforms.shafts.value > 0.5, v => { taaMat.uniforms.shafts.value = v ? 1 : 0; }, () => true],
+    ['Contact shadows', () => U.aoOn.value > 0.5, v => { U.aoOn.value = v ? 1 : 0; }, () => true],
+    ['Smoothing', () => !!taaOn, v => { taaOn = v ? 1 : 0; }, () => true],
+    ['Lens effects', () => finalMat.uniforms.lens.value > 0.5, v => { finalMat.uniforms.lens.value = v ? 1 : 0; }, () => true],
+    ['Figure in the alley', () => !splat || splat.mesh.visible, v => { if (splat) splat.mesh.visible = v; }, () => !!splat],
+  ], RES = [0.3, 0.4, 0.5, 0.65, 0.8, 1];
+  perfEl = document.createElement('div'); perfEl.id = 'perf';
+  perfEl.innerHTML = `<div class="pf-box"><div class="pf-info"></div>
+    <div class="pf-h">Resolution</div><div class="pf-row" data-k="res"><button data-v="auto">Auto</button>${RES.map(r => `<button data-v="${r}">${Math.round(r * 100)}%</button>`).join('')}</div>
+    <div class="pf-h">Effects</div>${T.map((t, i) => `<label data-i="${i}"><span>${t[0]}</span><input type="checkbox"></label>`).join('')}
+    <div class="pf-h">Quality level (reloads the room)</div><div class="pf-row" data-k="tier"><button data-v="low">Low</button><button data-v="high">High</button></div>
+    <div class="pf-note">Low = smaller textures and shadows, no mirrors. P opens and closes this.</div></div><button class="pf-top">– fps</button>`;
+  document.body.appendChild(perfEl);
+  const top = perfEl.querySelector('.pf-top'), info = perfEl.querySelector('.pf-info');
+  perfSync = () => {
+    perfEl.querySelectorAll('[data-k=res] button').forEach(b => b.classList.toggle('on', b.dataset.v === 'auto' ? autoPerf : !autoPerf && Math.abs(+b.dataset.v - renderScale) < 0.02));
+    perfEl.querySelectorAll('[data-k=tier] button').forEach(b => b.classList.toggle('on', (b.dataset.v === 'low') === MOBILE));
+    perfEl.querySelectorAll('label').forEach(l => { const t = T[+l.dataset.i], ok = t[3](), c = l.querySelector('input'); l.classList.toggle('off', !ok); c.disabled = !ok; c.checked = ok && t[1](); });
+  };
+  perfRead = f => {
+    top.textContent = Math.round(f) + ' fps';
+    if (!perfEl.classList.contains('open')) return;
+    info.textContent = `${f.toFixed(1)} fps · ${(1000 / Math.max(f, 0.1)).toFixed(1)} ms\n${mainRT ? mainRT.width + ' × ' + mainRT.height : ''} drawn (${Math.round(renderScale * 100)}%) on a ${innerWidth} × ${innerHeight} window\n${MOBILE ? 'Low' : 'High'} level${autoPerf ? ', auto' : ', manual'}\n${GPU.replace(/^ANGLE \(|\)$/g, '').replace(/ \(0x[0-9A-Fa-f]+\)/, '').replace(/ Direct3D.*| vs_\d.*/, '') || 'graphics chip not reported'}`;
+    info.style.whiteSpace = 'pre-line'; perfSync();
+  };
+  top.addEventListener('click', () => { perfEl.classList.toggle('open'); perfSync(); });
+  perfEl.addEventListener('click', e => {
+    const b = e.target.closest('.pf-row button'); if (!b) return;
+    if (b.parentElement.dataset.k === 'tier') { const u = new URL(location.href); u.searchParams.set('q', b.dataset.v); location.href = u.href; return; }
+    if (b.dataset.v === 'auto') { autoPerf = true; renderScale = 1; emaMs = 16; resize(); } else { autoPerf = false; renderScale = +b.dataset.v; resize(); }
+    perfSync();
+  });
+  perfEl.addEventListener('change', e => { const l = e.target.closest('label'); if (!l) return; T[+l.dataset.i][2](e.target.checked); perfSync(); });
+  addEventListener('keydown', e => { if (e.code === 'KeyP' && !e.repeat && !/INPUT|TEXTAREA/.test((document.activeElement || {}).tagName || '') && !Jukebox.isOpen() && !Play.isOpen()) { perfEl.classList.toggle('open'); perfSync(); } });
+  perfSync();
+}
 function frame() {
   const raw = clock.getDelta(), dt = Math.min(raw, 0.05), time = clock.elapsedTime;
   // keep it smooth: if frames run slow, render fewer pixels; if there is headroom, give them back
   // Checked by the clock, not by frame count: a machine at 6 frames a second must not wait 15 seconds for each step down.
   emaMs = emaMs * 0.9 + Math.min(raw, 0.12) * 1000 * 0.1;
-  if (frameNo > 8 && time - perfAt > 1.1 && !SHOT && !document.hidden && (window.__full || time > 20)) { perfAt = time;
+  if (frameNo > 8 && time - perfAt > 1.1 && !SHOT && autoPerf && !document.hidden && (window.__full || time > 20)) { perfAt = time;
     if (emaMs > 21) {
       if (renderScale > 0.5) { renderScale = Math.max(0.5, renderScale * (emaMs > 40 ? 0.7 : 0.86)); resize(); }
-      else if (emaMs > 24 && lite < 4) { lite++; if (lite === 1) U.reflOn.value = 0; if (lite === 3) taaMat.uniforms.shafts.value = 0; if (lite === 4) U.aoOn.value = 0; emaMs = 18; }
+      else if (emaMs > 24 && lite < 4) { lite++; if (lite === 1) U.reflOn.value = 0; if (lite === 2) wallOn = false; if (lite === 3) taaMat.uniforms.shafts.value = 0; if (lite === 4) U.aoOn.value = 0; emaMs = 18; perfSync(); }
     } else if (emaMs < 12.5 && renderScale < 1) { renderScale = Math.min(1, renderScale * 1.1); resize(); }
   }
   const w = mainRT.width, h = mainRT.height;
@@ -1468,16 +1526,16 @@ function frame() {
   scene.overrideMaterial = null; skyMesh.visible = true; glass.visible = true;
   // 2. contact shadows and light shafts, both at half resolution
   aoMat.uniforms.tDepth.value = depthRT.depthTexture; aoMat.uniforms.projInv.value.copy(camera.projectionMatrixInverse); aoMat.uniforms.px.value.set(1 / aoRT.width, 1 / aoRT.height); aoMat.uniforms.aspect.value = w / h;
-  if (lite < 4) pass(aoMat, aoRT); U.tAO.value = aoRT.texture;
+  if (U.aoOn.value > 0.5) pass(aoMat, aoRT); U.tAO.value = aoRT.texture;
   shaftMat.uniforms.tDepth.value = depthRT.depthTexture; shaftMat.uniforms.invViewProj.value.copy(tmp); shaftMat.uniforms.camPos.value.copy(camera.position);
   shaftMat.uniforms.time.value = time;
-  if (lite < 3) pass(shaftMat, shaftRT);
+  if (taaMat.uniforms.shafts.value > 0.5) pass(shaftMat, shaftRT);
   // 2a. the wall mirror: the room from behind the glass. The camera is the real one reflected in the mirror plane (and
   //     flipped left-right so its picture is drawn the normal way round); its near plane is slid onto the glass so
   //     the wall behind the mirror does not get in the way.
   mirrorMat.uniforms.uHas.value = 0;
   viewFrustum.setFromProjectionMatrix(cleanVP);
-  if (wallRT && lite < 2 && camera.position.z > MIRROR.z + 0.05 && viewFrustum.intersectsBox(mirrorBox)) {
+  if (wallRT && wallOn && camera.position.z > MIRROR.z + 0.05 && viewFrustum.intersectsBox(mirrorBox)) {
     wallCam.matrixWorld.multiplyMatrices(REFLECT, camera.matrixWorld).multiply(FLIPX); wallCam.matrixWorldInverse.copy(wallCam.matrixWorld).invert();
     wallCam.projectionMatrix.copy(camera.projectionMatrix);
     wallPlane.set(new THREE.Vector3(0, 0, 1), -MIRROR.z).applyMatrix4(wallCam.matrixWorldInverse); wallClip.set(wallPlane.normal.x, wallPlane.normal.y, wallPlane.normal.z, wallPlane.constant);
@@ -1522,7 +1580,7 @@ function frame() {
   pass(finalMat, null); expIdx = 1 - expIdx;
   camera.updateProjectionMatrix();
 
-  fpsN++; if (time - fpsT > 0.5) { $('fps').textContent = active ? Math.round(fpsN / (time - fpsT)) + ' fps' : ''; fpsN = 0; fpsT = time; }
+  fpsN++; if (time - fpsT > 0.5) { const f = fpsN / (time - fpsT); $('fps').textContent = active ? Math.round(f) + ' fps' : ''; perfRead(f); fpsN = 0; fpsT = time; }
   requestAnimationFrame(frame);
 }
 
@@ -1580,7 +1638,7 @@ async function load() {
     if (Q.get('gi')) U.giOn.value = +Q.get('gi');
     if (Q.get('wear')) U.wear.value = +Q.get('wear'); if (Q.get('ao')) U.aoOn.value = +Q.get('ao'); if (Q.get('taa')) taaOn = +Q.get('taa'); if (Q.get('lens')) finalMat.uniforms.lens.value = +Q.get('lens'); if (Q.get('fov')) { camera.fov = +Q.get('fov'); }
   }
-  window.__jb = Jukebox;
+  window.__jb = Jukebox; if (!SHOT) perfPanel();
   Play.init({ THREE, scene, transparent: glass, camera, canvas, player, keys, propMat, boxes: world.boxes, colliders: COLLIDERS, busy: () => Jukebox.isOpen(), juke: { on: p => Jukebox.remote(p), get: () => Jukebox.shareState() } });
   window.__play = Play; window.__player = player;
   // wait until everything in the room has its shader (the loading bar's last tenth), then take the shadow map and the reflections and start drawing

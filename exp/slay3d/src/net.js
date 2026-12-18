@@ -5,7 +5,7 @@
 // Limits to know (Supabase free plan, checked 12-18): 200 people connected at once, about 100 messages a second.
 let T, cam, player, propMat, group, ch = null, me = null, cfg = null, onNote = null, getSit = null;
 const others = new Map(), $ = id => document.getElementById(id);
-let lastSent = 0, lastState = '', count = 1, ready = false;
+let lastSent = 0, lastState = '', count = 1, ready = false, onJuke = null, getJuke = null, jSeen = 0;
 
 const rid = () => Math.random().toString(36).slice(2, 10);
 function identity() {
@@ -38,7 +38,7 @@ function drop(id) { const a = others.get(id); if (!a) return; group.remove(a.mes
 const state = () => ({ i: me.i, n: me.n, c: me.c, p: [+player.pos.x.toFixed(2), +player.pos.z.toFixed(2)], y: +player.yaw.toFixed(2), s: getSit && getSit() ? 1 : 0 });
 
 export async function init(o) {
-  ({ THREE: T, camera: cam, player, propMat } = o); cfg = o.config; onNote = o.onNote; getSit = o.getSit; me = identity();
+  ({ THREE: T, camera: cam, player, propMat } = o); cfg = o.config; onNote = o.onNote; getSit = o.getSit; onJuke = o.onJuke; getJuke = o.getJuke; me = identity();
   group = new T.Group(); o.scene.add(group);
   const el = document.createElement('div'); el.id = 'net-count'; el.style.cssText = "position:fixed;right:14px;bottom:12px;z-index:3;font:500 12px 'DM Sans',sans-serif;color:#d9d2c6;opacity:.8;text-shadow:0 1px 3px #000;pointer-events:none"; document.body.appendChild(el);
   if (!cfg || !cfg.url) return;
@@ -47,12 +47,18 @@ export async function init(o) {
   ch = sb.channel(cfg.room || 'slay-room', { config: { broadcast: { self: false }, presence: { key: me.i } } });
   ch.on('broadcast', { event: 'p' }, ({ payload }) => upsert(payload))
     .on('broadcast', { event: 'n' }, ({ payload }) => { if (onNote && payload && typeof payload.t === 'string') onNote(payload); })
+    // the jukebox: 'j' = this song is on now (and how far in); 'jq' = someone just walked in and asks what is playing.
+    // Whoever has a song answers after a short random wait, and stays quiet if somebody else got there first.
+    .on('broadcast', { event: 'j' }, ({ payload }) => { jSeen = performance.now(); if (onJuke) onJuke(payload); })
+    .on('broadcast', { event: 'jq' }, () => { if (!getJuke || !getJuke()) return; const asked = performance.now(); setTimeout(() => { const s = getJuke(); if (jSeen < asked && s && ready) { jSeen = performance.now(); ch.send({ type: 'broadcast', event: 'j', payload: s }); } }, 150 + Math.random() * 1200); })
     .on('presence', { event: 'sync' }, () => { const st = ch.presenceState(), ids = Object.keys(st); count = Math.max(1, ids.length); ids.forEach(k => { const m = st[k] && st[k][0]; if (m) upsert(m); }); for (const id of [...others.keys()]) if (!st[id]) drop(id); })
-    .subscribe(s => { if (s === 'SUBSCRIBED') { ready = true; ch.track(state()); lastState = ''; } else if (s === 'CLOSED' || s === 'CHANNEL_ERROR' || s === 'TIMED_OUT') ready = false; });
+    .subscribe(s => { if (s === 'SUBSCRIBED') { ready = true; ch.track(state()); lastState = ''; setTimeout(() => { if (ready) ch.send({ type: 'broadcast', event: 'jq', payload: {} }); }, 400); } else if (s === 'CLOSED' || s === 'CHANNEL_ERROR' || s === 'TIMED_OUT') ready = false; });
   addEventListener('pagehide', () => { try { ch.untrack(); sb.removeChannel(ch); } catch (e) {} });
 }
 // a note you just stuck up, sent to everyone here now
 export function sendNote(n) { if (ready) ch.send({ type: 'broadcast', event: 'n', payload: { t: n.t, c: n.c, p: n.p, n: n.n, u: n.u } }); }
+// the song you just put on the jukebox, sent to everyone here now
+export function sendJuke(p) { if (ready && p) { jSeen = performance.now(); ch.send({ type: 'broadcast', event: 'j', payload: p }); } }
 // you, as the others see you: main.js shows this only in the wall mirror
 export function selfAvatar() { if (!me) return null; const g = avatar(me); g.userData.tag.visible = false; g.visible = false; return g; }
 export const people = () => ({ ready, count, shown: others.size, me: me && me.n });

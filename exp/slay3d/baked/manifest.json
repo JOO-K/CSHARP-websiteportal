@@ -1,15 +1,15 @@
 {
- "version": "mxt0eoob",
+ "version": "mxtloar0",
  "files": [
   {
    "url": "baked/lightmap.png",
    "kind": "lightmap",
-   "bytes": 3687361
+   "bytes": 3694773
   },
   {
    "url": "baked/lightdir.png",
    "kind": "lightdir",
-   "bytes": 1449488
+   "bytes": 1435824
   },
   {
    "url": "baked/probes.bin",

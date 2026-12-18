@@ -128,7 +128,7 @@ export function buildAlley({ THREE, prop, propMat }) {
   for (let i = 0; i < 64; i++) {
     const x = -15.4 + rnd() * 32.6, where = rnd(), kind = rnd(), ry = rnd() * 6.28;
     let z = where < 0.42 ? (hit(farBusy, x) ? 6.0 + rnd() * 0.3 : 7.42 - rnd() * 0.5) : where < 0.84 ? (hit(nearBusy, x) ? 4.62 + rnd() * 0.3 : Math.abs(x) < 5.4 ? 3.68 + rnd() * 0.5 : 3.98 + rnd() * 0.5) : 4.7 + rnd() * 1.6;
-    if ((x > -1.4 && x < 1.4 && z > 6.1) || Math.hypot(x - 2.4, z - 5.4) < 0.9 || (Math.abs(x + 7) < 0.5 && Math.abs(z - 5.6) < 0.5)) continue;
+    if ((x > -1.4 && x < 1.4 && z > 6.1) || Math.hypot(x - 4.25, z - 5.4) < 1.5 || (Math.abs(x + 7) < 0.5 && Math.abs(z - 5.6) < 0.5)) continue;
     if (kind < 0.24) put(rnd() < 0.5 ? 'green' : 'brown', bottle, x, GY, z, 0, ry, 0);
     else if (kind < 0.5) put(rnd() < 0.5 ? 'green' : 'brown', bottle, x, GY + 0.032, z, 0, ry, Math.PI / 2);
     else if (kind < 0.8) put(['red', 'silver', 'blue', 'green'][Math.floor(rnd() * 4)], tin, x, GY + 0.03, z, 0, ry, Math.PI / 2, 1, 1, rnd() < 0.5 ? 0.45 : 1);
@@ -198,7 +198,7 @@ export function buildAlley({ THREE, prop, propMat }) {
     put2('drip1', 'F', -8.0, 3.7, 0.6, 1.2); put2('buff0', 'F', -9.7, 1.7, 1.7, 0.84); put2('tag5', 'F', -10.6, 1.55, 0.9); put2('stick2', 'F', -12.95, 0.5, 0.5, 0.38, 0, 6.596);
     for (const W of ALLEY_WINDOWS) if (W.s === 'F') { put2('drip2', 'F', W.x - 0.32, W.y - 0.55, 0.36, 0.9); put2('drip0', 'F', W.x + 0.4, W.y - 0.45, 0.3, 0.7); }
     // --- the yard wall
-    put2('throw1', 'F', 2.9, 2.75, 2.2); put2('soot', 'F', 4.6, 3.2, 0.95, 0.95); put2('grease', 'F', 4.6, 2.3, 0.62, 0.7);
+    put2('soot', 'F', 4.6, 3.2, 0.95, 0.95); put2('grease', 'F', 4.6, 2.3, 0.62, 0.7);
     put2('sten0', 'F', 8.6, 2.25, 1.15); put2('tag2', 'F', 7.65, 0.72, 0.95, 0.57, 0, 6.346); put2('stick1', 'F', 8.25, 0.95, 0.45, 0.34, 0.1, 6.3455);
     put2('buff0', 'F', 10.1, 2.4, 1.8, 0.89); put2('tag4', 'F', 10.2, 2.42, 0.9); put2('sten3', 'F', 15.6, 1.9, 1.0); put2('paste2', 'F', 13.0, 2.2, 0.5); put2('paste3', 'F', 13.55, 2.1, 0.5); put2('tag5', 'F', 16.9, 2.3, 0.9);
     for (const x of [-0.5, 1.9, 5.3, 7.2, 9.4, 11.6, 14.2, 16.6]) put2(x % 2 > 1 ? 'drip3' : 'drip0', 'F', x, 3.56, 0.45, 0.88);

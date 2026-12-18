@@ -1,6 +1,6 @@
 // The laptop on the blue side table: a little retro desktop ("slayOS", an original early-2000s pastiche)
 // with five programs: Notes archive, Photo book, Forum, Shop, Singles.
-//   init({ getNotes, paper, onOpen, onClose })  ·  open()  ·  close()  ·  isOpen()
+//   init({ getNotes, getProfiles, paper, onOpen, onClose })  ·  open()  ·  close()  ·  isOpen()
 // Everything is drawn in CSS / inline SVG / canvas. Pictures of her come from Deezer only (JSONP, like the
 // jukebox). The Singles listings use the photos in ../dating/; the replies' faces are procedural cartoon portraits. Nothing runs while the laptop is shut.
 import { DZ_QUOTES } from './reviews-data.js';
@@ -497,6 +497,38 @@ const PEOPLE = [
   { n: 'Sissòn', a: 31, f: 'sisson.jpg', loc: 'Belleville, IL', d: 'Jun 9', t: 'American painter — communication, honesty, loyalty & vision', b: ['Age: 31', 'American Painter', 'Looking for: communication, honesty, loyalty & vision'],
     r: [['Chet Mantooth', 'm', 'St. Charles', 'hey this is me. I have a fourteen-foot boat. It is in my brother\'s driveway.', { stache: true, hair: 'short', glasses: false }], ['Linda Bramblewick', 'f', "O'Fallon", 'hey this is me. I was told there would be a form to fill out.']] }
 ];
+// VISITORS: profiles made at the camera in the alley (play.js PROFILES) are listed too, newest first. Their photo and
+// caption are the visitor's own; the description and the replies under it are WRITTEN HERE from what they typed, the
+// same every time for the same person (seeded by their answers). All of it is escaped before it reaches the page.
+const AREAS = ['Kirkwood', 'Webster Groves', 'Maplewood', 'Soulard', 'The Loop', 'Florissant', 'St. Charles', 'Clayton', 'Ballwin', 'Fenton', 'Belleville, IL', 'Dogtown', 'Affton', 'The Hill'];
+const REPLIERS = [['Dale Crockpot', 'm', 'Arnold'], ['Tammy Glitterman', 'f', 'Crestwood'], ['Rex Fondue', 'm', 'Overland'], ['Darla Hubcap', 'f', 'Granite City, IL'], ['Vince Parmesan', 'm', 'The Hill'], ['Bonnie Tupperware', 'f', 'Mehlville'], ['Skip Laminate', 'm', 'Wentzville'], ['Joyce Thermos', 'f', 'Alton, IL']];
+function visitor(v, i) {
+  const txt = (x, n) => String(x == null ? '' : x).replace(/\s+/g, ' ').trim().slice(0, n), name = txt(v.name, 14) || 'Somebody', job = txt(v.job, 26), likes = txt(v.likes, 60), age = Math.max(0, Math.min(160, parseInt(v.age, 10) || 0));
+  let q = 2166136261; for (const ch of name + '|' + age + '|' + job + '|' + likes) q = Math.imul(q ^ ch.charCodeAt(0), 16777619) >>> 0;
+  const r = () => { q = (Math.imul(q, 1664525) + 1013904223) >>> 0; return q / 4294967296; }, pick = a => a[Math.floor(r() * a.length)];
+  const things = likes.split(/,|&|\band\b|\//i).map(t => t.trim()).filter(Boolean), one = things.length ? pick(things) : '', low = t => t.charAt(0).toLowerCase() + t.slice(1);
+  const bio = [pick([`${name} here.`, `Hello. It is ${name}.`, `My friends made me do this. I am ${name}.`, `${name}. That is the whole name, there is no more of it.`])];
+  if (age) bio.push(age > 110 ? `I am ${age}, so I would like to keep this moving.` : age > 64 ? pick([`${age} years young, and I have the knees to prove otherwise.`, `I am ${age} and I have seen things. Mostly coupons.`]) : age < 25 ? pick([`I am ${age}, which my mother says is too young for this and also too old to still be at home.`, `${age}. I have a car. It is not running, but I have it.`]) : pick([`I am ${age}, give or take a birthday I skipped.`, `${age} years old and still not sure how to fold a fitted sheet.`, `At ${age} I know what I want. It is on the next line.`]));
+  if (job) bio.push(pick([`By day I am a ${low(job)}. By night I am also a ${low(job)}, the hours are bad.`, `I work as a ${low(job)}. Please do not ask me to do it at dinner.`, `Professionally: ${low(job)}. Emotionally: also ${low(job)}.`, `I have been a ${low(job)} long enough to have opinions about it.`]));
+  if (one) bio.push(pick([`I enjoy ${low(likes)}. If you also like ${low(one)}, that is already more than my last relationship had.`, `My interests are ${low(likes)}. I will bring up ${low(one)} within the first four minutes.`, `Looking for someone to share ${low(one)} with. The rest of the list is negotiable.`, `I am serious about ${low(one)}. Everything else I do casually.`]));
+  const two = things.length > 1 ? things.find(t => t !== one) : '', area = pick(AREAS);
+  // second paragraph: home life, the weekend, a confession
+  const home = [pick([`I live alone in ${area} with a plant I have kept alive since March and a television that only gets two channels, both of them weather.`, `I rent the upstairs of a house in ${area}. The landlady is downstairs. She will be reading your letter before I do, so keep it clean for Doris.`, `I have my own place in ${area}, my own teeth, and a waterbed I am still paying off.`, `Home is ${area}. I have a couch, a fondue set I have used once, and a cat who will decide about you before I do.`])];
+  home.push(pick([`A good weekend for me is ${one ? low(one) + ', then' : ''} a long drive to nowhere and a sandwich at the end of it.`, `On Saturdays you will find me at the mall, not buying anything, just walking with purpose.`, `Most weekends I ${one ? 'get in some ' + low(one) + ' and then' : ''} fall asleep in front of a movie I rented and will return late.`, `Sundays I call my mother, lose an argument, and feel better.`]));
+  if (two) home.push(pick([`People say ${low(two)} and ${low(one)} do not go together. Those people have not met me.`, `I got into ${low(two)} after my divorce and I am not ashamed of it.`, `I will talk about ${low(two)} for as long as you let me. My record is a whole wedding reception.`]));
+  home.push(pick([`I should tell you now that I cry at commercials, especially the one with the long distance phone call.`, `Full disclosure: I have been told I chew loudly, and I have decided the person was wrong.`, `I am not a jealous person but I do keep a list.`, `My ex would say I am stubborn. My ex was wrong about that and I can prove it at length.`, `I once won a radio contest and I have been chasing that feeling ever since.`]));
+  // third paragraph: who they want, and the first date
+  const want = [pick([`I am looking for somebody kind, with a steady hand and a reason to leave the house.`, `What I want is simple: someone who laughs at my jokes the second time I tell them.`, `Seeking a person who can parallel park. I cannot, and one of us has to.`, `I would like to meet someone who is not afraid of commitment, or at least not afraid of brunch.`])];
+  if (job) want.push(pick([`You do not have to understand what a ${low(job)} does. I barely do. You only have to nod when I complain about it.`, `It would help if you were patient, because a ${low(job)} comes home tired and wants to be asked about their day in detail.`, `Other ${low(job)}s need not apply. One in the house is plenty.`]));
+  want.push(pick([`For a first date I am thinking the salad bar at Ponderosa and then we see how brave we feel.`, `First date: miniature golf. I will let you win once.`, `We could start with a coffee. If that goes well, a second coffee. I do not rush.`, `I picture us at the drive-in, windows down, me explaining the movie.`]));
+  if (age) want.push(age > 110 ? pick([`At ${age} I am not looking to waste anyone's afternoon, least of all mine.`, `I have outlived three doctors and I intend to outlive this ad.`]) : age > 64 ? `I have been patient for ${age} years and I can be patient a little longer, but not much.` : pick([`I am not getting any younger than ${age}, and neither, I assume, are you.`, `My horoscope says this is my year. It said that last year too, but it sounded less sure.`]));
+  bio.push(pick(['Serious replies only. Semi-serious considered.', 'No smokers, no drummers.', 'Must have own car or a strong bicycle.', 'You: breathing, punctual. Me: flexible on punctual.', 'I answer every letter eventually.', 'Please do not write if you are my cousin Randy.']));
+  const a = pick(REPLIERS); let b = pick(REPLIERS); if (b === a) b = REPLIERS[(REPLIERS.indexOf(a) + 3) % REPLIERS.length];
+  const lineA = one ? pick([`hey this is me. I also enjoy ${low(one)}, or could start.`, `hey this is me. I have been told I am "a lot" about ${low(one)}.`]) : pick(['hey this is me. I have a boat and a positive outlook.', 'hey this is me. I am free most evenings and all mornings.']);
+  const lineB = job ? pick([`I already know a ${low(job)} but I will take another.`, `Is ${low(job)} a real job. Asking for my sister.`]) : pick([`Is ${name} your real name. Mine is.`, 'Wrong page, I wanted the one about the pontoon. Hello anyway.']);
+  return { n: name, a: age || '??', src: v.img, loc: area, d: 'Jun 15', own: true, t: [job, likes].filter(Boolean).join(' — ') || 'New in town', b: [age ? 'Age: ' + age : '', job, likes ? 'Interests: ' + likes : ''].filter(Boolean), bio: [bio.slice(0, -1).join(' '), home.join(' '), want.join(' ') + ' ' + bio[bio.length - 1]],
+    r: [[a[0], a[1], a[2], lineA], [b[0], b[1], b[2], lineB]], pid: 91000 + (q % 8000), min: 10 + (i * 7) % 49 };
+}
 const SITE = 'http://www.stl-singles-connection.net/';
 function buildSingles(w) {
   const S = { at: 'all', hist: [], fwd: [], seen: new Set() };
@@ -505,24 +537,27 @@ function buildSingles(w) {
   w.body.appendChild(el);
   const page = el.querySelector('.sg-page'), url = el.querySelector('.sg-url');
   const face = (n, g, extra) => portrait(n, Object.assign({ g }, extra));
-  const foot = '<hr><p class="sg-ft">© 1985 stl singles connection &nbsp; <a data-x>help</a> &nbsp; <a data-x>terms</a> &nbsp; <a data-x>avoid scams</a><br>parody page — the photos are from a staged dating-tape photo series; the replies (and their drawn pictures) are made up</p>';
+  const foot = '<hr><p class="sg-ft">© 1985 stl singles connection &nbsp; <a data-x>help</a> &nbsp; <a data-x>terms</a> &nbsp; <a data-x>avoid scams</a><br>parody page — the photos are from a staged dating-tape photo series; the replies (and their drawn pictures) are made up; new listings come from the camera in the alley, and the machine writes their descriptions</p>';
   function render() {
+    let mine = []; try { mine = ((opts.getProfiles && opts.getProfiles()) || []).filter(v => v && typeof v.img === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(v.img)).map(visitor); } catch (e) { mine = []; }
+    const ALL = mine.concat(PEOPLE);
+    if (typeof S.at === 'number' && !ALL[S.at]) S.at = 'all';
     const at = S.at; let html = '';
     if (typeof at === 'number') {
-      const p = PEOPLE[at], pid = 85000 + at * 137;
+      const p = ALL[at], pid = p.pid || 85000 + (at - mine.length) * 137;
       url.value = SITE + 'personals/' + pid + '.html'; w.title(p.n + ', ' + p.a + ' — NetVoyager');
       html = `<p><a data-go="all">stl singles connection</a> &gt; <a data-go="all">personals</a></p><hr>
-        <h2>${esc(p.t)} - ${p.a} (${esc(p.loc)})</h2><p class="sg-g">Reply to: <a data-x>pers-${pid}@stl-singles-connection.net</a> &nbsp; Date: 1985-${p.d.replace('Jun ', '06-')}, 7:${10 + at * 3}PM CDT</p><hr>
-        <div class="sg-post"><span class="sg-ph"><img loading="lazy" src="${PHOTO(p.f)}" width="232" height="290" alt="${esc(p.n)}, from the dating-tape photo series"></span><div><p><b>${esc(p.n.toUpperCase())}</b></p>${p.b.map(t => `<p>${esc(t)}</p>`).join('')}
+        <h2>${esc(p.t)} - ${p.a} (${esc(p.loc)})</h2><p class="sg-g">Reply to: <a data-x>pers-${pid}@stl-singles-connection.net</a> &nbsp; Date: 1985-${p.d.replace('Jun ', '06-')}, 7:${p.min || 10 + (at - mine.length) * 3}PM CDT</p><hr>
+        <div class="sg-post"><span class="sg-ph"><img loading="lazy" src="${p.src || PHOTO(p.f)}" width="232" height="290" alt="${esc(p.n)}${p.own ? ', a visitor to the room' : ', from the dating-tape photo series'}"></span><div><p><b>${esc(p.n.toUpperCase())}</b></p>${p.b.map(t => `<p>${esc(t)}</p>`).join('')}${[].concat(p.bio || []).map(t => `<p>${esc(t)}</p>`).join('')}
         <p class="sg-g">• Location: ${esc(p.loc)}<br>• it's NOT ok to contact this poster with services or other commercial interests<br>PostingID: ${pid}</p></div></div>
         <h4>replies (${p.r.length})</h4>${p.r.map(([n, g, loc, t, hx]) => `<div class="sg-rep"><span class="sg-ph"><img src="${face(n, g, hx)}" width="56" alt="drawn portrait"></span><div><b>${esc(n)}</b> <span class="sg-g">(${esc(loc)})</span> <span class="sg-pic">pic</span><p>${esc(t)}</p></div></div>`).join('')}
         <p><a data-x>reply to this post</a> &nbsp; <a data-go="all">back to listings</a></p>`;
     } else {
       url.value = SITE; w.title('STL Singles Connection — NetVoyager');
-      const list = PEOPLE.map((p, i) => [p, i]), days = [...new Set(list.map(([p]) => p.d))];
+      const list = ALL.map((p, i) => [p, i]), days = [...new Set(list.map(([p]) => p.d))];
       const areas = ['Kirkwood', 'Webster Groves', 'Maplewood', 'Soulard', 'The Loop', 'Florissant', 'St. Charles', 'Clayton', 'Ballwin', 'Fenton', 'Belleville, IL'];
       html = `<h1>stl singles connection</h1><p class="sg-g">st. louis, mo area personals &nbsp;·&nbsp; serving the metro east too &nbsp;·&nbsp; est. 1985</p>
-        <div class="sg-cols"><div class="sg-side"><p style="text-align:center"><a data-x>post to personals</a></p><b>personals</b><p><a data-go="all" style="font-weight:700">all personals</a> <span class="sg-g">${PEOPLE.length}</span></p>
+        <div class="sg-cols"><div class="sg-side"><p style="text-align:center"><a data-x>post to personals</a></p><b>personals</b><p><a data-go="all" style="font-weight:700">all personals</a> <span class="sg-g">${ALL.length}</span></p>
         <b>nearby</b>${areas.map(a => `<p class="sg-g">${a}</p>`).join('')}</div>
         <div class="sg-main"><p><a data-go="all">st louis</a> &gt; <a data-go="all">personals</a></p>${days.map(d => `<h4>${d}</h4>` + list.filter(([p]) => p.d === d).map(([p, i]) => `<p>${d} - <a data-go="${i}"${S.seen.has(i) ? ' class="v"' : ''}>${esc(p.n)}: ${esc(p.t)} - ${p.a}</a> <span class="sg-g">(${esc(p.loc)})</span> <span class="sg-pic">pic</span></p>`).join('')).join('')}
         <p class="sg-g" style="margin-top:10px">${list.length} postings · that is all of them</p></div></div>`;

@@ -30,3 +30,29 @@ alter table public.slay_scores enable row level security;
 create policy "anyone can read scores" on public.slay_scores for select to anon, authenticated using (true);
 create policy "anyone can add a score" on public.slay_scores for insert to anon, authenticated with check (true);
 grant select, insert on public.slay_scores to anon, authenticated;
+
+-- THE DATING PROFILES (exp/slay3d/src/play.js, PROFILES; made at the camera in the alley, booth.js). Run this too.
+-- Each row is one small print: a 384 x 480 JPEG (the visitor's webcam photo with the caption on it) and where it is stuck.
+-- Anyone may read and add; nobody can change or delete from the page. The page shows the newest 32.
+-- THESE ARE PHOTOS OF REAL PEOPLE, PUBLIC TO EVERY VISITOR: check this table and take things down.
+create table if not exists public.slay_profiles (
+  id bigint generated always as identity primary key,
+  created_at timestamptz not null default now(),
+  img text not null check (char_length(img) < 90000 and img ~ '^data:image/jpeg;base64,[A-Za-z0-9+/=]+$'),
+  name text not null default '' check (char_length(name) <= 14),
+  age smallint check (age between 18 and 160),                       -- what they typed at the camera; the laptop's Singles page reads these
+  job text not null default '' check (char_length(job) <= 26),
+  likes text not null default '' check (char_length(likes) <= 60),
+  p real[] not null check (array_length(p, 1) = 3),
+  n real[] not null check (array_length(n, 1) = 3),
+  u real[] not null check (array_length(u, 1) = 3)
+);
+-- If the table was made before age / job / likes existed, these three lines add them (harmless otherwise):
+alter table public.slay_profiles add column if not exists age smallint check (age between 18 and 160);
+alter table public.slay_profiles add column if not exists job text not null default '' check (char_length(job) <= 26);
+alter table public.slay_profiles add column if not exists likes text not null default '' check (char_length(likes) <= 60);
+alter table public.slay_profiles enable row level security;
+create policy "anyone can read profiles" on public.slay_profiles for select to anon, authenticated using (true);
+create policy "anyone can add a profile" on public.slay_profiles for insert to anon, authenticated with check (true);
+grant select, insert on public.slay_profiles to anon, authenticated;
+-- To take one down (moderation): delete from public.slay_profiles where id = <id>;

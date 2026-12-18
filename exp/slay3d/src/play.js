@@ -1,8 +1,8 @@
 // Things to DO in the room, all light: sticky notes you write at the coffee table and press onto any surface
 // (kept in a shared archive when one is set up, see ARCHIVE), sitting on the furniture, and a dart board.
 import * as Door from './door.js';
-import { LAPTOP } from './world.js';
-let Laptop = null, nearLaptop = false, Net = null, Arcade = null, nearArcade = -1;      // net.js = the other people in the room, loaded the same way                 // laptop.js, loaded on its own so a problem there cannot stop the room
+import { LAPTOP, ARCADE } from './world.js';
+let Laptop = null, nearLaptop = false, Net = null, Arcade = null, nearArcade = -1, Booth = null, nearBooth = false, noRoom = false;      // net.js = the other people in the room, loaded the same way                 // laptop.js, loaded on its own so a problem there cannot stop the room
 let T, cam, canvas, player, keys, propMat, group, busy, boxes, nearDoor = false;
 const $ = id => document.getElementById(id);
 
@@ -54,6 +54,13 @@ function paper(g, text, c, x, y, s) {
   lines.forEach((l, i) => g.fillText(l, 128, 140 + (i - (lines.length - 1) / 2) * size * 1.16, 232));
   g.restore();
 }
+const flat = m => { m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -4; };       // paper lying on a surface always draws in front of it
+// the sheet in your hand: drawn like any paper, but it can turn red (uRed) while there is no room for it where you aim
+function ghostMat(tex) {
+  const m = propMat({ tint: [1, 1, 1], rough: 0.9, map: tex }), re = /gl_FragColor = vec4\(col, 1\.\);(\s*\}\s*)$/; m.uniforms.uRed = { value: 0 };
+  if (re.test(m.fragmentShader) && m.fragmentShader.includes('void main(){')) m.fragmentShader = m.fragmentShader.replace('void main(){', 'uniform float uRed;\n  void main(){').replace(re, 'gl_FragColor = vec4(mix(col, vec3(1.5, .05, .04) * (.35 + .65 * dot(col, vec3(.33))), uRed * .8), 1.);$1');
+  flat(m); return m;
+}
 const frameOf = (n, lift) => { const z = new T.Vector3(...n.n).normalize(), y = new T.Vector3(...n.u), x = new T.Vector3().crossVectors(y, z).normalize(); y.crossVectors(z, x); return { x, y, z, o: new T.Vector3(...n.p).addScaledVector(z, lift) }; };
 // all the notes = ONE mesh: every note is a quad, its picture a cell of one shared sheet
 function redraw() {
@@ -71,8 +78,65 @@ function redraw() {
   }
   sheetTex.needsUpdate = true;
   const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(pos, 3)); geo.setAttribute('normal', new T.BufferAttribute(nor, 3)); geo.setAttribute('uv', new T.BufferAttribute(uv, 2)); geo.setIndex(ix);
-  if (!wall) { wall = new T.Mesh(geo, propMat({ tint: [1, 1, 1], rough: 0.9, map: sheetTex })); wall.frustumCulled = false; group.add(wall); }
+  if (!wall) { wall = new T.Mesh(geo, propMat({ tint: [1, 1, 1], rough: 0.9, map: sheetTex })); wall.frustumCulled = false; flat(wall.material); group.add(wall); }
   else { wall.geometry.dispose(); wall.geometry = geo; }
+}
+
+// ---------------------------------------------------------------------------------------------- the dating profiles
+// What the camera in the alley makes (booth.js): a small print with your picture and caption on it, stuck up like a
+// note. PROFILES: kept in the archive's second table (../notes.sql, slay_profiles) once that exists, so every visitor
+// sees them; until then they stay on this device (PKEY). All of them are ONE mesh and one sheet, newest PMAX.
+const PTABLE = 'slay_profiles', PKEY = 'sdweb:slayprofiles', PSIZE = [0.69, 0.8625], PGRID = [8, 4], PCELL = [384, 480], PMAX = PGRID[0] * PGRID[1];
+const KEEP = 0.1, POSTED = [];                    // the clear margin round every poster (0.1 m = 4 inches); POSTED = the twelve that were already taped up
+let profs = [], pShared = false, pOld = false, pSheet = null, pTex = null, pWall = null, aimedP = -1; const pImgs = new Map();
+const okP = n => n && typeof n.img === 'string' && n.img.length < 90000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(n.img) && Array.isArray(n.p) && n.p.length === 3 && Array.isArray(n.n) && Array.isArray(n.u) && [...n.p, ...n.n, ...n.u].every(Number.isFinite);
+const localP = () => { try { return JSON.parse(localStorage.getItem(PKEY) || '[]').filter(okP); } catch (e) { return []; } };
+const saveP = () => { try { localStorage.setItem(PKEY, JSON.stringify(profs.filter(n => !n.id).slice(0, 8))); } catch (e) {} };
+const restP = (q, opt = {}) => fetch(`${ARCHIVE.url}/rest/v1/${PTABLE}${q}`, { ...opt, headers: { apikey: ARCHIVE.key, Authorization: 'Bearer ' + ARCHIVE.key, 'Content-Type': 'application/json', ...(opt.headers || {}) } });
+async function pullP() {
+  if (!ARCHIVE.url) return;
+  try {
+    let r = await restP(`?select=id,img,name,age,job,likes,p,n,u&order=id.desc&limit=${PMAX}`);
+    if (r.status === 400) { pOld = true; r = await restP(`?select=id,img,name,p,n,u&order=id.desc&limit=${PMAX}`); }        // the table from before age / job / likes were kept
+    if (!r.ok) return;
+    const rows = (await r.json()).filter(okP); pShared = true;
+    const mine = profs.filter(n => !n.id); profs = rows; mine.forEach(n => { profs.unshift(n); pushP(n); }); profs = profs.slice(0, PMAX); redrawP();
+  } catch (e) {}
+}
+async function pushP(n) {
+  if (!pShared) return;
+  try {
+    const r = await restP('', { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ img: n.img, name: n.name || '', p: n.p, n: n.n, u: n.u, ...(pOld ? {} : { age: +n.age || null, job: n.job || '', likes: n.likes || '' }) }) });
+    if (r.ok) { const row = (await r.json())[0]; if (row && row.id) { n.id = row.id; saveP(); } }
+  } catch (e) {}
+}
+function redrawP() {
+  const [GX, GY] = PGRID, [CW, CH] = PCELL;
+  if (!pSheet) { pSheet = document.createElement('canvas'); pSheet.width = GX * CW; pSheet.height = GY * CH; pTex = new T.CanvasTexture(pSheet); pTex.colorSpace = T.SRGBColorSpace; pTex.anisotropy = 8; }
+  const g = pSheet.getContext('2d'), N = Math.min(profs.length, PMAX), pos = new Float32Array(N * 12), nor = new Float32Array(N * 12), uv = new Float32Array(N * 8), ix = [];
+  g.fillStyle = '#dfe9e7'; g.fillRect(0, 0, pSheet.width, pSheet.height);
+  for (let i = 0; i < N; i++) {
+    const n = profs[i], cx = i % GX, cy = i / GX | 0, f = frameOf(n, 0.005 + (i % 7) * 0.0004), hw = PSIZE[0] / 2, hh = PSIZE[1] / 2;
+    let im = pImgs.get(n.img); if (!im) { im = new Image(); im.onload = redrawP; im.src = n.img; pImgs.set(n.img, im); }
+    if (im.complete && im.naturalWidth) g.drawImage(im, cx * CW, cy * CH, CW, CH);
+    [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([a, b], k) => {
+      const p = f.o.clone().addScaledVector(f.x, a * hw).addScaledVector(f.y, b * hh); pos.set([p.x, p.y, p.z], i * 12 + k * 3); nor.set([f.z.x, f.z.y, f.z.z], i * 12 + k * 3);
+      uv.set([(cx + (a + 1) / 2) / GX, 1 - (cy + (1 - b) / 2) / GY], i * 8 + k * 2);
+    });
+    ix.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3);
+  }
+  if (pImgs.size > PMAX * 2) for (const k of pImgs.keys()) if (!profs.some(n => n.img === k)) pImgs.delete(k);
+  pTex.needsUpdate = true;
+  const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(pos, 3)); geo.setAttribute('normal', new T.BufferAttribute(nor, 3)); geo.setAttribute('uv', new T.BufferAttribute(uv, 2)); geo.setIndex(ix);
+  if (!pWall) { pWall = new T.Mesh(geo, propMat({ tint: [1, 1, 1], rough: 0.92, map: pTex })); pWall.frustumCulled = false; flat(pWall.material); group.add(pWall); }
+  else { pWall.geometry.dispose(); pWall.geometry = geo; }
+}
+// the print is in your hand: from here it goes up the same way a note does
+function holdProfile(o) {
+  dropGhost(); placing = { img: o.img, name: o.name, age: o.age, job: o.job, likes: o.likes, roll: (0.05 + Math.random() * 0.035) * (Math.random() < 0.5 ? -1 : 1) };   // 3 to 5 degrees off straight, like the others
+  const tex = new T.CanvasTexture(o.canvas); tex.colorSpace = T.SRGBColorSpace;
+  ghost = new T.Mesh(new T.PlaneGeometry(PSIZE[0], PSIZE[1]), ghostMat(tex)); ghost.matrixAutoUpdate = false; ghost.visible = false; group.add(ghost);
+  if (matchMedia('(pointer:fine)').matches) canvas.requestPointerLock?.();
 }
 
 // ---- what you are looking at: the nearest wall, floor, piece of furniture or pane of glass along the view
@@ -88,7 +152,7 @@ function aim() {
       let n = (b.min[a] - oa) / da, f = (b.max[a] - oa) / da, s = -1; if (n > f) { const k = n; n = f; f = k; s = 1; }
       if (n > t0) { t0 = n; ax = a; sg = s; } if (f < t1) t1 = f; if (t0 > t1) break;
     }
-    if (t0 <= t1 && ax >= 0 && t0 < best && t0 > 0.05) { best = t0; const n = [0, 0, 0]; n[ax] = sg; hit = { p: [o.x + d.x * t0, o.y + d.y * t0, o.z + d.z * t0], n }; }
+    if (t0 <= t1 && ax >= 0 && t0 < best && t0 > 0.05) { best = t0; const n = [0, 0, 0]; n[ax] = sg; hit = { p: [o.x + d.x * t0, o.y + d.y * t0, o.z + d.z * t0], n, b, ax }; }
   }
   if (d.y < -1e-4) {                                                               // the round glass top of the coffee table
     const t = (0.372 - o.y) / d.y, x = o.x + d.x * t, z = o.z + d.z * t;
@@ -97,24 +161,49 @@ function aim() {
   if (!hit) return null;
   // which way is "up" on the note: straight up on a wall; away from you on a floor, a table or a ceiling
   let u = [0, 1, 0]; if (Math.abs(hit.n[1]) > 0.5) { const l = Math.hypot(d.x, d.z) || 1; u = [d.x / l, 0, d.z / l]; }
-  const roll = (Math.random() - 0.5) * 0.24, c = Math.cos(roll), s = Math.sin(roll), N = hit.n, cr = [N[1] * u[2] - N[2] * u[1], N[2] * u[0] - N[0] * u[2], N[0] * u[1] - N[1] * u[0]];
+  const roll = placing ? placing.roll || 0 : 0, c = Math.cos(roll), s = Math.sin(roll), N = hit.n, cr = [N[1] * u[2] - N[2] * u[1], N[2] * u[0] - N[0] * u[2], N[0] * u[1] - N[1] * u[0]];
   hit.u = [u[0] * c + cr[0] * s, u[1] * c + cr[1] * s, u[2] * c + cr[2] * s];
+  // keep the whole sheet on the face it is going onto: no corner hanging past an edge into whatever is next to it, none through the floor
+  if (hit.b) {
+    const [w, h] = placing && placing.img ? PSIZE : [SIZE, SIZE], U = hit.u, X = [U[1] * N[2] - U[2] * N[1], U[2] * N[0] - U[0] * N[2], U[0] * N[1] - U[1] * N[0]], ext = [0, 0, 0];
+    for (let a = 0; a < 3; a++) if (a !== hit.ax) {
+      const e = Math.abs(X[a]) * w / 2 + Math.abs(U[a]) * h / 2; let lo = hit.b.min[a] + e, hi = hit.b.max[a] - e;
+      // a wall is often several boxes side by side: where the same surface carries on past this box's edge, the sheet may cross it
+      const on = v => { const q = hit.p.slice(); q[a] = v; q[hit.ax] -= N[hit.ax] * 0.01; return boxes.some(o => o !== hit.b && q[0] > o.min[0] && q[0] < o.max[0] && q[1] > o.min[1] && q[1] < o.max[1] && q[2] > o.min[2] && q[2] < o.max[2]); };
+      if (hit.p[a] < lo && on(hit.p[a] - e)) lo = -1e9; if (hit.p[a] > hi && on(hit.p[a] + e)) hi = 1e9;
+      if (a === 1) lo = Math.max(lo, (hit.p[2] > 3.6 ? -0.03 : 0) + e + 0.01);
+      hit.p[a] = lo > hi && lo > -1e8 && hi < 1e8 ? (hit.b.min[a] + hit.b.max[a]) / 2 : Math.min(hi, Math.max(lo, hit.p[a])); ext[a] = Math.max(0.01, e - 0.02);
+    }
+    // and nothing may stick out of that face through the sheet (a sill, a pipe, a shelf): there is no room for it there
+    const lo3 = [0, 0, 0], hi3 = [0, 0, 0]; for (let a = 0; a < 3; a++) { if (a === hit.ax) { const q = hit.p[a] + N[a] * 0.012, r = hit.p[a] + N[a] * 0.03; lo3[a] = Math.min(q, r); hi3[a] = Math.max(q, r); } else { lo3[a] = hit.p[a] - ext[a]; hi3[a] = hit.p[a] + ext[a]; } }
+    hit.blocked = boxes.some(b => b !== hit.b && b.min[0] < hi3[0] && b.max[0] > lo3[0] && b.min[1] < hi3[1] && b.max[1] > lo3[1] && b.min[2] < hi3[2] && b.max[2] > lo3[2]);
+    // posters keep clear of each other: nothing goes up over a dating profile, or within KEEP of its edge
+    const clash = (q, qn, qw, qh) => { if (N[0] * qn[0] + N[1] * qn[1] + N[2] * qn[2] < 0.9) return false; const d = [hit.p[0] - q[0], hit.p[1] - q[1], hit.p[2] - q[2]], dot = v => d[0] * v[0] + d[1] * v[1] + d[2] * v[2]; return Math.abs(dot(N)) < 0.13 && Math.abs(dot(X)) < (w + qw) / 2 + KEEP && Math.abs(dot(U)) < (h + qh) / 2 + KEEP; };
+    hit.blocked = hit.blocked || profs.some(q => clash(q.p, q.n, PSIZE[0], PSIZE[1])) || POSTED.some(q => clash(q.p, q.n, q.w, q.h));
+    delete hit.b;
+  }
   return hit;
 }
 // a note of YOURS that never reached the archive, in the middle of the view: that one you can still take down
-function aimedNote() {
-  if (shared) return -1;
+function aimedNote(list = notes, reach = SIZE * 0.6) {
+  if (list === notes && shared) return -1;
   const o = cam.position; let best = -1, bd = 2.2;
-  notes.forEach((n, i) => {
+  list.forEach((n, i) => {
+    if (list !== notes && n.id) return;
     const vx = n.p[0] - o.x, vy = n.p[1] - o.y, vz = n.p[2] - o.z, t = vx * dir[0] + vy * dir[1] + vz * dir[2]; if (t < 0.1 || t > bd) return;
-    const px = vx - dir[0] * t, py = vy - dir[1] * t, pz = vz - dir[2] * t; if (px * px + py * py + pz * pz < (SIZE * 0.6) ** 2) { best = i; bd = t; }
+    const px = vx - dir[0] * t, py = vy - dir[1] * t, pz = vz - dir[2] * t; if (px * px + py * py + pz * pz < reach ** 2) { best = i; bd = t; }
   });
   return best;
 }
 
 function ui() {
   const css = document.createElement('style'); css.textContent = `
-    #pl-hint { position: fixed; left: 50%; bottom: 76px; transform: translateX(-50%); z-index: 4; display: none; font: 500 14px 'DM Sans', sans-serif; color: #14110d; background: #efe9df; border-radius: 999px; padding: 10px 18px; box-shadow: 0 6px 24px #0008; pointer-events: none; white-space: nowrap; }
+    #pl-hint { position: fixed; left: 50%; bottom: 84px; transform: translateX(-50%); z-index: 4; display: none; font: 600 17px 'DM Sans', sans-serif; color: #fff; text-shadow: 0 2px 10px #000d, 0 1px 2px #000c; pointer-events: none; white-space: nowrap; }
+    #pl-tips { position: fixed; inset: 0; z-index: 4; pointer-events: none; overflow: hidden; }
+    .pl-tip { position: absolute; left: 0; top: 0; white-space: nowrap; font: 600 17px 'DM Sans', sans-serif; color: #fff; text-shadow: 0 2px 10px #000d, 0 1px 2px #000c; opacity: 0; transition: opacity .16s; will-change: transform; }
+    .pl-tip.on { opacity: 1; }
+    .pl-tip b, #pl-hint b { display: inline-block; min-width: 13px; text-align: center; font-weight: 700; font-size: 14px; line-height: 20px; border: 1.5px solid #fff; border-radius: 6px; padding: 0 6px; margin-right: 9px; box-shadow: 0 2px 10px #0009; text-shadow: none; vertical-align: 1px; }
+    @media (pointer: fine) { #jb-hint { display: none !important; } }
     #pl-hint.on { display: block; }
     #pl-score { position: fixed; left: 50%; top: 96px; transform: translateX(-50%); z-index: 4; display: none; font: 500 15px 'DM Sans', sans-serif; color: #fff; background: #000a; border-radius: 999px; padding: 10px 20px; pointer-events: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
     #pl-score.on { display: block; } #pl-score b { font-weight: 600; color: #ff8fc4; }
@@ -145,9 +234,9 @@ function ui() {
   w.querySelector('.pl-x').addEventListener('click', closeWriter);
   w.querySelector('form').addEventListener('submit', e => {
     e.preventDefault(); const t = ta.value.replace(/\s+/g, ' ').trim().slice(0, 70); if (!t) { ta.focus(); return; }
-    closeWriter(); placing = { t, c: colour };
+    closeWriter(); placing = { t, c: colour, roll: (Math.random() - 0.5) * 0.24 };        // how crooked it hangs is decided once, not on every frame
     const cv = document.createElement('canvas'); cv.width = cv.height = 256; paper(cv.getContext('2d'), t, colour, 0, 0, 256); const tex = new T.CanvasTexture(cv); tex.colorSpace = T.SRGBColorSpace;
-    ghost = new T.Mesh(new T.PlaneGeometry(SIZE, SIZE), propMat({ tint: [1, 1, 1], rough: 0.9, map: tex })); ghost.matrixAutoUpdate = false; ghost.visible = false; group.add(ghost);
+    ghost = new T.Mesh(new T.PlaneGeometry(SIZE, SIZE), ghostMat(tex)); ghost.matrixAutoUpdate = false; ghost.visible = false; group.add(ghost);
     if (matchMedia('(pointer:fine)').matches) canvas.requestPointerLock?.();
   });
   ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); w.querySelector('form').requestSubmit(); } });
@@ -156,7 +245,11 @@ function openWriter() { writing = true; keys.clear(); document.exitPointerLock?.
 function closeWriter() { writing = false; $('pl-write').classList.remove('on'); }
 function dropGhost() { if (ghost) { group.remove(ghost); ghost.geometry.dispose(); ghost.material.uniforms.uMap.value.dispose(); ghost.material.dispose(); ghost = null; } placing = null; }
 function stick() {
-  const h = aim(); if (!placing || !h) return;
+  const h = aim(); if (!placing || !h || h.blocked) return;
+  if (placing.img) {                                                                // a dating profile
+    const n = { img: placing.img, name: placing.name, age: placing.age || '', job: placing.job || '', likes: placing.likes || '', p: h.p.map(v => +v.toFixed(3)), n: h.n, u: h.u.map(v => +v.toFixed(3)) };
+    profs.unshift(n); profs = profs.slice(0, PMAX); saveP(); dropGhost(); redrawP(); pushP(n); return;
+  }
   const n = { t: placing.t, c: placing.c, p: h.p.map(v => +v.toFixed(3)), n: h.n, u: h.u.map(v => +v.toFixed(3)) };
   notes.unshift(n); notes = notes.slice(0, MAX); saveLocal(); dropGhost(); redraw(); push(n); if (Net) Net.sendNote(n);
 }
@@ -284,10 +377,11 @@ function pasteups() {
   const E = Math.PI / 2;                                                                                       // facing: 0 = +z, PI = -z, E = +x, -E = -x
   const sheets = [['hugo', 2.5, 2.2, -3.487, 0, 0], ['sandi', 3.12, 1.25, -3.485, 0, 1],                       // both on the left of the mirror, one high, one low
     ['john', -2.35, 1.5, 3.493, Math.PI, 1], ['masami', 0.42, 1.78, 3.493, Math.PI, 0],                           // on the window, inside
-    ['adena', 4.99, 1.6, 0.95, -E, 0], ['ally', -4.99, 1.55, 2.35, E, 1], ['sisson', 0.02, 1.45, -3.49, 0, 0], ['jay', 4.99, 1.25, -0.05, -E, 1],   // more inside: right wall, left wall, back wall
+    ['adena', 4.99, 1.6, 0.95, -E, 0], ['ally', 4.99, 2.2, -0.02, -E, 1], ['sisson', 4.99, 2.26, 1.73, -E, 0], ['jay', 4.99, 1.25, -0.05, -E, 1],   // all four on the dart board wall: two at eye level, two above
     ['cherie', -3.4, 1.4, 3.587, 0, 1], ['christine', 3.62, 1.62, 3.587, 0, 0],                                   // flyers on the outside of the window glass
     ['claudine', 1.32, 1.5, 7.493, Math.PI, 1], ['clarke', 6.3, 1.55, 3.908, 0, 0]];                              // in the alley: by the exit door, and on our own wall
   for (const [name, x, y, z, face, torn] of sheets) {
+    POSTED.push({ p: [x, y, z], n: [Math.round(Math.sin(face)), 0, Math.round(Math.cos(face))], w: W, h: H });
     // the print: off-white paper, the photo a bit washed out, then what time did to it
     const cv = document.createElement('canvas'); cv.width = 256; cv.height = 328; const g = cv.getContext('2d'), tex = new T.CanvasTexture(cv); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 8;
     const seed = r(), paint = img => {
@@ -333,7 +427,7 @@ function leaveRoom() {
 export function init(o) {
   ({ THREE: T, camera: cam, canvas, player, keys, propMat, boxes } = o); busy = o.busy || (() => false);
   boxes = boxes.filter(b => !b.proxy).concat(o.colliders || []);
-  group = new T.Group(); o.scene.add(group);
+  group = new T.Group(); o.scene.add(group); signHost = new T.Group(); (o.transparent || o.scene).add(signHost); tipS = new T.Vector3();
   // the pad on the coffee table, and a pen beside it
   const pad = new T.Mesh(new T.BoxGeometry(0.11, 0.022, 0.11), propMat({ tint: [1.0, 0.82, 0.16], rough: 0.85 })); pad.position.set(PAD[0], PAD[1] + 0.011, PAD[2]); pad.rotation.y = 0.3; group.add(pad);
   const pen = new T.Mesh(new T.CylinderGeometry(0.005, 0.005, 0.14, 8), propMat({ tint: [0.03, 0.03, 0.04], rough: 0.35 })); pen.position.set(PAD[0] + 0.12, PAD[1] + 0.005, PAD[2] - 0.02); pen.rotation.set(Math.PI / 2, 0, 0.7); group.add(pen);
@@ -350,20 +444,23 @@ export function init(o) {
     for (let i = 0; i < 5; i++) { g.fillStyle = ['#ffe45c', '#fff', '#e0182d', '#9ad8ff', '#ff8fc4'][i]; g.fillRect(12, 10 + i * 26, 16, 16); }
     const tex = new T.CanvasTexture(cv); tex.colorSpace = T.SRGBColorSpace;
     const scr = new T.Mesh(new T.PlaneGeometry(0.28, 0.175), propMat({ emi: [1.5, 1.5, 1.6], map: tex })); scr.position.set(0, 0.1, 0.0045); lid.add(scr); }
-  import('./net.js').then(m => m.init({ THREE: T, scene: o.scene, camera: cam, player, propMat, config: { url: ARCHIVE.url, key: ARCHIVE.key, room: 'slay-room' }, getSit: () => sit,
+  import('./net.js').then(m => m.init({ THREE: T, scene: o.scene, camera: cam, player, propMat, config: { url: ARCHIVE.url, key: ARCHIVE.key, room: 'slay-room' }, getSit: () => sit, onJuke: o.juke && o.juke.on, getJuke: o.juke && o.juke.get,
     onNote: n => { if (!ok(n) || notes.some(q => q.t === n.t && q.p.join() === n.p.join())) return; notes.unshift({ ...n, id: n.id || -1 }); notes = notes.slice(0, MAX); redraw(); } }).then(() => { Net = m; })).catch(e => console.warn('net', e));
   import('./arcade.js').then(m => { m.init({ THREE: T, scene: o.scene, camera: cam, propMat, onOpen: () => { keys.clear(); document.exitPointerLock?.(); } }); Arcade = m; }).catch(e => console.warn('arcade', e));
-  import('./laptop.js').then(m => { Laptop = m; m.init({ getNotes: () => notes, paper: PAPER, onOpen: () => { keys.clear(); document.exitPointerLock?.(); } }); }).catch(e => console.warn('laptop', e));
+  import('./booth.js').then(m => { m.init({ THREE: T, scene: o.scene, camera: cam, propMat, onOpen: () => { keys.clear(); document.exitPointerLock?.(); }, onDone: holdProfile }); Booth = m; }).catch(e => console.warn('booth', e));
+  import('./laptop.js').then(m => { Laptop = m; m.init({ getNotes: () => notes, getProfiles: () => profs, paper: PAPER, onOpen: () => { keys.clear(); document.exitPointerLock?.(); } }); }).catch(e => console.warn('laptop', e));
   litter(); pasteups();
   makeBoard(); try { best = +localStorage.getItem(BEST) || 0; } catch (e) {}
   ui(); notes = local().slice(0, MAX); redraw(); pull();
+  profs = localP().slice(0, PMAX); redrawP(); pullP();
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(redraw);
-  canvas.addEventListener('mousedown', () => { if (document.pointerLockElement !== canvas) return; if (placing) stick(); else if (darts) throwDart(); });
+  canvas.addEventListener('mousedown', e => { if (placing && e.button === 2) { dropGhost(); return; } if (document.pointerLockElement !== canvas || e.button !== 0) return; if (placing) stick(); else if (darts) throwDart(); });   // right click: never mind
+  canvas.addEventListener('contextmenu', e => e.preventDefault());
   canvas.addEventListener('pointerup', e => { if (e.pointerType !== 'touch') return; if (placing) stick(); else if (darts) throwDart(); });
 }
 // returns true when the key was ours (main.js then leaves it alone)
 export function key(e, active) {
-  if ((Laptop && Laptop.isOpen()) || (Arcade && Arcade.isOpen())) return true;                                        // the laptop has the keyboard
+  if ((Laptop && Laptop.isOpen()) || (Arcade && Arcade.isOpen()) || (Booth && Booth.isOpen())) return true;                                        // the laptop has the keyboard
   if (writing) { if (e.code === 'Escape') closeWriter(); return true; }
   if (!active || busy()) return false;
   if (placing) { if (e.code === 'Escape') { dropGhost(); return true; } return false; }
@@ -372,16 +469,68 @@ export function key(e, active) {
   if (e.code === 'KeyE' && nearDoor) { Door.push(); document.exitPointerLock?.(); return true; }
   if (e.code === 'KeyE' && nearArcade >= 0 && Arcade) { Arcade.open(nearArcade); return true; }
   if (e.code === 'KeyE' && nearLaptop && Laptop) { Laptop.open(); return true; }
+  if (e.code === 'KeyE' && nearBooth && Booth) { Booth.open(); return true; }
   if (e.code === 'KeyE' && nearPad) { openWriter(); return true; }
   if (e.code === 'KeyE' && nearBoard) { startDarts(); return true; }
   if (e.code === 'KeyF' && nearSeat) { sit = nearSeat; sitT = 0; keys.clear(); player.vel.set(0, 0, 0); return true; }
   if (e.code === 'KeyX' && aimed >= 0) { notes.splice(aimed, 1); saveLocal(); redraw(); return true; }
+  if (e.code === 'KeyX' && aimedP >= 0) { profs.splice(aimedP, 1); saveP(); redrawP(); return true; }
   return false;
 }
-export const isOpen = () => writing || !!(Laptop && Laptop.isOpen()) || !!(Arcade && Arcade.isOpen());
+export const isOpen = () => writing || !!(Laptop && Laptop.isOpen()) || !!(Arcade && Arcade.isOpen()) || !!(Booth && Booth.isOpen());
 export const selfAvatar = () => (Net && Net.selfAvatar ? Net.selfAvatar() : null);
 export const people = () => (Net ? Net.people() : null);
-export const state = () => ({ shared, notes: notes.length, darts: darts && { thrown: darts.thrown, done: darts.done }, best, nearBoard });
+export const sendJuke = p => { if (Net && Net.sendJuke) Net.sendJuke(p); };
+export const state = () => ({ shared, notes: notes.length, pShared, profiles: profs.length, nearBooth, placing: !!placing, darts: darts && { thrown: darts.thrown, done: darts.done }, best, nearBoard });
+
+// THE PROMPTS ARE LETTERING IN THE ROOM: white letters with real thickness, standing at a fixed spot by the thing they
+// belong to. They do not turn with the camera. One on a wall faces out of the wall; a free-standing one picks the
+// compass direction nearest to you at the moment it appears and then stays put (both its sides read correctly).
+const signs = new Map(); let signHost = null;
+function makeSign(key, label) {
+  const H = 144, F = "600 90px 'DM Sans', sans-serif", KF = "700 68px 'DM Sans', sans-serif", m0 = document.createElement('canvas').getContext('2d');
+  m0.font = F; const lw = m0.measureText(label).width; m0.font = KF; const kw = Math.max(82, m0.measureText(key).width + 44), W = Math.ceil(kw + 34 + lw + 44);
+  const draw = soft => { const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); g.textBaseline = 'middle';
+    if (soft) { g.shadowColor = '#000'; g.shadowBlur = 20; }
+    g.fillStyle = g.strokeStyle = soft ? '#000' : '#fff'; g.lineWidth = soft ? 16 : 7; g.beginPath(); g.roundRect(20, 30, kw, 84, 20); g.stroke();
+    g.font = KF; g.textAlign = 'center'; g.fillText(key, 20 + kw / 2, 76); g.font = F; g.textAlign = 'left'; g.fillText(label, 20 + kw + 34, 75); if (soft) { g.lineWidth = 12; g.strokeText(label, 20 + kw + 34, 75); g.fillText(label, 20 + kw + 34, 75); }
+    const t = new T.CanvasTexture(c); t.anisotropy = 8; return t; };
+  const w = W * 0.15 / H, h = 0.15, N = 9, D = 0.016, pos = [], uv = [], sh = [], ix = [];
+  const face = (z, flip, s) => { const b = pos.length / 3, x = flip ? -1 : 1; pos.push(-w / 2 * x, -h / 2, z, w / 2 * x, -h / 2, z, w / 2 * x, h / 2, z, -w / 2 * x, h / 2, z); uv.push(0, 0, 1, 0, 1, 1, 0, 1); sh.push(s, s, s, s); ix.push(b, b + 1, b + 2, b, b + 2, b + 3); };
+  for (let k = N; k >= 1; k--) { const z = D * (k / N), s = k === N ? 1 : 0.16 + 0.2 * k / N; face(z, false, s); face(-z, true, s); }          // two stacks back to back: the outermost layer of each is the white face
+  const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); geo.setAttribute('aShade', new T.Float32BufferAttribute(sh, 1)); geo.setIndex(ix);
+  const vs = 'attribute float aShade; varying vec2 vUv; varying float vS; void main(){ vUv = uv; vS = aShade; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }';
+  const letters = new T.Mesh(geo, new T.ShaderMaterial({ uniforms: { uMap: { value: draw(false) } }, vertexShader: vs,
+    fragmentShader: 'uniform sampler2D uMap; varying vec2 vUv; varying float vS; void main(){ if (texture2D(uMap, vUv).a < .5) discard; gl_FragColor = vec4(vec3(1.75 * vS), 1.); }' }));
+  const halo = new T.Mesh(new T.PlaneGeometry(w, h), new T.ShaderMaterial({ uniforms: { uMap: { value: draw(true) } }, transparent: true, depthWrite: false, side: T.DoubleSide,
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: 'uniform sampler2D uMap; varying vec2 vUv; void main(){ gl_FragColor = vec4(0., 0., 0., texture2D(uMap, vec2(gl_FrontFacing ? vUv.x : 1. - vUv.x, vUv.y)).a * .78); }' }));   // a soft shadow sandwiched in the middle, so the white reads against a bright wall
+  halo.renderOrder = 4; letters.renderOrder = 5;
+  const grp = new T.Group(); grp.add(halo, letters); grp.visible = false; grp.matrixAutoUpdate = false; signHost.add(grp);
+  return { grp, k: 0, on: false, yaw: 0 };
+}
+function showTips(tips) {
+  if (!signHost) return;
+  const live = new Set();
+  for (const [key, label, at, facing] of tips) {
+    const id = key + label; live.add(id); let sg = signs.get(id); if (!sg) { sg = makeSign(key, label); signs.set(id, sg); }
+    if (!sg.on) {                                                    // it appears: decide where it stands and which way it faces, once
+      sg.on = true; sg.at = at.slice(); sg.frame = null;
+      if (facing && facing.n) sg.frame = frameOf(facing, 0.03);
+      else if (Array.isArray(facing)) sg.yaw = Math.atan2(facing[0], facing[1]);
+      else sg.yaw = Math.round(Math.atan2(cam.position.x - at[0], cam.position.z - at[2]) / (Math.PI / 4)) * (Math.PI / 4);
+    }
+  }
+  for (const [id, sg] of signs) {
+    if (!live.has(id)) sg.on = false;
+    sg.k = Math.max(0, Math.min(1, sg.k + (sg.on ? 0.14 : -0.2))); sg.grp.visible = sg.k > 0.01; if (!sg.grp.visible) continue;
+    const e = 1 - (1 - sg.k) * (1 - sg.k), sc = 0.7 + 0.3 * e, m = sg.grp.matrix;
+    if (sg.frame) { const f = sg.frame; m.makeBasis(f.x, f.y, f.z); m.scale(tipS.set(sc, sc * e, sc)); m.setPosition(f.o.x - f.y.x * sg.at[3], f.o.y - f.y.y * sg.at[3], f.o.z - f.y.z * sg.at[3]); }
+    else { m.makeRotationY(sg.yaw); m.scale(tipS.set(sc, sc * e, sc)); m.setPosition(sg.at[0], sg.at[1], sg.at[2]); }
+    sg.grp.matrixWorldNeedsUpdate = true;
+  }
+}
+let tipS = null;
 
 export function frame(dt, time, active, juke) {
   if (sit) sitT += dt;
@@ -392,8 +541,10 @@ export function frame(dt, time, active, juke) {
   nearBoard = active && !sit && !placing && !nearPad && px > 1.0 && px < 4.2 && Math.abs(pz - BOARD.z) < 1.3 && d.x > 0.5;
   if (darts && (px < 0.3 || Math.abs(pz - BOARD.z) > 2.2)) stopDarts();          // walked away
   nearSeat = null; if (active && !sit && !placing && !darts) { let bd = 1.25 * 1.25; for (const s of SEATS) { const q = (px - s.x) ** 2 + (pz - s.z) ** 2; if (q < bd) { bd = q; nearSeat = s; } } }
-  if (placing && ghost) { const h = aim(); ghost.visible = !!h; if (h) { const f = frameOf(h, 0.008); ghost.matrix.makeBasis(f.x, f.y, f.z).setPosition(f.o); ghost.matrixWorldNeedsUpdate = true; } }
+  noRoom = false; if (placing && ghost) { const h = aim(); ghost.visible = !!h; noRoom = !!h && !!h.blocked; ghost.material.uniforms.uRed.value = noRoom ? 1 : 0; if (h) { const f = frameOf(h, 0.008); ghost.matrix.makeBasis(f.x, f.y, f.z).setPosition(f.o); ghost.matrixWorldNeedsUpdate = true; } }
   aimed = active && !placing && !writing && !darts ? aimedNote() : -1;
+  aimedP = active && !placing && !writing && !darts && aimed < 0 ? aimedNote(profs, 0.34) : -1;
+  nearBooth = !!Booth && active && !sit && !placing && !darts && Booth.near();
   if (Net) Net.frame(dt, time);
   flyDart(dt); holdDart(time, dt); Door.frame(dt, time); nearDoor = active && !sit && !placing && !darts && Door.near();
   // the hand: two slow wobbles each way, in radians (about 1.2 degrees at most)
@@ -403,7 +554,25 @@ export function frame(dt, time, active, juke) {
     let s = ''; if (darts) { const th = darts.thrown, sum = th.reduce((a, h) => a + h.s, 0); s = `Darts · ${[0, 1, 2].map(i => (th[i] ? `<b>${th[i].label}</b>` : '–')).join(' · ')} · ${sum}` + (best ? ` · best ${best}` : ''); }
     if (sc.innerHTML !== s) sc.innerHTML = s; sc.classList.toggle('on', !!s);
   }
-  const text = !active || writing || juke || (Laptop && Laptop.isOpen()) || (Arcade && Arcade.isOpen()) ? '' : placing ? 'Click where you want it · Esc to throw it away' : darts ? (darts.done ? 'Click to throw three more · E to stop' : 'Click to throw · E to stop') : sit ? 'F · Stand up'
-    : aimed >= 0 ? 'X · Take this note down' : [nearDoor && 'E · Push the bar to leave', nearArcade >= 0 && 'E · Play ' + Arcade.label(nearArcade), nearLaptop && 'E · Use the laptop', nearPad && 'E · Write a note', nearBoard && 'E · Play darts', nearSeat && 'F · Sit'].filter(Boolean).join('   ·   ');
-  const h = $('pl-hint'); if (h) { if (h.textContent !== text) h.textContent = text; h.classList.toggle('on', !!text); }
+  // what you can do right now. Things with a place in the room get their prompt beside them, in the picture; the rest sits at the bottom.
+  const quiet = !active || writing || busy() || (Laptop && Laptop.isOpen()) || (Arcade && Arcade.isOpen()) || (Booth && Booth.isOpen());
+  const text = quiet ? '' : placing ? (noRoom ? 'No room for it there · Right click to cancel' : 'Click to stick it up · Right click to cancel') : darts ? (darts.done ? 'Click to throw three more · E to stop' : 'Click to throw · E to stop') : sit ? '<b>F</b>Stand up' : '';
+  const tips = []; if (!quiet && !placing && !darts && !sit) {
+    if (aimed >= 0) tips.push(['X', 'Take this note down', [...notes[aimed].p, SIZE / 2 + 0.085], notes[aimed]]); else if (aimedP >= 0) tips.push(['X', 'Take this profile down', [...profs[aimedP].p, PSIZE[1] / 2 + 0.1], profs[aimedP]]);
+    else {
+      // [key, words, where it stands, which way it faces: [x, z] for one on a wall, nothing = toward wherever you were when it appeared]
+      if (juke) tips.push(['E', 'Play the jukebox', [4.42, 1.76, -0.8], [-1, 0]]);
+      else {
+        if (nearDoor) tips.push(['E', 'Push the bar to leave', [0, 1.42, 7.36], [0, -1]]);
+        if (nearBooth) tips.push(['E', 'Make a dating profile', [4.25, 1.82, 4.75]]);
+        if (nearArcade >= 0) tips.push(['E', 'Play ' + Arcade.label(nearArcade), [ARCADE[nearArcade].x, 2.02, ARCADE[nearArcade].z + 0.34], [0, 1]]);
+        if (nearLaptop) tips.push(['E', 'Use the laptop', [LAPTOP.x, LAPTOP.y + 0.36, LAPTOP.z]]);
+        if (nearPad) tips.push(['E', 'Write a note', [PAD[0], PAD[1] + 0.2, PAD[2]]]);
+        if (nearBoard) tips.push(['E', 'Play darts', [BOARD.x - 0.035, BOARD.y - BOARD.r - 0.13, BOARD.z], [-1, 0]]);
+      }
+      if (nearSeat) tips.push(['F', 'Sit', [nearSeat.x, nearSeat.y + 0.52, nearSeat.z]]);
+    }
+  }
+  const h = $('pl-hint'); if (h) { if (h.innerHTML !== text) h.innerHTML = text; h.classList.toggle('on', !!text); }
+  showTips(tips);
 }

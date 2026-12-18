@@ -195,7 +195,8 @@ function scene() {
   box(-6.3, 2.5, 7.1, -5.3, 3.15, 7.5, 'metalGrey', out);                                          // air-con unit
   box(-2.3, 0, 7.4, -2.18, 9.5, 7.5, 'steel', out); box(-14.2, 0, 7.4, -14.08, 9.5, 7.5, 'steel', out);   // drain pipes
   for (const x of [-10.5, 6.5]) box(x, 5.2, 3.9, x + 0.02, 5.22, 7.5, 'steel', out);               // cables overhead
-  box(1.6, 0.75, 7.494, 5.5, 1.95, 7.5, 'paper', { decal: 'bills', decalFace: 5, density: 30 });   // pasted gig posters
+  // the photo corner (drawn by booth.js): stand-ins for the paper backdrop and the camera on its tripod, for shadows and so you cannot walk through them
+  box(3.05, 0, 7.13, 5.45, 2.56, 7.17, 'barkProxy', { proxy: true, tint: [0.7, 0.69, 0.66] }); box(4.15, 0, 4.65, 4.35, 1.5, 4.85, 'barkProxy', { proxy: true, tint: [0.04, 0.04, 0.05] });
   // alley clutter
   box(6.6, 0.14, 6.35, 8.7, 1.22, 7.35, 'dumpster', { density: 24 });
   box(6.55, 1.22, 6.3, 8.75, 1.3, 7.4, 'steel', { density: 24 });
@@ -433,14 +434,14 @@ function scene() {
   box(3.72, 1.42, -3.0, 3.98, 1.72, -2.74, 'lamp', { proxy: true });
   // ---- jukebox against the right wall, facing the room. Its neon is real baked light.
   box(4.42, 0, -1.28, 5.0, 0.1, -0.32, 'chrome');                              // plinth
-  box(4.46, 0.1, -1.25, 5.0, 1.18, -0.35, 'lacquer');                          // cabinet
-  box(4.5, 1.18, -1.2, 5.0, 1.42, -0.4, 'lacquer'); box(4.54, 1.42, -1.1, 5.0, 1.58, -0.5, 'lacquer'); box(4.58, 1.58, -0.98, 5.0, 1.66, -0.62, 'lacquer');   // stepped arch
-  box(4.44, 0.14, -1.27, 4.47, 1.16, -1.22, 'neonPink'); box(4.44, 0.14, -0.38, 4.47, 1.16, -0.33, 'neonPink');                                               // side tubes
-  box(4.48, 1.2, -1.22, 4.51, 1.4, -1.17, 'neonPink'); box(4.48, 1.2, -0.43, 4.51, 1.4, -0.38, 'neonPink');
-  box(4.52, 1.44, -1.12, 4.55, 1.56, -1.07, 'neonRed'); box(4.52, 1.44, -0.53, 4.55, 1.56, -0.48, 'neonRed');
-  box(4.56, 1.6, -0.96, 4.59, 1.64, -0.64, 'neonRed');
+  box(4.46, 0.1, -1.25, 5.0, 1.64, -0.35, 'lacquer');                          // cabinet: tall, the screen fills its upper face
+  box(4.5, 1.64, -1.2, 5.0, 1.88, -0.4, 'lacquer'); box(4.54, 1.88, -1.1, 5.0, 2.04, -0.5, 'lacquer'); box(4.58, 2.04, -0.98, 5.0, 2.12, -0.62, 'lacquer');   // stepped arch
+  box(4.44, 0.14, -1.27, 4.47, 1.62, -1.22, 'neonPink'); box(4.44, 0.14, -0.38, 4.47, 1.62, -0.33, 'neonPink');                                               // side tubes
+  box(4.48, 1.66, -1.22, 4.51, 1.86, -1.17, 'neonPink'); box(4.48, 1.66, -0.43, 4.51, 1.86, -0.38, 'neonPink');
+  box(4.52, 1.9, -1.12, 4.55, 2.02, -1.07, 'neonRed'); box(4.52, 1.9, -0.53, 4.55, 2.02, -0.48, 'neonRed');
+  box(4.56, 2.06, -0.96, 4.59, 2.1, -0.64, 'neonRed');
   box(4.44, 0.16, -1.16, 4.46, 0.56, -0.44, 'fabricDark');                     // speaker cloth
-  box(4.43, 0.6, -1.18, 4.46, 0.64, -0.42, 'chrome'); box(4.43, 1.12, -1.18, 4.46, 1.16, -0.42, 'chrome');         // floor-lamp shade (a light)
+  box(4.43, 0.6, -1.18, 4.46, 0.64, -0.42, 'chrome'); box(4.43, 1.58, -1.18, 4.46, 1.62, -0.42, 'chrome');         // the bars under and over the screen
   return { boxes: B, shelfProps };
 }
 

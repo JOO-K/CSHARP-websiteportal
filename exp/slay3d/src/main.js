@@ -21,9 +21,14 @@ import * as Soft from './soft.js';
 const Q = new URLSearchParams(location.search), SHOT = Q.has('shot'), EMBED = Q.has('embed'), $ = id => document.getElementById(id);
 // Quality tier. Phones get a lighter version of every effect; ?q=low or ?q=high forces one.
 const WEAK = (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4 || /CrOS/.test(navigator.userAgent);   // Chromebooks and other small machines
-const MOBILE = Q.get('q') === 'low' || (Q.get('q') !== 'high' && (WEAK || matchMedia('(pointer:coarse)').matches || /Android|iPhone|iPad/i.test(navigator.userAgent)));
-const QUAL = MOBILE ? { maxPx: 0.85e6, shaft: 18, ao: 6, shadow: 2048, tex: 512, mirror: false, dust: 0 } : { maxPx: 3.2e6, shaft: 30, ao: 12, shadow: 4096, tex: 1024, mirror: true, dust: 1 };
+// Laptops with built-in graphics (Intel, AMD's on-chip Radeon) have plenty of cores and memory but a small GPU: ask the driver what it is.
+const GPU = (() => { try { const c = document.createElement('canvas').getContext('webgl', { powerPreference: 'high-performance' }), x = c && c.getExtension('WEBGL_debug_renderer_info'), s = x ? c.getParameter(x.UNMASKED_RENDERER_WEBGL) : ''; const l = c && c.getExtension('WEBGL_lose_context'); if (l) l.loseContext(); return String(s || ''); } catch (e) { return ''; } })();
+const INTEGRATED = /Intel|Iris|UHD|HD Graphics|Radeon\(TM\) (Vega|R\d|Graphics)|Radeon Graphics|Vega \d|SwiftShader|llvmpipe|Basic Render/i.test(GPU) && !/Arc\(TM\)|Arc [AB]\d|RTX|GTX|Radeon RX|Radeon Pro/i.test(GPU);
+const MOBILE = Q.get('q') === 'low' || (Q.get('q') !== 'high' && (WEAK || INTEGRATED || matchMedia('(pointer:coarse)').matches || /Android|iPhone|iPad/i.test(navigator.userAgent)));
+const QUAL = MOBILE ? { maxPx: INTEGRATED && !matchMedia('(pointer:coarse)').matches ? 1.15e6 : 0.85e6, shaft: 18, ao: 6, shadow: 2048, tex: 512, mirror: false, dust: 0 } : { maxPx: 3.2e6, shaft: 30, ao: 12, shadow: 4096, tex: 1024, mirror: true, dust: 1 };
 let renderScale = 1;        // lowered automatically if frames get slow
+let lite = 0, perfAt = 0;   // and if that is not enough, effects go one at a time: 1 floor reflections, 2 the wall mirror, 3 light shafts, 4 contact shadows
+window.__q = () => ({ gpu: GPU, low: MOBILE, scale: renderScale, lite });
 
 // ------------------------------------------------------------------ renderer
 const canvas = $('view');
@@ -1004,7 +1009,7 @@ async function buildProps() {
   { const r = Plants.rng(77); for (let i = 0; i < 46; i++) { const side = r() < 0.6, x = -15.5 + r() * 32.5; if (!side && x > -5.2 && x < 5.2) continue; plant(Plants.tuft(100 + i, { n: 6 + Math.floor(r() * 9), h: 0.12 + r() * 0.3 }), [0.10, 0.19, 0.05], 0.5, x, -0.03, side ? 7.44 - r() * 0.05 : 3.96 + r() * 0.05); } }
   // alley props: oil drums and bin bags
   prop(cyl(0.29, 0.29, 0.88, 28), propMat({ tint: [0.07, 0.14, 0.3], rough: 0.45 }), 12.3, 0.41, 6.9); prop(cyl(0.29, 0.29, 0.88, 28), propMat({ tint: [0.3, 0.1, 0.05], rough: 0.7 }), 12.98, 0.41, 7.05);
-  for (const [x, y, z, k] of [[9.2, 0.2, 6.9, 1], [9.65, 0.19, 7.1, 0.9], [9.4, 0.5, 7.05, 0.8], [5.2, 0.19, 7.1, 0.95]]) prop(sph, propMat({ tint: [0.025, 0.025, 0.028], rough: 0.5 }), x, y, z, 0.3 * k, x, 0.2, 0.36 * k, 0.24 * k, 0.31 * k);
+  for (const [x, y, z, k] of [[9.2, 0.2, 6.9, 1], [9.65, 0.19, 7.1, 0.9], [9.4, 0.5, 7.05, 0.8], [5.95, 0.19, 6.45, 0.95]]) prop(sph, propMat({ tint: [0.025, 0.025, 0.028], rough: 0.5 }), x, y, z, 0.3 * k, x, 0.2, 0.36 * k, 0.24 * k, 0.31 * k);
   // paper lantern hanging over the coffee table
   prop(sph, M.paper, -0.78, 2.5, 0.48, 0, 0, 0, 0.3, 0.27, 0.3); prop(cyl(0.004, 0.004, 4.1, 6), M.black, -0.78, 4.82, 0.48);   // its cord now runs up to the top of the dome
   // cushions thrown on the sofa, a pouf on the rug
@@ -1028,7 +1033,7 @@ async function buildProps() {
   { const blue = propMat({ tint: [0.03, 0.13, 0.62], rough: 0.22 }), legs = new THREE.Mesh(await logoExtrusion('./tex/slayyyter-logo.png', 0.5, LAPTOP.y - 0.03), blue); legs.material.side = THREE.DoubleSide; legs.position.set(LAPTOP.x, 0, LAPTOP.z); legs.frustumCulled = false; props.add(legs);
     prop(cyl(0.3, 0.3, 0.03, 56), propMat({ tint: [0.04, 0.17, 0.75], rough: 0.16 }), LAPTOP.x, LAPTOP.y - 0.015, LAPTOP.z); }
   jukeTex = new THREE.CanvasTexture(jukeCanvas); jukeTex.colorSpace = THREE.SRGBColorSpace; jukeTex.anisotropy = 8;
-  prop(new THREE.PlaneGeometry(0.7, 0.46), propMat({ emi: [1.7, 1.7, 1.7], map: jukeTex }), 4.455, 0.88, -0.8, 0, -Math.PI / 2, 0);
+  prop(new THREE.PlaneGeometry(0.76, 0.9), propMat({ emi: [1.7, 1.7, 1.7], map: jukeTex }), 4.455, 1.11, -0.8, 0, -Math.PI / 2, 0);
   // ---- the tree that has taken over the corner
   const tree = buildTree(5);
   const wood = new THREE.Mesh(tree.wood, propMat({ tint: [1.75, 1.6, 1.45], layer: 8, scale: 0.85, rough: 1, bump: 1.4, moss: 0.75 })); wood.frustumCulled = false; props.add(wood);
@@ -1044,24 +1049,43 @@ async function buildProps() {
 }
 
 // ------------------------------------------------------------------ jukebox screen, and her real covers on the walls
-const jukeCanvas = document.createElement('canvas'); jukeCanvas.width = 700; jukeCanvas.height = 460;
-let jukeTex = null, decalCanvas = null;
+const jukeCanvas = document.createElement('canvas'); jukeCanvas.width = 760; jukeCanvas.height = 900;
+const jukeBase = document.createElement('canvas'); jukeBase.width = 760; jukeBase.height = 900;         // everything but the moving bar, drawn once per song
+let jukeTex = null, decalCanvas = null, jukeDraw = 0, jukeAt = 0, jukeLast = -1;
 const loadImg = src => new Promise(res => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => res(i); i.onerror = () => res(null); i.src = src; });
 const logoImg = loadImg('./tex/slayyyter-logo.png');
-async function drawJukeScreen(track) {
-  const g = jukeCanvas.getContext('2d'), w = jukeCanvas.width, h = jukeCanvas.height, F = '"DM Sans", system-ui, sans-serif';
+const JF = '"DM Sans", system-ui, sans-serif';
+const fitText = (g, s, w) => { s = String(s); if (g.measureText(s).width <= w) return s; while (s.length > 1 && g.measureText(s + '…').width > w) s = s.slice(0, -1); return s.trimEnd() + '…'; };
+// The tall screen: the sleeve, the song, the record it is from, who put it on; idle, her logo and how to start it.
+async function drawJukeScreen(track, by) {
+  const n = ++jukeDraw, g = jukeBase.getContext('2d'), w = jukeBase.width, h = jukeBase.height;
+  const logo = await logoImg, cover = track ? await loadImg(track.coverBig || track.cover) : null; if (n !== jukeDraw) return;
   const bg = g.createLinearGradient(0, 0, 0, h); bg.addColorStop(0, '#3a0812'); bg.addColorStop(1, '#0d0508'); g.fillStyle = bg; g.fillRect(0, 0, w, h);
-  const logo = await logoImg, cover = track ? await loadImg(track.coverBig || track.cover) : null;
-  g.fillStyle = '#fff'; g.textAlign = 'left';
-  if (cover) {
-    g.drawImage(cover, 30, 40, 380, 380);
-    g.font = `500 26px ${F}`; g.fillStyle = '#e8a83c'; g.fillText('NOW PLAYING', 440, 150);
-    g.font = `600 44px ${F}`; g.fillStyle = '#fff'; wrap(g, track.title, 440, 205, 240, 48);
-    if (logo) g.drawImage(logo, 440, 50, 64, 64);
+  g.textBaseline = 'alphabetic';
+  if (track) {
+    if (logo) g.drawImage(logo, 100, 26, 54, 54);
+    g.textAlign = 'left'; g.font = `600 26px ${JF}`; g.fillStyle = '#fff'; g.fillText('SLAYYYTER', 168, 62);
+    g.textAlign = 'right'; g.font = `600 22px ${JF}`; g.fillStyle = '#e8a83c'; g.fillText('NOW PLAYING', 660, 61);
+    g.fillStyle = '#1a0a0e'; g.fillRect(100, 100, 560, 560); if (cover) g.drawImage(cover, 100, 100, 560, 560);
+    g.textAlign = 'left'; g.font = `600 48px ${JF}`; g.fillStyle = '#fff'; g.fillText(fitText(g, track.title, 560), 100, 728);
+    g.font = `500 28px ${JF}`; g.fillStyle = '#ff9ab0'; g.fillText(fitText(g, (track.albumTitle || '') + (track.year ? '  ·  ' + track.year : ''), 560), 100, 772);
+    if (by) { g.textAlign = 'center'; g.font = `500 21px ${JF}`; g.fillStyle = 'rgba(255,255,255,.62)'; g.fillText('Picked by ' + by, 380, 852); }
   } else {
-    if (logo) g.drawImage(logo, 60, 90, 280, 280);
-    g.font = `600 58px ${F}`; g.fillText('SLAYYYTER', 368, 210, 300); g.font = `500 34px ${F}`; g.fillStyle = '#ff9ab0'; g.fillText('JUKEBOX', 370, 262);
-    g.font = `500 24px ${F}`; g.fillStyle = '#e8a83c'; g.fillText('Press E to play', 370, 320);
+    if (logo) g.drawImage(logo, 210, 130, 340, 340);
+    g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = `600 70px ${JF}`; g.fillText('SLAYYYTER', 380, 580); g.font = `500 36px ${JF}`; g.fillStyle = '#ff9ab0'; g.fillText('JUKEBOX', 380, 632);
+    g.font = `500 26px ${JF}`; g.fillStyle = '#e8a83c'; g.fillText('Press E to pick a song', 380, 716);
+    g.font = `500 21px ${JF}`; g.fillStyle = 'rgba(255,255,255,.62)'; g.fillText('The whole room hears it', 380, 756);
+  }
+  jukeLast = -1; jukeTick(true);
+}
+// The bar and the clock on top, a couple of times a second while a song is on.
+function jukeTick(force) {
+  const st = Jukebox.now(), sec = st ? Math.floor(st.e * 2) : -2; if (!force && sec === jukeLast) return; jukeLast = sec;
+  const g = jukeCanvas.getContext('2d'); g.drawImage(jukeBase, 0, 0);
+  if (st && jukeDraw) {
+    const f = Math.min(1, st.e / st.len), mm = v => '0:' + String(Math.floor(v)).padStart(2, '0');
+    g.fillStyle = 'rgba(255,255,255,.2)'; g.fillRect(100, 800, 560, 6); g.fillStyle = '#e8a83c'; g.fillRect(100, 800, 560 * f, 6);
+    g.font = `500 20px ${JF}`; g.fillStyle = 'rgba(255,255,255,.8)'; g.textBaseline = 'alphabetic'; g.textAlign = 'left'; g.fillText(mm(st.e), 100, 852); g.textAlign = 'right'; g.fillText(mm(st.len), 660, 852);
   }
   if (jukeTex) jukeTex.needsUpdate = true;
 }
@@ -1410,10 +1434,13 @@ let fpsN = 0, fpsT = 0, emaMs = 16;
 function frame() {
   const raw = clock.getDelta(), dt = Math.min(raw, 0.05), time = clock.elapsedTime;
   // keep it smooth: if frames run slow, render fewer pixels; if there is headroom, give them back
-  emaMs = emaMs * 0.95 + raw * 1000 * 0.05;
-  if (frameNo > 150 && frameNo % 90 === 0 && !SHOT) {
-    if (emaMs > 21 && renderScale > 0.55) { renderScale = Math.max(0.55, renderScale * 0.86); resize(); }
-    else if (emaMs < 12.5 && renderScale < 1) { renderScale = Math.min(1, renderScale * 1.1); resize(); }
+  // Checked by the clock, not by frame count: a machine at 6 frames a second must not wait 15 seconds for each step down.
+  emaMs = emaMs * 0.9 + Math.min(raw, 0.12) * 1000 * 0.1;
+  if (frameNo > 8 && time - perfAt > 1.1 && !SHOT && !document.hidden && (window.__full || time > 20)) { perfAt = time;
+    if (emaMs > 21) {
+      if (renderScale > 0.5) { renderScale = Math.max(0.5, renderScale * (emaMs > 40 ? 0.7 : 0.86)); resize(); }
+      else if (emaMs > 24 && lite < 4) { lite++; if (lite === 1) U.reflOn.value = 0; if (lite === 3) taaMat.uniforms.shafts.value = 0; if (lite === 4) U.aoOn.value = 0; emaMs = 18; }
+    } else if (emaMs < 12.5 && renderScale < 1) { renderScale = Math.min(1, renderScale * 1.1); resize(); }
   }
   const w = mainRT.width, h = mainRT.height;
   watchShaders(); watchLate();
@@ -1423,6 +1450,7 @@ function frame() {
     Jukebox.hint(nearJuke);
     if (splat) splat.update(camera);
     U.uTime.value = time; Play.frame(dt, time, active, nearJuke || Jukebox.isOpen());
+    if (performance.now() - jukeAt > 250) { jukeAt = performance.now(); jukeTick(); }
     Jukebox.listener(camera.position.x, camera.position.y, camera.position.z, -Math.sin(player.yaw) * Math.cos(player.pitch), Math.sin(player.pitch), -Math.cos(player.yaw) * Math.cos(player.pitch));
   }
   frameNo++; U.frame.value = taaOn ? frameNo % 64 : 0;
@@ -1440,16 +1468,16 @@ function frame() {
   scene.overrideMaterial = null; skyMesh.visible = true; glass.visible = true;
   // 2. contact shadows and light shafts, both at half resolution
   aoMat.uniforms.tDepth.value = depthRT.depthTexture; aoMat.uniforms.projInv.value.copy(camera.projectionMatrixInverse); aoMat.uniforms.px.value.set(1 / aoRT.width, 1 / aoRT.height); aoMat.uniforms.aspect.value = w / h;
-  pass(aoMat, aoRT); U.tAO.value = aoRT.texture;
+  if (lite < 4) pass(aoMat, aoRT); U.tAO.value = aoRT.texture;
   shaftMat.uniforms.tDepth.value = depthRT.depthTexture; shaftMat.uniforms.invViewProj.value.copy(tmp); shaftMat.uniforms.camPos.value.copy(camera.position);
   shaftMat.uniforms.time.value = time;
-  pass(shaftMat, shaftRT);
+  if (lite < 3) pass(shaftMat, shaftRT);
   // 2a. the wall mirror: the room from behind the glass. The camera is the real one reflected in the mirror plane (and
   //     flipped left-right so its picture is drawn the normal way round); its near plane is slid onto the glass so
   //     the wall behind the mirror does not get in the way.
   mirrorMat.uniforms.uHas.value = 0;
   viewFrustum.setFromProjectionMatrix(cleanVP);
-  if (wallRT && camera.position.z > MIRROR.z + 0.05 && viewFrustum.intersectsBox(mirrorBox)) {
+  if (wallRT && lite < 2 && camera.position.z > MIRROR.z + 0.05 && viewFrustum.intersectsBox(mirrorBox)) {
     wallCam.matrixWorld.multiplyMatrices(REFLECT, camera.matrixWorld).multiply(FLIPX); wallCam.matrixWorldInverse.copy(wallCam.matrixWorld).invert();
     wallCam.projectionMatrix.copy(camera.projectionMatrix);
     wallPlane.set(new THREE.Vector3(0, 0, 1), -MIRROR.z).applyMatrix4(wallCam.matrixWorldInverse); wallClip.set(wallPlane.normal.x, wallPlane.normal.y, wallPlane.normal.z, wallPlane.constant);
@@ -1553,7 +1581,7 @@ async function load() {
     if (Q.get('wear')) U.wear.value = +Q.get('wear'); if (Q.get('ao')) U.aoOn.value = +Q.get('ao'); if (Q.get('taa')) taaOn = +Q.get('taa'); if (Q.get('lens')) finalMat.uniforms.lens.value = +Q.get('lens'); if (Q.get('fov')) { camera.fov = +Q.get('fov'); }
   }
   window.__jb = Jukebox;
-  Play.init({ THREE, scene, transparent: glass, camera, canvas, player, keys, propMat, boxes: world.boxes, colliders: COLLIDERS, busy: () => Jukebox.isOpen() });
+  Play.init({ THREE, scene, transparent: glass, camera, canvas, player, keys, propMat, boxes: world.boxes, colliders: COLLIDERS, busy: () => Jukebox.isOpen(), juke: { on: p => Jukebox.remote(p), get: () => Jukebox.shareState() } });
   window.__play = Play; window.__player = player;
   // wait until everything in the room has its shader (the loading bar's last tenth), then take the shadow map and the reflections and start drawing
   clearInterval(poll);
@@ -1568,9 +1596,9 @@ async function load() {
   btn.addEventListener('click', enter);
   // a Gaussian splat of a person, standing out in the alley ("Dan Barash - synthetic Gaussian splat" by Dan Barash, CC BY 4.0,
   // superspl.at/scene/30122eb9; see splat/license.txt). It rides in the glass group: drawn after the room, skipped by the depth, shadow and probe passes.
-  Splat.load({ THREE, dir: './splat/', keep: MOBILE ? 0.45 : 1, res: U.res, height: 1.8, at: [Q.get('sx') ? +Q.get('sx') : 2.4, -0.03, Q.get('sz') ? +Q.get('sz') : 6.95], yaw: Q.get('syaw') ? +Q.get('syaw') : 0, gain: Q.get('sgain') ? +Q.get('sgain') : 0.85 })
+  Splat.load({ THREE, dir: './splat/', keep: MOBILE ? 0.45 : 1, res: U.res, height: 1.8, at: [Q.get('sx') ? +Q.get('sx') : 4.3, -0.03, Q.get('sz') ? +Q.get('sz') : 4.2], yaw: Q.get('syaw') ? +Q.get('syaw') : Math.PI, gain: Q.get('sgain') ? +Q.get('sgain') : 0.85 })
     .then(s => { splat = s; glass.add(s.mesh); window.__splat = s; }).catch(e => console.warn('splat', e)).then(() => { splatSettled = true; fullCheck(); });
-  Jukebox.init({ onAlbums: paintCovers, onPlay: drawJukeScreen, onOpen: () => { document.exitPointerLock?.(); keys.clear(); } });
+  Jukebox.init({ onAlbums: paintCovers, onPlay: drawJukeScreen, onShare: p => Play.sendJuke(p), me: () => (Play.people() || {}).me, onOpen: () => { document.exitPointerLock?.(); keys.clear(); } });
   if (SHOT) { enter(); window.__ready = true; }
   else if (EMBED) { active = true; $('gate').classList.add('gone'); hud(); window.__ready = true; }   // inside the site: no second button, the room just appears; a click on it takes the mouse
 }

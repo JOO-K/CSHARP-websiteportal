@@ -3,7 +3,9 @@
 //   centre album name, the big spinning disc, song and artist, then the player
 //   right  reviews
 // Data and audio come from Deezer the same way the app does it (JSONP + 30-second previews
-// through Web Audio). The sound sits at the jukebox in 3D and keeps playing when you walk off.
+// through Web Audio). The sound sits at the jukebox in 3D: quiet, and quieter the further you walk from it.
+// The song is the ROOM's: picking one sends it to everyone here (net.js), and anyone can change it at any moment.
+// Each visitor plays the same preview from the same moment; a pause only silences your own copy.
 import { DZ_QUOTES } from './reviews-data.js';
 
 const ARTIST_ID = 50452132, ARTIST = 'Slayyyter';
@@ -44,8 +46,10 @@ function dzReviews(title, rating, count = 5) {
 }
 
 // ------------------------------------------------------------------ state
-const S = { albums: [], tab: 'album', album: null, tracks: [], sort: 'chron', vol: 0.8, open: false, now: null, queue: [] };
-let el, chip, audio, ctx, gain, panner, lowpass, hooks = {};
+const S = { albums: [], tab: 'album', album: null, tracks: [], sort: 'chron', vol: 0.5, open: false, now: null, queue: [], at: 0, by: '', off: false };
+const LEN = 30, byId = new Map();                         // every Deezer preview is 30 seconds; the songs we have looked up
+let gen = 0, blocked = false, moving = false; const dbg = {};
+let el, chip, audio, ctx, gain, panner, lowpass, room, hooks = {};
 const $ = s => el.querySelector(s);
 const fmt = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -91,7 +95,7 @@ const CSS = `
 .jb-artist { font-size: 15px; opacity: .75; margin-top: 3px; }
 .jb-dock { width: min(100%, 440px); margin-top: 18px; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); grid-template-areas: "wave wave wave" "meta ctl vol"; gap: 8px 12px; align-items: center; }
 .jb-wave { grid-area: wave; display: flex; align-items: center; gap: 10px; font-size: 12px; opacity: .8; font-variant-numeric: tabular-nums; }
-.jb-prog { flex: 1; height: 4px; border-radius: 4px; background: rgba(255,255,255,.16); overflow: hidden; cursor: pointer; } .jb-prog i { display: block; height: 100%; width: 0; background: var(--gold); }
+.jb-prog { flex: 1; height: 4px; border-radius: 4px; background: rgba(255,255,255,.16); overflow: hidden; } .jb-prog i { display: block; height: 100%; width: 0; background: var(--gold); }
 .jb-meta { grid-area: meta; justify-self: start; font-size: 11px; opacity: .45; text-align: left; }
 .jb-ctl { grid-area: ctl; display: flex; align-items: center; gap: 8px; }
 .jb-btn { border: 0; background: rgba(255,255,255,.92); color: #111; width: 44px; height: 44px; border-radius: 50%; cursor: pointer; display: grid; place-items: center; }
@@ -131,15 +135,15 @@ function audioSetup() {
     const src = ctx.createMediaElementSource(audio);
     gain = ctx.createGain(); gain.gain.value = S.vol;
     lowpass = ctx.createBiquadFilter(); lowpass.type = 'lowpass'; lowpass.frequency.value = 20000;
-    // gentle fall-off: clearly quieter across the room, never silent
-    panner = ctx.createPanner(); panner.panningModel = 'HRTF'; panner.distanceModel = 'inverse'; panner.refDistance = 2.6; panner.rolloffFactor = 0.7; panner.maxDistance = 60;
+    // the panner only says which side it comes from; how loud is worked out in listener(), so the song fills the room
+    panner = ctx.createPanner(); panner.panningModel = 'HRTF'; panner.distanceModel = 'inverse'; panner.rolloffFactor = 0; room = ctx.createGain();
     panner.positionX.value = JUKEBOX_POS[0]; panner.positionY.value = JUKEBOX_POS[1]; panner.positionZ.value = JUKEBOX_POS[2];
     // a little room echo, from a generated burst of decaying noise
     const len = Math.floor(ctx.sampleRate * 1.1), imp = ctx.createBuffer(2, len, ctx.sampleRate);
     for (let c = 0; c < 2; c++) { const d = imp.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2); }
-    const verb = ctx.createConvolver(); verb.buffer = imp; const wet = ctx.createGain(); wet.gain.value = 0.16;
-    src.connect(gain); gain.connect(lowpass); lowpass.connect(panner); panner.connect(ctx.destination);
-    lowpass.connect(verb); verb.connect(wet); wet.connect(ctx.destination);
+    const verb = ctx.createConvolver(); verb.buffer = imp; const wet = ctx.createGain(); wet.gain.value = 0.26;
+    src.connect(gain); gain.connect(lowpass); lowpass.connect(room); room.connect(panner); panner.connect(ctx.destination);
+    panner.connect(verb); verb.connect(wet); wet.connect(ctx.destination);            // the echo fades with distance too
   } catch (e) { ctx = null; audio.volume = S.vol; }
 }
 // Called every frame by the viewer with the camera position and facing direction.
@@ -148,7 +152,16 @@ export function listener(px, py, pz, fx, fy, fz) {
   const l = ctx.listener, t = ctx.currentTime;
   if (l.positionX) { l.positionX.value = px; l.positionY.value = py; l.positionZ.value = pz; l.forwardX.value = fx; l.forwardY.value = fy; l.forwardZ.value = fz; l.upX.value = 0; l.upY.value = 1; l.upZ.value = 0; }
   else { l.setPosition(px, py, pz); l.setOrientation(fx, fy, fz, 0, 1, 0); }
-  lowpass.frequency.setTargetAtTime(pz > 3.7 ? 1800 : px > 5.3 ? 3000 : 20000, t, 0.25);     // muffled out in the alley or down the hallway
+  // Inside, it fills the room without blasting: full right at the machine, under half by the middle, about a third in the far corner.
+  // Through the wall it is a real outside-the-club sound: the highs go, the level drops, and it thins out as you walk off down the alley.
+  const ss = (a, b, v) => { const k = Math.min(1, Math.max(0, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
+  const d = Math.hypot(px - JUKEBOX_POS[0], pz - JUKEBOX_POS[2]);
+  const alley = ss(3.3, 4.2, pz), hall = ss(5.0, 5.7, px) * (1 - alley), out = Math.max(alley, hall);
+  const inside = 0.42 + 0.58 * (1 - ss(0.9, 4.5, d)) - 0.12 * ss(4.5, 10, d);            // full only standing at it; a comfortable level through the room
+  const level = inside * (1 - alley * 0.58) * (1 - hall * 0.3) / (1 + alley * Math.max(0, d - 5) * 0.09);
+  const cut = 20000 * Math.pow(650 / 20000, alley) * Math.pow(2600 / 20000, hall);
+  room.gain.setTargetAtTime(level, t, 0.15); lowpass.frequency.setTargetAtTime(Math.max(500, cut), t, 0.2); lowpass.Q.value = 0.5 + out * 0.4;
+  dbg.level = level; dbg.cut = cut;
 }
 
 // ------------------------------------------------------------------ rendering
@@ -175,7 +188,7 @@ function renderNow() {
   const playing = !!audio && !audio.paused;
   $('.jb-play').innerHTML = playing ? ICON.pause : ICON.play;
   $('.jb-song').textContent = S.now ? S.now.title : 'Pick a song';
-  $('.jb-artist').textContent = ARTIST;
+  $('.jb-artist').textContent = S.now && S.by ? ARTIST + ' · picked by ' + S.by : ARTIST;
   $('.jb-cd').classList.toggle('spin', playing && S.now && S.album && S.now.albumId === S.album.id);
   chip.classList.toggle('on', !!S.now && !S.open);
   if (S.now) { chip.querySelector('img').src = S.now.cover; chip.querySelector('img').style.animationPlayState = playing ? 'running' : 'paused'; chip.querySelector('span').textContent = S.now.title + ' · ' + ARTIST; chip.querySelector('button').innerHTML = playing ? ICON.pause : ICON.play; }
@@ -187,21 +200,71 @@ async function pickAlbum(a) {
   try {
     const r = await dz('album/' + a.id + '/tracks?limit=60');
     if (S.album !== a) return;
-    S.tracks = ((r && r.data) || []).map((x, n) => ({ id: x.id, pos: x.track_position || n + 1, rank: x.rank || 0, title: x.title_short || x.title || '', dur: x.duration || 0, preview: x.preview || '', albumId: a.id, albumTitle: a.title, cover: a.cover, coverBig: a.coverBig }));
+    S.tracks = ((r && r.data) || []).map((x, n) => ({ id: x.id, pos: x.track_position || n + 1, rank: x.rank || 0, title: x.title_short || x.title || '', dur: x.duration || 0, preview: x.preview || '', albumId: a.id, albumTitle: a.title, year: a.year, cover: a.cover, coverBig: a.coverBig }));
+    S.tracks.forEach(t => byId.set(t.id, t));
     renderTracks(S.tracks.length ? '' : 'No songs found');
   } catch (e) { if (S.album === a) renderTracks('Could not reach Deezer'); }
 }
+// How far into the song the room is. It runs on the clock, not on your copy of the audio, so a pause or a slow load never moves it.
+const elapsed = () => (S.now ? (performance.now() - S.at) / 1000 : 0);
+// A song by its Deezer id: from the lists already loaded, or looked up (a fresh preview link each time; only her songs are accepted).
+async function trackOf(id) {
+  if (byId.has(id)) return byId.get(id);
+  const x = await dz('track/' + id);
+  if (!x || !x.preview || !x.album) return null;
+  if (!((x.artist && x.artist.id === ARTIST_ID) || (x.contributors || []).some(c => c.id === ARTIST_ID))) return null;
+  const al = S.albums.find(a => a.id === x.album.id);
+  const t = { id: x.id, pos: x.track_position || 0, rank: x.rank || 0, title: x.title_short || x.title || '', dur: x.duration || 0, preview: x.preview, albumId: x.album.id, albumTitle: x.album.title || '', year: al ? al.year : (x.release_date || '').slice(0, 4), cover: x.album.cover_medium, coverBig: x.album.cover_big };
+  byId.set(id, t); return t;
+}
+function resume() {
+  const e = elapsed(); if (audio.readyState > 0 && e > 0.4 && e < (audio.duration || LEN) - 0.3 && Math.abs(audio.currentTime - e) > 0.35) audio.currentTime = e;
+  if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
+  audio.play().then(() => { blocked = false; }).catch(() => { blocked = true; });          // a browser may hold the sound until you touch the page
+}
+// Put a song on, e seconds in.
+function start(t, e, by) {
+  gen++; audioSetup();
+  S.now = t; S.at = performance.now() - e * 1000; S.by = by || '';
+  audio.src = t.preview; if (!S.off) resume();
+  renderTracks(); renderNow(); hooks.onPlay && hooks.onPlay(t, S.by);
+}
+function stop() { gen++; S.now = null; audio.pause(); renderTracks(); renderNow(); hooks.onPlay && hooks.onPlay(null, ''); }
+// What goes out to the room, and to whoever walks in later.
+export const shareState = () => (S.now ? { id: S.now.id, q: S.queue.slice(0, 60), e: +elapsed().toFixed(2), by: S.by } : null);
+// You picked it: it starts here and for everyone else.
 function play(t) {
   if (!t || !t.preview) return;
-  audioSetup(); if (ctx && ctx.state === 'suspended') ctx.resume();
-  S.now = t; S.queue = ordered().filter(x => x.preview);
-  audio.src = t.preview; audio.play().catch(() => {});
-  renderTracks(); renderNow(); hooks.onPlay && hooks.onPlay(t);
+  S.off = false; S.queue = ordered().filter(x => x.preview).map(x => x.id); if (!S.queue.includes(t.id)) S.queue = [t.id];
+  start(t, 0, hooks.me ? hooks.me() || '' : ''); hooks.onShare && hooks.onShare(shareState());
 }
-function skip(dir) { const q = S.queue || [], i = q.findIndex(x => S.now && x.id === S.now.id); if (i < 0) return; play(q[(i + dir + q.length) % q.length]); }
+// Somebody else's pick (or the room's current song, sent to you as you arrive).
+export async function remote(p) {
+  if (!p || !Number.isInteger(p.id)) return;
+  let q = (Array.isArray(p.q) ? p.q : []).filter(Number.isInteger).slice(0, 60), e = Math.min(86400, Math.max(0, +p.e || 0)), id = p.id;
+  if (!q.includes(id)) q = [id];
+  if (e >= LEN) { id = q[(q.indexOf(id) + Math.floor(e / LEN)) % q.length]; e %= LEN; }
+  if (S.now && S.now.id === id && Math.abs(elapsed() - e) < 3) { S.queue = q; return; }      // already on it
+  const at = performance.now() - e * 1000, n = ++gen;
+  const t = await trackOf(id).catch(() => null); if (n !== gen || !t) return;
+  S.queue = q; start(t, (performance.now() - at) / 1000, String(p.by || '').slice(0, 14));
+}
+// When the 30 seconds are up the next song in the list comes on, worked out from the clock the same way on every screen.
+async function tick() {
+  if (!S.now || moving || elapsed() < LEN) return;
+  const q = S.queue, i = q.indexOf(S.now.id); if (i < 0) return stop();
+  const steps = Math.floor(elapsed() / LEN), at = S.at + steps * LEN * 1000, n = gen; moving = true;
+  try {
+    let t = null;
+    for (let k = 0; k < q.length && !t; k++) { t = await trackOf(q[(i + steps + k) % q.length]).catch(() => null); if (n !== gen) return; }
+    if (t) start(t, (performance.now() - at) / 1000, S.by); else stop();
+  } finally { moving = false; }
+}
+function skip(dir) { const q = S.queue || [], i = S.now ? q.indexOf(S.now.id) : -1; if (i < 0) return; const n = gen; trackOf(q[(i + dir + q.length) % q.length]).then(t => { if (n === gen && t) { S.off = false; start(t, 0, hooks.me ? hooks.me() || '' : ''); hooks.onShare && hooks.onShare(shareState()); } }).catch(() => {}); }
+// The round button: no song yet = put the first one on; otherwise it only turns YOUR sound off and on (the room keeps going).
 function toggle() {
   if (!S.now) { const first = ordered().find(t => t.preview); if (first) play(first); return; }
-  if (audio.paused) { if (ctx && ctx.state === 'suspended') ctx.resume(); audio.play().catch(() => {}); } else audio.pause();
+  if (audio.paused) { S.off = false; resume(); } else { S.off = true; audio.pause(); }
 }
 
 // ------------------------------------------------------------------ public
@@ -221,7 +284,7 @@ export function init(h = {}) {
       <div class="jb-album"></div><div class="jb-cd"></div><div class="jb-song">Pick a song</div><div class="jb-artist">${ARTIST}</div>
       <div class="jb-dock">
         <div class="jb-wave"><span class="jb-cur">0:00</span><div class="jb-prog"><i></i></div><span class="jb-len">0:30</span></div>
-        <div class="jb-meta">30-second previews · Deezer</div>
+        <div class="jb-meta">Plays for the whole room · 30 s previews · Deezer</div>
         <div class="jb-ctl"><button class="jb-btn ghost jb-prev" aria-label="Previous">${ICON.prev}</button><button class="jb-btn jb-play" aria-label="Play or pause">${ICON.play}</button><button class="jb-btn ghost jb-next" aria-label="Next">${ICON.next}</button></div>
         <input class="jb-vol" type="range" min="0" max="1" step=".01" value="${S.vol}" aria-label="Volume">
       </div>
@@ -233,7 +296,9 @@ export function init(h = {}) {
   chip = document.createElement('div'); chip.id = 'jb-chip'; chip.innerHTML = '<img alt=""><span></span><button aria-label="Play or pause"></button>'; document.body.appendChild(chip);
   chip.querySelector('button').addEventListener('click', toggle);
   audio = new Audio(); audio.crossOrigin = 'anonymous'; audio.preload = 'auto';
-  audio.addEventListener('ended', () => skip(1));
+  audio.addEventListener('loadedmetadata', () => { const e = elapsed(); if (S.now && e > 0.4 && e < audio.duration - 0.3) audio.currentTime = e; });
+  setInterval(tick, 400);
+  ['pointerdown', 'keydown'].forEach(ev => addEventListener(ev, () => { if (blocked && S.now && !S.off) resume(); }, true));
   audio.addEventListener('timeupdate', () => { const d = audio.duration || 30; $('.jb-prog i').style.width = (100 * audio.currentTime / d) + '%'; $('.jb-cur').textContent = fmt(audio.currentTime); $('.jb-len').textContent = fmt(d); });
   ['play', 'pause'].forEach(ev => audio.addEventListener(ev, () => { renderNow(); hooks.onState && hooks.onState(!audio.paused); }));
   el.addEventListener('click', e => {
@@ -245,7 +310,6 @@ export function init(h = {}) {
     if (e.target.closest('.jb-play')) return toggle();
     if (e.target.closest('.jb-prev')) return skip(-1);
     if (e.target.closest('.jb-next')) return skip(1);
-    const pr = e.target.closest('.jb-prog'); if (pr && audio.duration) { const b = pr.getBoundingClientRect(); audio.currentTime = audio.duration * (e.clientX - b.left) / b.width; }
   });
   $('.jb-vol').addEventListener('input', e => { S.vol = +e.target.value; if (gain) gain.gain.value = S.vol; else audio.volume = S.vol; });
   return dz('artist/' + ARTIST_ID + '/albums?limit=100').then(r => {
@@ -262,5 +326,7 @@ export function open() { if (S.open) return; S.open = true; el.classList.add('on
 export function close() { if (!S.open) return; S.open = false; el.classList.remove('on'); renderNow(); hooks.onClose && hooks.onClose(); }
 export const isOpen = () => S.open;
 export const isPlaying = () => !!audio && !audio.paused;
-export const debug = () => ({ paused: audio.paused, time: audio.currentTime, src: audio.src });
+export const now = () => (S.now ? { track: S.now, e: Math.min(LEN, elapsed()), len: LEN, by: S.by, muted: S.off } : null);
+export const debug = () => ({ paused: audio.paused, time: audio.currentTime, src: audio.src, id: S.now && S.now.id, e: elapsed(), by: S.by, queue: S.queue.length, blocked, level: dbg.level, cut: dbg.cut, tracks: S.tracks });
+export const debugPlay = t => play(t);
 export function hint(show) { const h = document.getElementById('jb-hint'); if (h) h.classList.toggle('on', show && !S.open); }

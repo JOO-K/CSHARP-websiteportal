@@ -28,6 +28,7 @@
     { id: 'aero', name: 'Aerosmith', sub: 'Night Train to Boston · mock', sw: ['#e2a634', '#d4572a', '#120d0a'] },
     { id: 'burial', name: 'Burial', sub: 'Sodium · mock EP', sw: ['#f39a3d', '#c4ccd1', '#080a0c'] },
     { id: 'slay', name: 'Slayyyter', sub: 'MIDWE$T PRINCE$$ · mock', sw: ['#ff4f6d', '#f1e6d6', '#100c0b'] },
+    { id: 'rari', name: 'Sickboyrari', sub: 'Night count · mock', sw: ['#dfe6e1', '#6f7a74', '#050706'] },
   ];
 
   /* ── THE WINGS (round 6, Eric 12-07: back to the paper style, but "the
@@ -247,6 +248,22 @@
     // SLAYYYTER round 5 (12-18, Eric: "take out the 3D scene … the whole thing text based"): THE FAN WALL.
     // Left: her circle-$ logo top-left, the album (20px) and its date under it. Right: a box to leave a
     // message. Everything else in both side areas is rows of 7px marquees of the fans' messages (SLAY below).
+    rari() {
+      // 12-18: Sickboyrari. His three real marks (Eric's files -> images/mk/rari-*.png, cut to white ink): the stacked
+      // name, the hand, and his label's mark. The sides are two dead security monitors; "Enter experience" opens
+      // exp/rari (the night-count camera walk) over the whole page.
+      return `<section class="mk-zone mk-zone--l rr-l" aria-label="Sickboyrari">
+          <iframe class="rr-feed" data-src="exp/rari/index.html?feed=1" title="" tabindex="-1" aria-hidden="true"></iframe><div class="rr-scan" aria-hidden="true"></div>
+          <div class="rr-head"><img class="rr-text" src="images/mk/rari-text.png" alt="Sickboyrari">
+            <h2 class="rr-album" id="rrAlbum"></h2><p class="rr-date" id="rrDate"></p></div>
+          <button class="rr-enter" id="rrEnter" type="button"><i></i>Enter experience</button>
+        </section>
+        <section class="mk-zone mk-zone--r rr-r" aria-label="Sickboyrari">
+          <iframe class="rr-feed" data-src="exp/rari/index.html?feed=2" title="" tabindex="-1" aria-hidden="true"></iframe><div class="rr-scan" aria-hidden="true"></div>
+          <img class="rr-hand" src="images/mk/rari-hand.png" alt="">
+          <img class="rr-label" src="images/mk/rari-label.png" alt="Goth Money Records">
+        </section>`;
+    },
     slay() {
       // 12-18 round 2: the letters ARE the screen — a close-up of her face (the "Hollywood Starlet" GIF from her own
       // GIPHY channel, I Love Hollywood! video) plays behind each wall and only shows through the text (desk.css: white
@@ -2141,6 +2158,39 @@ void main(){
     };
   })();
 
+  /* ── Sickboyrari: two dead monitors and the way into the night count (exp/rari) ── */
+  const RARI = (() => {
+    let on = false, exp = false, tick = 0;
+    function enter() {
+      if (exp) return; exp = true; scrollTo(0, 0); document.documentElement.classList.add('rr-exp');
+      const box = document.createElement('div'); box.id = 'rrExp'; box.className = 'rr-exp-box';
+      box.innerHTML = '<iframe title="Sickboyrari: night count" src="exp/rari/index.html?embed=1" allow="autoplay"></iframe>';
+      document.body.appendChild(box); requestAnimationFrame(() => box.classList.add('in'));
+      const f = box.firstChild; f.addEventListener('load', () => { try { f.contentWindow.focus(); } catch (e) {} });
+    }
+    function leave() { if (!exp) return; exp = false; document.documentElement.classList.remove('rr-exp'); const box = document.getElementById('rrExp'); if (box) box.remove(); }
+    const onMsg = e => { if (e.origin === location.origin && e.data && e.data.type === 'rari-exit') leave(); };
+    return {
+      start() {
+        if (on) return; on = true;
+        // the two side monitors are the experience itself in feed-only mode (no controls, the view changes by itself), started a moment after the page
+        tick = setTimeout(() => document.querySelectorAll('#mkt .rr-feed').forEach(f => { if (!f.src) f.src = f.dataset.src; }), 600);
+        const en = document.getElementById('rrEnter'); if (en) en.addEventListener('click', enter);
+        addEventListener('hashchange', leave); addEventListener('message', onMsg);
+        // his real latest release, from Deezer; nothing is shown until it answers (no made-up title)
+        SD.dz('search/artist?limit=5&q=' + encodeURIComponent('sickboyrari')).then(r => {
+          const a = ((r && r.data) || []).find(x => /sickboyrari/i.test(x.name)); if (!a) return;
+          return SD.dz('artist/' + a.id + '/albums?limit=50').then(al => {
+            const list = ((al && al.data) || []).sort((x, y) => (y.release_date || '').localeCompare(x.release_date || ''));
+            const b = list.find(x => x.record_type === 'album') || list[0], ti = document.getElementById('rrAlbum'), da = document.getElementById('rrDate'); if (!b || !ti || !da) return;
+            ti.textContent = b.title; const d = (b.release_date || '').split('-'); if (d.length === 3) da.textContent = d[1] + '.' + d[2] + '.' + d[0].slice(2);
+          });
+        }).catch(() => {});
+      },
+      stop() { leave(); on = false; clearTimeout(tick); removeEventListener('hashchange', leave); removeEventListener('message', onMsg); },
+    };
+  })();
+
   /* ── mount ─────────────────────────────────────────────────────────────── */
   const host = document.createElement('div');
   host.id = 'mkt';
@@ -2158,6 +2208,8 @@ void main(){
     AERO[t === 'aero' ? 'start' : 'stop']();
     BURIAL[t === 'burial' ? 'start' : 'stop']();
     SLAY.stop();
+    RARI.stop();
+    if (t === 'rari') requestAnimationFrame(() => { RARI.start(); host.classList.add('mk-in'); if (typeof kick === 'function') kick(); });
     if (t === 'slay') {
       requestAnimationFrame(() => { SLAY.start(); host.classList.add('mk-in'); if (typeof kick === 'function') kick(); });
     }

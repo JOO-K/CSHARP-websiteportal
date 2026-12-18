@@ -569,6 +569,16 @@
 :where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf5-art-img { box-shadow: none !important; background: #e0d9cb center / cover no-repeat; color: rgba(26,18,8,0.36); }
 :where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf5-art-img::after { background: linear-gradient(180deg, transparent 45%, rgba(26,18,8,0.1)); }
 :where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .pf5-art--empty { background: none; border: 1.5px dashed color-mix(in srgb, var(--ink) 35%, transparent); color: var(--ink3); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .rr-scan { background: repeating-linear-gradient(0deg, rgba(223,230,225,.05) 0 1px, transparent 1px 3px), linear-gradient(rgba(26,18,8,0.1), transparent 30%); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .rr-scan::after { background: linear-gradient(transparent, rgba(223,230,225,.07), transparent); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .rr-feed { border: 0; background: #000; }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .rr-date { color: var(--ink2); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .rr-enter { border: 0; background: none; color: var(--ink); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .rr-enter:hover { color: var(--ink); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .rr-enter i, :where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .rr-osd i { background: currentColor; }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .rr-osd { color: var(--ink2); }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .rr-exp-box { background: #050706; }
+:where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .rr-exp-box iframe { border: 0; }
 :where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .sl-photo { background: #f4efe6; box-shadow: 0 18px 40px rgba(60,40,10,0.144); }
 :where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .sl-photo img { background: #2a211d; }
 :where(html[data-mode="light"]:is(:not([data-theme]), [data-theme=""]) body:not([data-page="discover"])) .sl-photo figcaption { color: #ff8a2a; }

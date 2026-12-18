@@ -2551,6 +2551,42 @@ body.pf-lt .pf3-right .bv--mine .bv-score b { color: var(--ink); }
 /* ═══ SLAYYYTER · MIDWE$T PRINCE$$ (12-15, MOCK — themes.js SLAY + ART.slay) ═════════════════════════════
    Midwest dusk: warm cream ink on a near-black, a neon pink-red for her $. The sides are one canvas (sky,
    land, power lines, parking lot, prairie grass) masked off the reviews like Burial's glass. */
+/* ══ SICKBOYRARI (12-18): black-and-white security monitors; Enter experience opens exp/rari ══ */
+html[data-theme="rari"] {
+  --bg: #050706; --panel: #0d100e; --panel2: #141815;
+  --ink: #dfe6e1; --ink2: rgba(223,230,225,.62); --ink3: rgba(223,230,225,.36); --line: rgba(223,230,225,.1);
+  --gold: #dfe6e1; --disc-empty: rgba(223,230,225,.14); --deck: #030403; --np-accent: #dfe6e1;
+}
+html[data-theme="rari"] .tb-write, html[data-theme="rari"] .dk-go { color: #050706; }
+#mkt .rr-l, #mkt .rr-r { overflow: hidden; margin: 0 22px; width: calc((100vw - var(--mk-col)) / 2 - 44px); border: 1px solid var(--line); background: #000; opacity: 0; transition: opacity 1s; }
+#mkt.mk-in .rr-l, #mkt.mk-in .rr-r { opacity: 1; }
+.rr-scan { position: absolute; inset: 0; pointer-events: none;
+  background: repeating-linear-gradient(0deg, rgba(223,230,225,.05) 0 1px, transparent 1px 3px), linear-gradient(rgba(0,0,0,.45), transparent 30%); }
+.rr-scan::after { content: ''; position: absolute; left: 0; right: 0; height: 9%; top: 100%; background: linear-gradient(transparent, rgba(223,230,225,.07), transparent); animation: rr-roll 7s linear infinite; }
+.rr-r .rr-scan::after { animation-delay: -3.1s; }
+@keyframes rr-roll { to { top: -9%; } }
+.rr-feed { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; pointer-events: none; background: #000; }
+html.rr-exp .rr-feed { display: none; }   /* the side monitors stop drawing while the experience is open */
+.rr-head { position: absolute; left: 24px; top: 40px; right: 24px; filter: drop-shadow(0 1px 6px #000) drop-shadow(0 0 2px #000); }
+.rr-text { display: block; width: min(210px, 70%); height: auto; }
+.rr-album { margin: 22px 0 0; max-width: 13em; font: 500 20px/1.15 var(--font); letter-spacing: -.01em; text-wrap: balance; }
+.rr-date { margin: 6px 0 0; font: 500 12px/1.3 var(--font); letter-spacing: .04em; color: var(--ink2); font-variant-numeric: tabular-nums; }
+.rr-enter { position: absolute; left: 24px; top: 56%; text-shadow: 0 1px 8px #000, 0 0 3px #000; margin: 0; padding: 0; border: 0; background: none; pointer-events: auto; cursor: pointer; white-space: nowrap; color: var(--ink); font: 600 27px/27px var(--font); letter-spacing: -.01em; }
+.rr-enter:hover { color: #fff; text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 2px; }
+.rr-enter i, .rr-osd i { display: inline-block; width: .42em; height: .42em; margin-right: .5em; border-radius: 50%; background: currentColor; vertical-align: .16em; animation: rr-blink 1.4s steps(2) infinite; }
+@keyframes rr-blink { 50% { opacity: 0; } }
+.rr-osd { position: absolute; margin: 0; font: 500 11px/1 'DM Mono', ui-monospace, monospace; letter-spacing: .14em; text-transform: uppercase; color: var(--ink2); }
+.rr-osd--tl { left: 24px; top: 26px; } .rr-osd--bl { left: 24px; bottom: 22px; } .rr-osd--br { right: 24px; bottom: 22px; }
+.rr-hand { position: absolute; right: 24px; top: 40px; width: min(150px, 34%); height: auto; opacity: .95; filter: drop-shadow(0 1px 6px #000); }
+.rr-label { position: absolute; right: 24px; bottom: 34px; width: 62px; height: auto; opacity: .9; filter: drop-shadow(0 1px 6px #000); }
+/* the experience: the camera console takes the whole page under the nav */
+html.rr-exp { overflow: hidden; }
+html.rr-exp #view, html.rr-exp .ft, html.rr-exp #mkt { opacity: 0; pointer-events: none; transition: opacity .5s; }
+html.rr-exp #view * { pointer-events: none !important; }
+.rr-exp-box { position: fixed; z-index: 30; left: 0; right: 0; bottom: 0; top: var(--tb); background: #050706; opacity: 0; transition: opacity .7s .2s; }
+.rr-exp-box.in { opacity: 1; }
+.rr-exp-box iframe { display: block; width: 100%; height: 100%; border: 0; }
+@media (prefers-reduced-motion: reduce) { .rr-scan::after, .rr-enter i, .rr-osd i { animation: none; } }
 html[data-theme="slay"] {
   --bg: #100c0b; --panel: #181311; --panel2: #211a17;
   --ink: #f1e6d6; --ink2: rgba(241,230,214,.64); --ink3: rgba(241,230,214,.38); --line: rgba(241,230,214,.1);

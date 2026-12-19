@@ -1303,7 +1303,7 @@ function collide(p) {
 }
 function step(dt) {
   let fx = 0, fz = 0;
-  if (Jukebox.isOpen() || Play.isOpen()) keys.clear();
+  if (Jukebox.isOpen() || Play.isOpen() || !document.hasFocus()) keys.clear();      // no focus = no key-ups would reach us either
   const seat = Play.sitAt();
   if (keys.has('KeyW') || keys.has('ArrowUp')) fz += 1; if (keys.has('KeyS') || keys.has('ArrowDown')) fz -= 1;
   if (keys.has('KeyD')) fx += 1; if (keys.has('KeyA')) fx -= 1;
@@ -1339,8 +1339,14 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => keys.delete(e.code));
 addEventListener('blur', () => keys.clear());
 canvas.addEventListener('click', () => { if (active && !Play.isOpen() && matchMedia('(pointer:fine)').matches) canvas.requestPointerLock?.(); });
+// Taking or losing the mouse: some laptops report one or two wild jumps right after, and a key held across the change never
+// gets its key-up. So: forget held keys, ignore the mouse for a moment, and never accept a jump no hand could make.
+let lockAt = 0;
+document.addEventListener('pointerlockchange', () => { lockAt = performance.now(); keys.clear(); player.vel.set(0, 0, 0); });
+document.addEventListener('visibilitychange', () => keys.clear());
 addEventListener('mousemove', e => {
   if (document.pointerLockElement !== canvas) return;
+  if (performance.now() - lockAt < 180 || Math.abs(e.movementX) > 220 || Math.abs(e.movementY) > 220) return;
   player.yaw -= e.movementX * 0.0022; player.pitch = Math.max(-1.45, Math.min(1.45, player.pitch - e.movementY * 0.0022));
 });
 const stickEl = $('stick');       // touch: left half = move stick, right half = look
@@ -1495,7 +1501,8 @@ function perfPanel() {
 let boothSkip = 0;
 function frame() {
   // While the photo form is up the room is only a blur behind it: draw it a few times a second and leave the machine to the camera.
-  if (Play.boothOpen() && (boothSkip = (boothSkip + 1) % 15)) { clock.getDelta(); requestAnimationFrame(frame); return; }
+  // Same while an arcade game, the laptop or the jukebox panel covers it: the game gets the machine, the room ticks over behind.
+  if ((Play.panelOpen() || Jukebox.isOpen()) && (boothSkip = (boothSkip + 1) % 15)) { clock.getDelta(); requestAnimationFrame(frame); return; }
   const raw = clock.getDelta(), dt = Math.min(raw, 0.05), time = clock.elapsedTime;
   // keep it smooth: if frames run slow, render fewer pixels; if there is headroom, give them back
   // Checked by the clock, not by frame count: a machine at 6 frames a second must not wait 15 seconds for each step down.

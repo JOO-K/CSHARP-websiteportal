@@ -505,6 +505,7 @@ export function key(e, active) {
   return false;
 }
 export const boothOpen = () => !!(Booth && Booth.isOpen());
+export const panelOpen = () => !!(Booth && Booth.isOpen()) || !!(Laptop && Laptop.isOpen()) || !!(Arcade && Arcade.isOpen());
 export const isOpen = () => writing || !!(Laptop && Laptop.isOpen()) || !!(Arcade && Arcade.isOpen()) || !!(Booth && Booth.isOpen());
 export const selfAvatar = () => (Net && Net.selfAvatar ? Net.selfAvatar() : null);
 export const people = () => (Net ? Net.people() : null);

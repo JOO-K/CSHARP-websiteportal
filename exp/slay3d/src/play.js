@@ -86,9 +86,10 @@ function redraw() {
 // What the camera in the alley makes (booth.js): a small print with your picture and caption on it, stuck up like a
 // note. PROFILES: kept in the archive's second table (../notes.sql, slay_profiles) once that exists, so every visitor
 // sees them; until then they stay on this device (PKEY). All of them are ONE mesh and one sheet, newest PMAX.
-const PTABLE = 'slay_profiles', PKEY = 'sdweb:slayprofiles', PSIZE = [0.69, 0.8625], PGRID = [8, 4], PCELL = [384, 480], PMAX = PGRID[0] * PGRID[1];
+const PTABLE = 'slay_profiles', PKEY = 'sdweb:slayprofiles', PSIZE = [0.69, 0.8625], PGRID = [8, 6], PCELL = [384, 480], PMAX = PGRID[0] * PGRID[1];
 const KEEP = -0.12, POSTED = [];                  // how close posters may come: negative = they may overlap by that much (Eric 12-18: 0.1 m apart was too strict); POSTED = the twelve that were already taped up
 let profs = [], pShared = false, pOld = false, pSheet = null, pTex = null, pWall = null, pTape = null, aimedP = -1; const pImgs = new Map();
+const sending = new Set();                        // prints on their way up, so a second fetch does not send one twice
 const okP = n => n && typeof n.img === 'string' && n.img.length < 90000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(n.img) && Array.isArray(n.p) && n.p.length === 3 && Array.isArray(n.n) && Array.isArray(n.u) && [...n.p, ...n.n, ...n.u].every(Number.isFinite);
 const localP = () => { try { return JSON.parse(localStorage.getItem(PKEY) || '[]').filter(okP); } catch (e) { return []; } };
 const saveP = () => { try { localStorage.setItem(PKEY, JSON.stringify(profs.filter(n => !n.id).slice(0, 8))); } catch (e) {} };
@@ -116,12 +117,21 @@ async function removeProfile(v, pass) {
   }
   const k = profs.indexOf(v); if (k >= 0) profs.splice(k, 1); saveP(); redrawP(); return 'ok';
 }
+// Posters can also arrive from phones (post.html) while you stand in the room: every 12 s ask only for the newest id, and
+// fetch the lot again when it is one we have not seen.
+function watchP() {
+  setInterval(async () => {
+    if (!pShared || document.hidden) return;
+    try { const r = await restP('?select=id&order=id.desc&limit=1'); if (!r.ok) return; const top = ((await r.json())[0] || {}).id || 0; if (top > profs.reduce((m, n) => Math.max(m, n.id || 0), 0)) pullP(); } catch (e) {}
+  }, 12000);
+}
 async function pushP(n) {
-  if (!pShared) return;
+  if (!pShared || sending.has(n)) return; sending.add(n);
   try {
     const r = await restP('', { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ img: n.img, name: n.name || '', p: n.p, n: n.n, u: n.u, ...(pOld ? {} : { age: +n.age || null, job: n.job || '', likes: n.likes || '' }) }) });
     if (r.ok) { const row = (await r.json())[0]; if (row && row.id) { n.id = row.id; saveP(); } }
   } catch (e) {}
+  sending.delete(n);
 }
 function redrawP() {
   const [GX, GY] = PGRID, [CW, CH] = PCELL;
@@ -487,7 +497,7 @@ export function init(o) {
   litter(); pasteups();
   makeBoard(); try { best = +localStorage.getItem(BEST) || 0; } catch (e) {}
   ui(); notes = local().slice(0, MAX); redraw(); pull();
-  profs = localP().slice(0, PMAX); redrawP(); pullP();
+  profs = localP().slice(0, PMAX); redrawP(); pullP(); watchP();
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(redraw);
   canvas.addEventListener('mousedown', e => { if (placing && e.button === 2) { dropGhost(); return; } if (document.pointerLockElement !== canvas || e.button !== 0) return; if (placing) stick(); else if (darts) throwDart(); });   // right click: never mind
   canvas.addEventListener('contextmenu', e => e.preventDefault());

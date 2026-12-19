@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#eef3f1">
+<title>Make a dating profile · Slayyyter</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=Marcellus&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #eef3f1; color: #17130f; font: 400 16px/1.45 'DM Sans', system-ui, sans-serif; -webkit-text-size-adjust: 100%; }
+  body { padding: max(14px, env(safe-area-inset-top)) 16px calc(28px + env(safe-area-inset-bottom)); }
+  main { max-width: 460px; margin: 0 auto; }
+  [hidden] { display: none !important; }
+  .mark { display: block; width: 62%; max-width: 250px; margin: 2px auto 0; mix-blend-mode: multiply; }
+  .sub { text-align: center; font: 500 11px/1 'DM Sans', sans-serif; letter-spacing: .26em; margin: 8px 0 0; }
+  h1 { font: 600 24px/1.15 'DM Sans', sans-serif; letter-spacing: -.01em; margin: 20px 0 4px; text-align: center; }
+  .lead { text-align: center; margin: 0 0 14px; color: #4b4741; font-size: 15px; }
+  .shot { position: relative; width: 100%; aspect-ratio: 4 / 5; border-radius: 14px; overflow: hidden; background: #cfe2df; box-shadow: 0 10px 30px rgba(20, 30, 28, .18); touch-action: none; }
+  .shot canvas { width: 100%; height: 100%; display: block; }
+  .shot .hint { position: absolute; left: 0; right: 0; top: 12px; text-align: center; font: 500 13px 'DM Sans', sans-serif; color: #fff; text-shadow: 0 1px 4px rgba(0,0,0,.6); pointer-events: none; }
+  .row { display: flex; gap: 10px; margin-top: 12px; }
+  .b { flex: 1; border: 0; border-radius: 999px; padding: 14px 12px; font: 600 16px 'DM Sans', sans-serif; cursor: pointer; background: #17130f; color: #fff; text-align: center; -webkit-tap-highlight-color: transparent; }
+  .b.ghost { background: #fff; color: #17130f; box-shadow: inset 0 0 0 1.5px #17130f; }
+  .b.go { background: #19c6c9; color: #062325; width: 100%; padding: 16px; font-size: 17px; margin-top: 16px; }
+  .b:disabled { opacity: .5; }
+  .zoom { display: flex; align-items: center; gap: 10px; margin-top: 12px; font-size: 13px; color: #4b4741; } .zoom input { flex: 1; accent-color: #17130f; }
+  label.f { display: block; margin-top: 12px; font: 600 13px 'DM Sans', sans-serif; }
+  label.f input { display: block; width: 100%; margin-top: 5px; border: 1.5px solid #b9c7c4; border-radius: 12px; padding: 13px 14px; font: 400 17px 'DM Sans', sans-serif; background: #fff; color: inherit; outline: 0; }
+  label.f input:focus { border-color: #17130f; }
+  .two { display: grid; grid-template-columns: 1fr 96px; gap: 10px; }
+  .msg { min-height: 22px; margin: 12px 0 0; text-align: center; font-weight: 600; color: #b3122a; }
+  .fine { font-size: 12.5px; color: #5c5750; text-align: center; margin: 12px 0 0; }
+  .link { display: block; text-align: center; margin: 18px 0 0; color: #17130f; font-weight: 600; }
+  .ok { text-align: center; background: #17130f; color: #fff; border-radius: 14px; padding: 14px 16px; margin: 0 0 14px; font-weight: 500; }
+  /* the singles listings: the same plain 1985 classifieds page as the laptop in the room, sized for a phone */
+  #singles { font: 15px/1.45 Arial, Helvetica, sans-serif; color: #000; background: #fff; margin: 0 -16px; padding: 12px 14px 20px; min-height: 100vh; }
+  #singles a { color: #00e; text-decoration: underline; cursor: pointer; }
+  #singles h2 { font: 700 19px Arial, Helvetica, sans-serif; margin: 2px 0 2px; } #singles h3 { font: 700 17px Arial, Helvetica, sans-serif; margin: 10px 0 6px; }
+  #singles h4 { margin: 14px 0 4px; font: 700 14px Arial, Helvetica, sans-serif; background: #eee; padding: 4px 7px; }
+  #singles hr { border: 0; border-top: 1px solid #ccc; margin: 10px 0; } #singles p { margin: 6px 0; }
+  .g { color: #666; font-size: 12px; }
+  .it { display: flex; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px dotted #bbb; } .it img { width: 56px; height: 70px; object-fit: cover; border: 1px solid #999; flex: 0 0 auto; background: #ddd; }
+  .ph { display: block; width: 100%; max-width: 330px; border: 1px solid #999; padding: 5px 5px 18px; background: #fff; box-shadow: 1px 1px 0 #ccc; margin: 8px 0; } .ph img { display: block; width: 100%; height: auto; }
+  .rep { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-top: 1px dotted #bbb; } .rep img { width: 62px; border: 1px solid #999; padding: 2px 2px 6px; background: #fff; flex: 0 0 auto; }
+  .new { color: #e07000; font-size: 12px; font-weight: 700; }
+</style>
+</head>
+<body>
+<main>
+  <section id="make">
+    <img class="mark" src="./tex/slayyyter-wordmark.png" alt="Slayyyter">
+    <p class="sub">LO$T IN TRAN$LATION</p>
+    <h1>Make your dating profile</h1>
+    <p class="lead">It gets taped to the wall in the alley of the room, and listed on the singles page.</p>
+    <div class="shot"><canvas id="cv" width="480" height="600"></canvas><div class="hint" id="hint"></div></div>
+    <div class="row"><label class="b" for="cam">Take a selfie</label><label class="b ghost" for="lib">Choose a photo</label></div>
+    <input id="cam" type="file" accept="image/*" capture="user" hidden><input id="lib" type="file" accept="image/*" hidden>
+    <div class="zoom" id="zoomRow" hidden><span>Zoom</span><input id="zoom" type="range" min="1" max="3" step="0.01" value="1" aria-label="Zoom"></div>
+    <form id="form" autocomplete="off">
+      <div class="two"><label class="f">First name<input id="name" maxlength="14" enterkeyhint="next"></label><label class="f">Age<input id="age" inputmode="numeric" maxlength="3" enterkeyhint="next"></label></div>
+      <label class="f">Occupation<input id="job" maxlength="26" enterkeyhint="next"></label>
+      <label class="f">Interests<input id="likes" maxlength="60" enterkeyhint="done"></label>
+      <button class="b go" id="go" type="submit">Post it to the wall</button>
+    </form>
+    <p class="msg" id="msg" role="status"></p>
+    <p class="fine">Your photo and what you type are public: anyone who opens the room or this page can see them. 18 and over.</p>
+    <a class="link" href="#/singles">See everyone on the singles page</a>
+  </section>
+  <section id="singles" hidden></section>
+</main>
+<script type="module" src="./src/post.js"></script>
+</body>
+</html>

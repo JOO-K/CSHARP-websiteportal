@@ -647,3 +647,5 @@ export function close() {
   if (opts.onClose) opts.onClose();
 }
 export const isOpen = () => isOn;
+// the Singles page's people and writing, for the phone page (post.html)
+export { visitor, PEOPLE, PHOTO, portrait };

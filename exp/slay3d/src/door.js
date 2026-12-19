@@ -1,6 +1,6 @@
 // The way out: a steel fire door with a push bar in the alley's far wall, a lit EXIT sign over it, and steam
 // rising from two vents. Push the bar (E) and the door swings open onto white light; the page then leaves the room.
-let T, cam, propMat, pivot = null, light = null, open = 0, opening = false, done = false, onExit = null, steam = null;
+let T, cam, propMat, pivot = null, light = null, open = 0, opening = false, done = false, onExit = null, steam = null, steamHost = null;
 const DOOR = { x: 0, z: 7.5, w: 1.0, h: 2.1 };          // centre of the opening on the far wall (the wall faces -z)
 const VENTS = [                                          // where steam comes out: position, drift, how big, how many puffs
   { p: [-7.0, 0.0, 5.6], v: [0.10, 1.0, -0.05], size: 1.0, n: 46, spread: 0.3 },      // the grate in the ground
@@ -67,7 +67,7 @@ function makeSteam() {
 export function init(o) {
   ({ THREE: T, camera: cam, propMat } = o); onExit = o.onExit || null;
   const group = new T.Group(); o.scene.add(group); build(group);
-  (o.transparent || o.scene).add(makeSteam());
+  steamHost = o.transparent || o.scene; if (!o.lowPower) steamHost.add(makeSteam());      // laptops on built-in graphics start without the steam (Eric 12-18: save power)
 }
 // are you at the door, facing it
 export function near() { if (done || opening) return false; const p = cam.position, d = cam.getWorldDirection(new T.Vector3()); return Math.abs(p.x - DOOR.x) < 1.1 && p.z > DOOR.z - 1.9 && d.z > 0.45; }
@@ -81,3 +81,6 @@ export function frame(dt, time) {
 }
 // back to shut (the page did not leave, e.g. the room is open on its own)
 export function reset() { open = 0; opening = false; done = false; if (pivot) pivot.rotation.y = 0; if (light) light.visible = false; }
+// the vent steam, on or off (the performance panel); made the first time it is wanted
+export function setSteam(v) { if (v && !steam && steamHost) steamHost.add(makeSteam()); if (steam) steam.visible = !!v; }
+export const steamOn = () => !!steam && steam.visible;

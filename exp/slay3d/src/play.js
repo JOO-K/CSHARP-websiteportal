@@ -406,7 +406,7 @@ function pasteups() {
     ['adena', 4.99, 1.6, 0.95, -E, 0], ['ally', 4.99, 2.2, -0.02, -E, 1], ['sisson', 4.99, 2.26, 1.73, -E, 0], ['jay', 4.99, 1.25, -0.05, -E, 1],   // all four on the dart board wall: two at eye level, two above
     ['cherie', -3.4, 1.4, 3.587, 0, 1], ['christine', 3.62, 1.62, 3.587, 0, 0],                                   // flyers on the outside of the window glass
     ['claudine', 1.32, 1.5, 7.493, Math.PI, 1], ['clarke', 6.3, 1.55, 3.908, 0, 0],
-    ['thomas', 2.05, 1.68, 7.493, Math.PI, 0], ['tyler', 6.75, 1.7, 7.493, Math.PI, 0]];                            // Eric's co-founders, either side of the photo backdrop                              // in the alley: by the exit door, and on our own wall
+    ['thomas', 2.05, 2.08, 7.493, Math.PI, 0], ['tyler', 2.1, 1.14, 7.493, Math.PI, 0]];                            // Eric's co-founders, one over the other beside the photo backdrop                              // in the alley: by the exit door, and on our own wall
   for (const [name, x, y, z, face, torn] of sheets) {
     POSTED.push({ p: [x, y, z], n: [Math.round(Math.sin(face)), 0, Math.round(Math.cos(face))], w: W, h: H });
     // the print: off-white paper, the photo a bit washed out, then what time did to it
@@ -458,13 +458,21 @@ export function init(o) {
   // the pad on the coffee table, and a pen beside it
   const pad = new T.Mesh(new T.BoxGeometry(0.11, 0.022, 0.11), propMat({ tint: [1.0, 0.82, 0.16], rough: 0.85 })); pad.position.set(PAD[0], PAD[1] + 0.011, PAD[2]); pad.rotation.y = 0.3; group.add(pad);
   const pen = new T.Mesh(new T.CylinderGeometry(0.005, 0.005, 0.14, 8), propMat({ tint: [0.03, 0.03, 0.04], rough: 0.35 })); pen.position.set(PAD[0] + 0.12, PAD[1] + 0.005, PAD[2] - 0.02); pen.rotation.set(Math.PI / 2, 0, 0.7); group.add(pen);
-  Door.init({ THREE: T, camera: cam, propMat, scene: o.scene, transparent: o.transparent, onExit: leaveRoom });
+  Door.init({ THREE: T, camera: cam, propMat, scene: o.scene, transparent: o.transparent, onExit: leaveRoom, lowPower: o.lowPower });
   // the laptop on the blue side table: a base, a lid leaning back, a lit screen facing the room
   { const dark = propMat({ tint: [0.07, 0.07, 0.08], rough: 0.4 });
     const lap = new T.Group(); lap.position.set(LAPTOP.x, LAPTOP.y, LAPTOP.z); lap.rotation.y = Math.PI; group.add(lap);   // turned so the screen faces the couch
     const base = new T.Mesh(new T.BoxGeometry(0.3, 0.016, 0.21), dark); base.position.set(0, 0.008, 0.02); lap.add(base);
     const lid = new T.Group(); lid.position.set(0, 0.016, -0.085); lid.rotation.x = -0.3; lap.add(lid);
     const back = new T.Mesh(new T.BoxGeometry(0.3, 0.2, 0.008), dark); back.position.set(0, 0.1, 0); lid.add(back);
+    { // her wordmark on the back of the lid (tex/slayyyter-wordmark.png: its white ground is keyed out, the cyan kept, on a panel the lid's colour)
+      const lc = document.createElement('canvas'); lc.width = 600; lc.height = 400; const lg = lc.getContext('2d', { willReadFrequently: true }), lt = new T.CanvasTexture(lc); lt.colorSpace = T.SRGBColorSpace; lt.anisotropy = 8;
+      lg.fillStyle = '#17171a'; lg.fillRect(0, 0, 600, 400);
+      const wm = new Image(); wm.onload = () => {
+        const w = 440, h = Math.round(w * wm.naturalHeight / wm.naturalWidth), t = document.createElement('canvas'); t.width = w; t.height = h; const tg = t.getContext('2d', { willReadFrequently: true }); tg.drawImage(wm, 0, 0, w, h);
+        try { const d = tg.getImageData(0, 0, w, h), a = d.data; for (let i = 0; i < a.length; i += 4) { const k = Math.min(1, (255 - Math.min(a[i], a[i + 1], a[i + 2])) / 150); a[i + 3] = Math.round(255 * k); } tg.putImageData(d, 0, 0); lg.drawImage(t, (600 - w) / 2, (400 - h) / 2); lt.needsUpdate = true; } catch (e) {}
+      }; wm.src = new URL('../tex/slayyyter-wordmark.png', import.meta.url).href;
+      const deco = new T.Mesh(new T.PlaneGeometry(0.296, 0.196), propMat({ tint: [1, 1, 1], rough: 0.4, map: lt })); deco.position.set(0, 0.1, -0.0046); deco.rotation.y = Math.PI; lid.add(deco); }
     const cv = document.createElement('canvas'); cv.width = 256; cv.height = 160; const g = cv.getContext('2d');
     const sky = g.createLinearGradient(0, 0, 0, 160); sky.addColorStop(0, '#2a6fd6'); sky.addColorStop(1, '#ff8fc4'); g.fillStyle = sky; g.fillRect(0, 0, 256, 160);
     g.fillStyle = '#1f4fbf'; g.fillRect(0, 144, 256, 16); g.fillStyle = '#3aa03a'; g.fillRect(0, 144, 44, 16);
@@ -504,6 +512,7 @@ export function key(e, active) {
   if (e.code === 'KeyX' && aimedP >= 0) { profs.splice(aimedP, 1); saveP(); redrawP(); return true; }
   return false;
 }
+export const setSteam = v => Door.setSteam(v), steamOn = () => Door.steamOn();
 export const boothOpen = () => !!(Booth && Booth.isOpen());
 export const panelOpen = () => !!(Booth && Booth.isOpen()) || !!(Laptop && Laptop.isOpen()) || !!(Arcade && Arcade.isOpen());
 export const isOpen = () => writing || !!(Laptop && Laptop.isOpen()) || !!(Arcade && Arcade.isOpen()) || !!(Booth && Booth.isOpen());

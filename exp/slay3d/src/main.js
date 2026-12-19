@@ -1466,6 +1466,7 @@ function perfPanel() {
     ['Contact shadows', () => U.aoOn.value > 0.5, v => { U.aoOn.value = v ? 1 : 0; }, () => true],
     ['Smoothing', () => !!taaOn, v => { taaOn = v ? 1 : 0; }, () => true],
     ['Lens effects', () => finalMat.uniforms.lens.value > 0.5, v => { finalMat.uniforms.lens.value = v ? 1 : 0; }, () => true],
+    ['Vent steam', () => Play.steamOn(), v => Play.setSteam(v), () => true],
     ['Figure in the alley', () => !!splat && splat.mesh.visible, v => { if (splat) splat.mesh.visible = v; else if (v) loadSplat(); }, () => true],
   ], RES = [0.3, 0.4, 0.5, 0.65, 0.8, 0.9, 1];
   perfEl = document.createElement('div'); perfEl.id = 'perf';
@@ -1653,7 +1654,7 @@ async function load() {
     if (Q.get('wear')) U.wear.value = +Q.get('wear'); if (Q.get('ao')) U.aoOn.value = +Q.get('ao'); if (Q.get('taa')) taaOn = +Q.get('taa'); if (Q.get('lens')) finalMat.uniforms.lens.value = +Q.get('lens'); if (Q.get('fov')) { camera.fov = +Q.get('fov'); }
   }
   window.__jb = Jukebox; if (!SHOT) perfPanel();
-  Play.init({ THREE, scene, transparent: glass, camera, canvas, player, keys, propMat, boxes: world.boxes, colliders: COLLIDERS, busy: () => Jukebox.isOpen(), juke: { on: p => Jukebox.remote(p), get: () => Jukebox.shareState() } });
+  Play.init({ THREE, scene, transparent: glass, camera, canvas, player, keys, propMat, boxes: world.boxes, colliders: COLLIDERS, busy: () => Jukebox.isOpen(), lowPower: LAPTOP_GPU, juke: { on: p => Jukebox.remote(p), get: () => Jukebox.shareState() } });
   window.__play = Play; window.__player = player;
   // wait until everything in the room has its shader (the loading bar's last tenth), then take the shadow map and the reflections and start drawing
   clearInterval(poll);

@@ -29,6 +29,8 @@ const QUAL = MOBILE ? { maxPx: INTEGRATED && !matchMedia('(pointer:coarse)').mat
 const LAPTOP_GPU = INTEGRATED && !matchMedia('(pointer:coarse)').matches && Q.get('q') !== 'high';      // built-in graphics with a mouse: Eric's laptop settings (12-18) = 90% resolution, no figure in the alley
 const SCALE0 = LAPTOP_GPU ? 0.9 : 1;
 let renderScale = SCALE0;   // lowered automatically if frames get slow
+let jitterAmt = 0.35, jitSign = 1;      // a small nudge: at a full pixel a still view visibly wobbled (measured 12-18)
+ const jitUV = new THREE.Vector2(); window.__jit = (v, s) => { jitterAmt = v; if (s != null) jitSign = s; };
 let lite = 0, perfAt = 0, autoPerf = true, wallOn = true;   // and if that is not enough, effects go one at a time: 1 floor reflections, 2 the wall mirror, 3 light shafts, 4 contact shadows
 window.__q = () => ({ gpu: GPU, low: MOBILE, laptop: LAPTOP_GPU, scale: renderScale, lite });
 
@@ -1189,12 +1191,14 @@ const shaftMat = fsMat({ tDepth: { value: null }, shadowMap: U.shadowMap, sunMat
   }`);
 
 // temporal anti-aliasing: blend each frame into a reprojected history, clamped to nearby colours
-const taaMat = fsMat({ tCur: { value: null }, tShaft: { value: null }, tHist: { value: null }, tDepth: { value: null }, invViewProj: { value: new THREE.Matrix4() }, prevViewProj: { value: new THREE.Matrix4() }, px: { value: new THREE.Vector2() }, keep: { value: 0 }, shafts: { value: 1 } }, /* glsl */`
-  uniform sampler2D tCur, tShaft, tHist, tDepth; uniform mat4 invViewProj, prevViewProj; uniform vec2 px; uniform float keep, shafts; varying vec2 vUv;
+const taaMat = fsMat({ tCur: { value: null }, tShaft: { value: null }, tHist: { value: null }, tDepth: { value: null }, invViewProj: { value: new THREE.Matrix4() }, prevViewProj: { value: new THREE.Matrix4() }, px: { value: new THREE.Vector2() }, keep: { value: 0 }, shafts: { value: 1 }, jit: { value: new THREE.Vector2() } }, /* glsl */`
+  uniform sampler2D tCur, tShaft, tHist, tDepth; uniform mat4 invViewProj, prevViewProj; uniform vec2 px, jit; uniform float keep, shafts; varying vec2 vUv;
   void main(){
     // the beams are drawn at half size with noisy steps: average four neighbours so no dot pattern survives
     vec3 sh = (texture(tShaft, vUv + px * vec2(1.5, .5)).rgb + texture(tShaft, vUv + px * vec2(-.5, 1.5)).rgb + texture(tShaft, vUv + px * vec2(-1.5, -.5)).rgb + texture(tShaft, vUv + px * vec2(.5, -1.5)).rgb) * .25 * shafts;
-    vec3 c = texture(tCur, vUv).rgb, a = texture(tCur, vUv + vec2(px.x, 0.)).rgb, b = texture(tCur, vUv - vec2(px.x, 0.)).rgb, d = texture(tCur, vUv + vec2(0., px.y)).rgb, e = texture(tCur, vUv - vec2(0., px.y)).rgb;
+    // this frame was drawn nudged by a fraction of a pixel (that is what gathers the extra detail): read it back from where it really is, or a still view wobbles
+    vec2 cu = vUv + jit;
+    vec3 c = texture(tCur, cu).rgb, a = texture(tCur, cu + vec2(px.x, 0.)).rgb, b = texture(tCur, cu - vec2(px.x, 0.)).rgb, d = texture(tCur, cu + vec2(0., px.y)).rgb, e = texture(tCur, cu - vec2(0., px.y)).rgb;
     vec3 lo = min(c, min(min(a, b), min(d, e))), hi = max(c, max(max(a, b), max(d, e)));
     vec3 slack = .008 + .135 * c + .14 * (hi - lo);
     vec4 w = invViewProj * vec4(vUv * 2. - 1., texture(tDepth, vUv).r * 2. - 1., 1.);
@@ -1521,7 +1525,8 @@ function frame() {
   // sub-pixel jitter: every frame samples a slightly different spot, the history averages them
   camera.updateMatrixWorld(); camera.updateProjectionMatrix();
   cleanVP.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-  if (taaOn) { const j = frameNo % 16 + 1; camera.projectionMatrix.elements[8] += (halton(j, 2) - 0.5) * 2 / w; camera.projectionMatrix.elements[9] += (halton(j, 3) - 0.5) * 2 / h; }
+  jitUV.set(0, 0);
+  if (taaOn) { const j = frameNo % 16 + 1, jx = (halton(j, 2) - 0.5) * jitterAmt, jy = (halton(j, 3) - 0.5) * jitterAmt; camera.projectionMatrix.elements[8] += jx * 2 / w; camera.projectionMatrix.elements[9] += jy * 2 / h; jitUV.set(-jx / w * jitSign, -jy / h * jitSign); }
   camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
   tmp.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse);
 
@@ -1568,7 +1573,7 @@ function frame() {
   // 4. temporal anti-aliasing
   const out = histRT[histIdx], prev = histRT[1 - histIdx], t = taaMat.uniforms;
   t.tCur.value = mainRT.texture; t.tShaft.value = shaftRT.texture; t.tHist.value = prev.texture; t.tDepth.value = depthRT.depthTexture;
-  t.invViewProj.value.copy(tmp); t.prevViewProj.value.copy(prevVP); t.px.value.set(1 / w, 1 / h); t.keep.value = taaOn ? keepHistory : 0;
+  t.invViewProj.value.copy(tmp); t.prevViewProj.value.copy(prevVP); t.px.value.set(1 / w, 1 / h); t.jit.value.copy(jitUV); t.keep.value = taaOn ? keepHistory : 0;
   pass(taaMat, out); histIdx = 1 - histIdx; keepHistory = 1; prevVP.copy(cleanVP);
   // 5. bloom: shrink 5 times, then add back up
   let src = out;

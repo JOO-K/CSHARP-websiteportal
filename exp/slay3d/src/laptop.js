@@ -170,7 +170,7 @@ const CSS = `
 .sg-pic { color: #e07000; font-size: 10px; } .sg-ph img { display: block; height: auto; } .sg-ph { display: block; border: 1px solid #999; padding: 3px 3px 12px; background: #fff; box-shadow: 1px 1px 0 #ccc; }
 .sg-post { display: flex; gap: 12px; align-items: flex-start; } .sg-post .sg-ph { width: 240px; flex: 0 0 auto; } .sg-post p { font-size: 12px; margin: 0 0 8px; max-width: 420px; }
 .sg-rep { display: flex; gap: 9px; align-items: flex-start; padding: 6px 0; border-top: 1px dotted #bbb; } .sg-rep .sg-ph { width: 62px; flex: 0 0 auto; padding: 2px 2px 6px; } .sg-rep p { font-size: 12px; }
-.sg-ft { color: #777; font-size: 10px; text-align: center; margin-top: 12px; } .sg-g { color: #666; font-size: 10px; }
+.sg-ft { color: #777; font-size: 10px; text-align: center; margin-top: 12px; } .sg-g { color: #666; font-size: 10px; } .sg-del { font-size: 11px; } .sg-pw { width: 130px; font: inherit; }
 `;
 
 // ------------------------------------------------------------------ state + window manager
@@ -539,8 +539,8 @@ function buildSingles(w) {
   const face = (n, g, extra) => portrait(n, Object.assign({ g }, extra));
   const foot = '<hr><p class="sg-ft">© 1985 stl singles connection &nbsp; <a data-x>help</a> &nbsp; <a data-x>terms</a> &nbsp; <a data-x>avoid scams</a><br>parody page — the photos are from a staged dating-tape photo series; the replies (and their drawn pictures) are made up; new listings come from the camera in the alley, and the machine writes their descriptions</p>';
   function render() {
-    let mine = []; try { mine = ((opts.getProfiles && opts.getProfiles()) || []).filter(v => v && typeof v.img === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(v.img)).map(visitor); } catch (e) { mine = []; }
-    const ALL = mine.concat(PEOPLE);
+    let mine = []; try { mine = ((opts.getProfiles && opts.getProfiles()) || []).filter(v => v && typeof v.img === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(v.img)).map((v, i) => Object.assign(visitor(v, i), { raw: v })); } catch (e) { mine = []; }
+    const ALL = mine.concat(PEOPLE); S.all = ALL;
     if (typeof S.at === 'number' && !ALL[S.at]) S.at = 'all';
     const at = S.at; let html = '';
     if (typeof at === 'number') {
@@ -551,7 +551,8 @@ function buildSingles(w) {
         <div class="sg-post"><span class="sg-ph"><img loading="lazy" src="${p.src || PHOTO(p.f)}" width="232" height="290" alt="${esc(p.n)}${p.own ? ', a visitor to the room' : ', from the dating-tape photo series'}"></span><div><p><b>${esc(p.n.toUpperCase())}</b></p>${p.b.map(t => `<p>${esc(t)}</p>`).join('')}${[].concat(p.bio || []).map(t => `<p>${esc(t)}</p>`).join('')}
         <p class="sg-g">• Location: ${esc(p.loc)}<br>• it's NOT ok to contact this poster with services or other commercial interests<br>PostingID: ${pid}</p></div></div>
         <h4>replies (${p.r.length})</h4>${p.r.map(([n, g, loc, t, hx]) => `<div class="sg-rep"><span class="sg-ph"><img src="${face(n, g, hx)}" width="56" alt="drawn portrait"></span><div><b>${esc(n)}</b> <span class="sg-g">(${esc(loc)})</span> <span class="sg-pic">pic</span><p>${esc(t)}</p></div></div>`).join('')}
-        <p><a data-x>reply to this post</a> &nbsp; <a data-go="all">back to listings</a></p>`;
+        <p><a data-x>reply to this post</a> &nbsp; <a data-go="all">back to listings</a>${p.own && opts.removeProfile ? ' &nbsp; <a data-del>remove this post</a>' : ''}</p>
+        ${p.own && opts.removeProfile ? `<p class="sg-del" hidden>${p.raw && p.raw.id ? 'Moderator password: <input class="sg-pw" type="password" autocomplete="off" aria-label="Moderator password"> ' : 'This one is only on this computer. '}<button class="lt-btn" data-delgo>Remove for good</button> <span class="sg-delmsg sg-g"></span></p>` : ''}`;
     } else {
       url.value = SITE; w.title('STL Singles Connection — NetVoyager');
       const list = ALL.map((p, i) => [p, i]), days = [...new Set(list.map(([p]) => p.d))];
@@ -566,9 +567,24 @@ function buildSingles(w) {
     el.querySelector('[data-n=back]').disabled = !S.hist.length; el.querySelector('[data-n=fwd]').disabled = !S.fwd.length;
     w.status('Done');
   }
+  // Taking a visitor's listing (and their print on the wall) down. One that reached the shared archive needs the moderator's
+  // password, which the database checks (notes.sql, slay_profile_delete); it is remembered on this computer once it has worked.
+  async function removeNow() {
+    const p = typeof S.at === 'number' && S.all ? S.all[S.at] : null, f = page.querySelector('.sg-del'); if (!p || !p.own || !f || S.busy) return;
+    const pw = f.querySelector('.sg-pw'), msg = f.querySelector('.sg-delmsg'), pass = pw ? pw.value : '';
+    if (pw && !pass) { msg.textContent = 'Type the password first.'; return; }
+    S.busy = true; msg.textContent = 'Removing…';
+    let r = 'error'; try { r = await opts.removeProfile(p.raw, pass); } catch (x) {}
+    S.busy = false;
+    if (r === 'ok' || r === 'gone') { if (pw) { try { localStorage.setItem('sdweb:slaymod', pass); } catch (x) {} } S.hist = S.hist.filter(v => typeof v !== 'number'); S.fwd = []; S.at = 'all'; render(); return; }
+    if (page.contains(msg)) msg.textContent = r === 'denied' ? 'Wrong password.' : r === 'setup' ? 'The database has no delete function yet: run the last part of notes.sql.' : 'Could not reach the archive. Try again.';
+  }
+  el.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.classList && e.target.classList.contains('sg-pw')) { e.preventDefault(); removeNow(); } });
   function go(to) { if (to === S.at) return; S.hist.push(S.at); S.fwd = []; S.at = to; if (typeof to === 'number') S.seen.add(to); render(); }
   el.addEventListener('click', e => {
     const a = e.target.closest('[data-go]'); if (a) { const v = a.dataset.go; return go(/^\d+$/.test(v) ? +v : v); }
+    if (e.target.closest('[data-del]')) { const f = page.querySelector('.sg-del'); if (!f) return; f.hidden = !f.hidden; const pw = f.querySelector('.sg-pw'); if (pw && !f.hidden) { try { pw.value = localStorage.getItem('sdweb:slaymod') || ''; } catch (x) {} pw.focus(); } return; }
+    if (e.target.closest('[data-delgo]')) return void removeNow();
     if (e.target.closest('[data-x]')) return dialog('NetVoyager', 'This is a parody page — there is nobody to write to, and the replies are made up.');
     const n = e.target.closest('[data-n]'); if (!n) return;
     if (n.dataset.n === 'back' && S.hist.length) { S.fwd.push(S.at); S.at = S.hist.pop(); render(); }

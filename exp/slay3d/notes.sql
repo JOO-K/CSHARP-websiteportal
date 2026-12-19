@@ -56,3 +56,22 @@ create policy "anyone can read profiles" on public.slay_profiles for select to a
 create policy "anyone can add a profile" on public.slay_profiles for insert to anon, authenticated with check (true);
 grant select, insert on public.slay_profiles to anon, authenticated;
 -- To take one down (moderation): delete from public.slay_profiles where id = <id>;
+
+-- TAKING A PROFILE DOWN FROM THE ROOM (the laptop's Singles page > a visitor's post > "remove this post").
+-- Run this part once. FIRST change the password on the "insert" line to one of your own; to change it later, run that one line again.
+-- The page never sees the password list: it sends what was typed and the database answers yes or no (a wrong guess waits a second).
+create table if not exists public.slay_admin (k text primary key, hash text not null);
+alter table public.slay_admin enable row level security;      -- no policies on purpose: nobody can read it from the page
+insert into public.slay_admin (k, hash) values ('mod', encode(sha256(convert_to('CHANGE-THIS-PASSWORD', 'UTF8')), 'hex'))
+  on conflict (k) do update set hash = excluded.hash;
+create or replace function public.slay_profile_delete(pid bigint, pass text) returns boolean
+language plpgsql security definer set search_path = public as $$
+begin
+  if not exists (select 1 from slay_admin where k = 'mod' and hash = encode(sha256(convert_to(coalesce(pass, ''), 'UTF8')), 'hex')) then
+    perform pg_sleep(1); return false;
+  end if;
+  delete from slay_profiles where id = pid;
+  return true;
+end $$;
+revoke all on function public.slay_profile_delete(bigint, text) from public;
+grant execute on function public.slay_profile_delete(bigint, text) to anon, authenticated;

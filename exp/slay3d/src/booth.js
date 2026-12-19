@@ -15,8 +15,9 @@ function build(scene) {
   const g = new T.Group(); scene.add(g);
   const black = propMat({ tint: [0.03, 0.03, 0.035], rough: 0.45 }), steel = propMat({ tint: [0.55, 0.55, 0.57], rough: 0.3 }), paper = propMat({ tint: [0.86, 0.93, 0.91], rough: 0.95 });
   // fresh paper off the roll: none of the blotches and specks every other prop gets, and a little of the lamp's light on it (the lamp is only a glowing panel)
-  { const a = 'float blot = fbm(vL * 7. + 3.), speck = smoothstep(.62, .75, fbm(vL * 23.));', b = 'gl_FragColor = vec4(col, 1.);', f = paper.fragmentShader;
-    if (f.includes(a) && f.includes(b)) paper.fragmentShader = f.replace(a, 'float blot = .93, speck = 0.;').replace(b, 'gl_FragColor = vec4(col + alb * vec3(.34, .32, .29), 1.);'); }
+  const fresh = m => { const a = 'float blot = fbm(vL * 7. + 3.), speck = smoothstep(.62, .75, fbm(vL * 23.));', b = 'gl_FragColor = vec4(col, 1.);', f = m.fragmentShader;
+    if (f.includes(a) && f.includes(b)) m.fragmentShader = f.replace(a, 'float blot = .93, speck = 0.;').replace(b, 'gl_FragColor = vec4(col + alb * vec3(.34, .32, .29), 1.);'); return m; };
+  fresh(paper);
   const tube = (a, b, r, mat, seg = 10) => { const A = new T.Vector3(...a), B = new T.Vector3(...b), m = new T.Mesh(new T.CylinderGeometry(r, r, A.distanceTo(B), seg), mat); m.position.copy(A).add(B).multiplyScalar(0.5); m.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), B.clone().sub(A).normalize()); g.add(m); return m; };
   const box = (w, h, d, mat, x, y, z, ry = 0, parent = g) => { const m = new T.Mesh(new T.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.rotation.y = ry; parent.add(m); return m; };
   // a light stand: a pole on three legs, with a brace to each leg
@@ -38,6 +39,18 @@ function build(scene) {
     for (let j = 0; j < pr.length - 1; j++) for (let i = 0; i < NX; i++) { const a = j * (NX + 1) + i; ix.push(a, a + NX + 1, a + 1, a + 1, a + NX + 1, a + NX + 2); }
     const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geo.setIndex(ix); geo.computeVertexNormals();
     const m = new T.Mesh(geo, paper); m.material.side = T.DoubleSide; g.add(m);
+    // printed on the hanging part, above head height: her name, and LO$T IN TRAN$LATION under it. Set in DM Sans (there is no
+    // wordmark file of hers in the project; when Eric has one it is drawn here in place of the typed name).
+    { const PX = 500, y0 = R + 0.04, y1 = top - 0.04, cv = document.createElement('canvas'); cv.width = Math.round(w * PX); cv.height = Math.round((y1 - y0) * PX);
+      const tex = new T.CanvasTexture(cv); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 8;
+      const ink = () => { const c = cv.getContext('2d'), cx = cv.width / 2, at = y => (y1 - y) * PX;
+        c.fillStyle = '#fff'; c.fillRect(0, 0, cv.width, cv.height); c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.fillStyle = '#a3132b'; c.font = "600 168px 'DM Sans', system-ui, sans-serif"; try { c.letterSpacing = '6px'; } catch (e) {} c.fillText('SLAYYYTER', cx + 3, at(2.13), cv.width - 120);
+        c.fillStyle = '#17130f'; c.font = "500 46px 'DM Sans', system-ui, sans-serif"; try { c.letterSpacing = '15px'; } catch (e) {} c.fillText('LO$T IN TRAN$LATION', cx + 7, at(1.93), cv.width - 160);
+        tex.needsUpdate = true; };
+      ink(); if (document.fonts && document.fonts.load) Promise.all([document.fonts.load("600 168px 'DM Sans'"), document.fonts.load("500 46px 'DM Sans'")]).then(ink).catch(() => {});
+      const pm = new T.Mesh(new T.PlaneGeometry(w - 0.02, y1 - y0), fresh(propMat({ tint: [0.86, 0.93, 0.91], rough: 0.95, map: tex })));
+      pm.position.set(bx, (y0 + y1) / 2, bz - 0.05 - 0.004); pm.rotation.y = Math.PI; g.add(pm); }
     // gaffer tape holding the front edge down, and a cross where you stand
     const tape = propMat({ tint: [0.02, 0.02, 0.02], rough: 0.7 });
     for (const x of [x0 + 0.1, x1 - 0.1]) box(0.3, 0.002, 0.05, tape, x, 0.011, end + 0.005, x < bx ? 0.5 : -0.5);

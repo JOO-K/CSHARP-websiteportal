@@ -103,6 +103,19 @@ async function pullP() {
     const mine = profs.filter(n => !n.id); profs = rows; mine.forEach(n => { profs.unshift(n); pushP(n); }); profs = profs.slice(0, PMAX); redrawP();
   } catch (e) {}
 }
+// Taking a print down for good (asked for on the laptop's Singles page). One of your own that never reached the archive just goes.
+// One in the archive is deleted by the database, and only if the moderator's password is right (notes.sql, slay_profile_delete).
+async function removeProfile(v, pass) {
+  if (!profs.includes(v)) return 'gone';
+  if (v.id) {
+    try {
+      const r = await fetch(`${ARCHIVE.url}/rest/v1/rpc/slay_profile_delete`, { method: 'POST', headers: { apikey: ARCHIVE.key, Authorization: 'Bearer ' + ARCHIVE.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ pid: v.id, pass: String(pass || '').slice(0, 200) }) });
+      if (!r.ok) return r.status === 404 ? 'setup' : 'error';
+      if ((await r.json()) !== true) return 'denied';
+    } catch (e) { return 'error'; }
+  }
+  const k = profs.indexOf(v); if (k >= 0) profs.splice(k, 1); saveP(); redrawP(); return 'ok';
+}
 async function pushP(n) {
   if (!pShared) return;
   try {
@@ -448,7 +461,7 @@ export function init(o) {
     onNote: n => { if (!ok(n) || notes.some(q => q.t === n.t && q.p.join() === n.p.join())) return; notes.unshift({ ...n, id: n.id || -1 }); notes = notes.slice(0, MAX); redraw(); } }).then(() => { Net = m; })).catch(e => console.warn('net', e));
   import('./arcade.js').then(m => { m.init({ THREE: T, scene: o.scene, camera: cam, propMat, onOpen: () => { keys.clear(); document.exitPointerLock?.(); } }); Arcade = m; }).catch(e => console.warn('arcade', e));
   import('./booth.js').then(m => { m.init({ THREE: T, scene: o.scene, camera: cam, propMat, onOpen: () => { keys.clear(); document.exitPointerLock?.(); }, onDone: holdProfile }); Booth = m; }).catch(e => console.warn('booth', e));
-  import('./laptop.js').then(m => { Laptop = m; m.init({ getNotes: () => notes, getProfiles: () => profs, paper: PAPER, onOpen: () => { keys.clear(); document.exitPointerLock?.(); } }); }).catch(e => console.warn('laptop', e));
+  import('./laptop.js').then(m => { Laptop = m; m.init({ getNotes: () => notes, getProfiles: () => profs, removeProfile, paper: PAPER, onOpen: () => { keys.clear(); document.exitPointerLock?.(); } }); }).catch(e => console.warn('laptop', e));
   litter(); pasteups();
   makeBoard(); try { best = +localStorage.getItem(BEST) || 0; } catch (e) {}
   ui(); notes = local().slice(0, MAX); redraw(); pull();

@@ -221,12 +221,22 @@ async function camOn() {
   say(''); shot = null; noCam = false;
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { noCam = true; say('This browser has no camera to offer. You can still print one without a photo.'); return; }
   try {
-    if (!stream) stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 960 }, height: { ideal: 720 }, facingMode: 'user' }, audio: false });
-    if (!open_) { camOff(); return; }                                                              // closed while the browser was asking
+    // a small picture is all the print needs (it is 384 x 480), and cameras start a small mode sooner than a big one
+    $('bt-cam').disabled = true; $('bt-cam').textContent = 'Starting your camera…';
+    if (!stream) stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 }, facingMode: 'user' }, audio: false });
+    if (!open_) { camOff(); $('bt-cam').disabled = false; $('bt-cam').textContent = 'Use my webcam'; return; }                                                              // closed while the browser was asking
     if (!video) { video = document.createElement('video'); video.muted = true; video.playsInline = true; }
     video.srcObject = stream; await video.play();
+    try { localStorage.setItem('sdweb:slaycam', '1'); } catch (e) {}                                 // next time the camera starts as the form opens
     $('bt-cam').hidden = true; $('bt-snap').hidden = false; $('bt-snap').textContent = 'Take the photo'; $('bt-how').textContent = 'Fit your head and shoulders inside the outline, then take the photo.';
-  } catch (e) { noCam = true; camOff(); say('The camera is blocked or missing. You can still print one without a photo.'); }
+  } catch (e) { noCam = true; camOff(); try { localStorage.removeItem('sdweb:slaycam'); } catch (x) {} say('The camera is blocked or missing. You can still print one without a photo.'); }
+  $('bt-cam').disabled = false; $('bt-cam').textContent = 'Use my webcam';
+}
+// Someone who has already said yes to the camera should not have to press the button again: it starts with the form.
+async function camAuto() {
+  let ok = false;
+  try { ok = (await navigator.permissions.query({ name: 'camera' })).state === 'granted'; } catch (e) { try { ok = localStorage.getItem('sdweb:slaycam') === '1'; } catch (x) {} }
+  if (ok && open_ && !stream) camOn();
 }
 function camOff() { if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; } if (video) video.srcObject = null; }
 function snap() {
@@ -264,7 +274,7 @@ export function open() {
   if (open_) return; open_ = true; shot = null; count = 0; flash = 0; noCam = false; hooks.onOpen && hooks.onOpen();
   $('bt').classList.add('on'); $('bt').querySelector('form').reset(); $('bt-cam').hidden = false; $('bt-snap').hidden = true; say(''); $('bt-how').textContent = 'Turn on your webcam and fit your head and shoulders inside the outline.';
   if (document.fonts && document.fonts.load) document.fonts.load(`29px ${FONT.split(',')[0]}`).catch(() => {});
-  setTimeout(() => $('bt-name').focus(), 30); raf = requestAnimationFrame(tick);
+  setTimeout(() => $('bt-name').focus(), 30); raf = requestAnimationFrame(tick); camAuto();
 }
 export function close() { if (!open_) return; open_ = false; cancelAnimationFrame(raf); camOff(); $('bt').classList.remove('on'); }
 // the picture alone, for anything that wants to draw one (tests)

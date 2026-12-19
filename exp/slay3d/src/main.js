@@ -1491,7 +1491,10 @@ function perfPanel() {
   addEventListener('keydown', e => { if (e.code === 'KeyP' && !e.repeat && !/INPUT|TEXTAREA/.test((document.activeElement || {}).tagName || '') && !Jukebox.isOpen() && !Play.isOpen()) { perfEl.classList.toggle('open'); perfSync(); } });
   perfSync();
 }
+let boothSkip = 0;
 function frame() {
+  // While the photo form is up the room is only a blur behind it: draw it a few times a second and leave the machine to the camera.
+  if (Play.boothOpen() && (boothSkip = (boothSkip + 1) % 15)) { clock.getDelta(); requestAnimationFrame(frame); return; }
   const raw = clock.getDelta(), dt = Math.min(raw, 0.05), time = clock.elapsedTime;
   // keep it smooth: if frames run slow, render fewer pixels; if there is headroom, give them back
   // Checked by the clock, not by frame count: a machine at 6 frames a second must not wait 15 seconds for each step down.

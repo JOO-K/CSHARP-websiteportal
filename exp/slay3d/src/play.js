@@ -477,6 +477,7 @@ export function key(e, active) {
   if (e.code === 'KeyX' && aimedP >= 0) { profs.splice(aimedP, 1); saveP(); redrawP(); return true; }
   return false;
 }
+export const boothOpen = () => !!(Booth && Booth.isOpen());
 export const isOpen = () => writing || !!(Laptop && Laptop.isOpen()) || !!(Arcade && Arcade.isOpen()) || !!(Booth && Booth.isOpen());
 export const selfAvatar = () => (Net && Net.selfAvatar ? Net.selfAvatar() : null);
 export const people = () => (Net ? Net.people() : null);

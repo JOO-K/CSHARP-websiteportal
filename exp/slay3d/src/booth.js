@@ -46,11 +46,12 @@ function build(scene) {
       const mark = new Image();
       const ink = () => { const c = cv.getContext('2d'), cx = cv.width / 2, at = y => (y1 - y) * PX;
         c.fillStyle = '#fff'; c.fillRect(0, 0, cv.width, cv.height); c.textAlign = 'center'; c.textBaseline = 'middle';
-        if (mark.complete && mark.naturalWidth) { const mw = 1.84 * PX, mh = mw * mark.naturalHeight / mark.naturalWidth; c.globalCompositeOperation = 'multiply'; c.drawImage(mark, cx - mw / 2, at(2.12) - mh / 2, mw, mh); c.globalCompositeOperation = 'source-over'; }
-        c.fillStyle = '#17130f'; c.font = "500 46px 'DM Sans', system-ui, sans-serif"; try { c.letterSpacing = '15px'; } catch (e) {} c.fillText('LO$T IN TRAN$LATION', cx + 7, at(1.84), cv.width - 160);
+        if (mark.complete && mark.naturalWidth) { const mw = 1.84 * PX, mh = mw * mark.naturalHeight / mark.naturalWidth; c.globalCompositeOperation = 'multiply'; c.drawImage(mark, cx - mw / 2, at(2.18) - mh / 2, mw, mh); c.globalCompositeOperation = 'source-over'; }
+        c.fillStyle = '#17130f'; c.font = "500 46px 'DM Sans', system-ui, sans-serif"; try { c.letterSpacing = '15px'; } catch (e) {} c.fillText('LO$T IN TRAN$LATION', cx + 7, at(1.91), cv.width - 160);
+        c.fillText('$$$OUL CHIRALITY', cx + 7, at(1.80), cv.width - 160);                                    // both lines in DM Sans (Eric 12-18)
         tex.needsUpdate = true; };
       ink(); mark.onload = ink; mark.src = new URL('../tex/slayyyter-wordmark.png', import.meta.url).href;
-      if (document.fonts && document.fonts.load) document.fonts.load("500 46px 'DM Sans'").then(ink).catch(() => {});
+      if (document.fonts && document.fonts.load) { document.fonts.load("500 46px 'DM Sans'").then(ink).catch(() => {}); document.fonts.ready.then(ink).catch(() => {}); }
       const pm = new T.Mesh(new T.PlaneGeometry(w - 0.02, y1 - y0), fresh(propMat({ tint: [0.86, 0.93, 0.91], rough: 0.95, map: tex })));
       pm.position.set(bx, (y0 + y1) / 2, bz - 0.05 - 0.004); pm.rotation.y = Math.PI; g.add(pm); }
     // gaffer tape holding the front edge down, and a cross where you stand

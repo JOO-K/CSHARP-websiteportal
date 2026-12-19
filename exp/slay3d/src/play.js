@@ -87,8 +87,8 @@ function redraw() {
 // note. PROFILES: kept in the archive's second table (../notes.sql, slay_profiles) once that exists, so every visitor
 // sees them; until then they stay on this device (PKEY). All of them are ONE mesh and one sheet, newest PMAX.
 const PTABLE = 'slay_profiles', PKEY = 'sdweb:slayprofiles', PSIZE = [0.69, 0.8625], PGRID = [8, 4], PCELL = [384, 480], PMAX = PGRID[0] * PGRID[1];
-const KEEP = 0.1, POSTED = [];                    // the clear margin round every poster (0.1 m = 4 inches); POSTED = the twelve that were already taped up
-let profs = [], pShared = false, pOld = false, pSheet = null, pTex = null, pWall = null, aimedP = -1; const pImgs = new Map();
+const KEEP = -0.12, POSTED = [];                  // how close posters may come: negative = they may overlap by that much (Eric 12-18: 0.1 m apart was too strict); POSTED = the twelve that were already taped up
+let profs = [], pShared = false, pOld = false, pSheet = null, pTex = null, pWall = null, pTape = null, aimedP = -1; const pImgs = new Map();
 const okP = n => n && typeof n.img === 'string' && n.img.length < 90000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(n.img) && Array.isArray(n.p) && n.p.length === 3 && Array.isArray(n.n) && Array.isArray(n.u) && [...n.p, ...n.n, ...n.u].every(Number.isFinite);
 const localP = () => { try { return JSON.parse(localStorage.getItem(PKEY) || '[]').filter(okP); } catch (e) { return []; } };
 const saveP = () => { try { localStorage.setItem(PKEY, JSON.stringify(profs.filter(n => !n.id).slice(0, 8))); } catch (e) {} };
@@ -143,6 +143,19 @@ function redrawP() {
   const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(pos, 3)); geo.setAttribute('normal', new T.BufferAttribute(nor, 3)); geo.setAttribute('uv', new T.BufferAttribute(uv, 2)); geo.setIndex(ix);
   if (!pWall) { pWall = new T.Mesh(geo, propMat({ tint: [1, 1, 1], rough: 0.92, map: pTex })); pWall.frustumCulled = false; flat(pWall.material); group.add(pWall); }
   else { pWall.geometry.dispose(); pWall.geometry = geo; }
+  // two bits of masking tape over the top corners of each, like the posters that were already up
+  const tp = [], tn = [], ti = [];
+  for (let i = 0; i < N; i++) {
+    const n = profs[i], f = frameOf(n, 0.0085 + (i % 7) * 0.0004), hw = PSIZE[0] / 2, hh = PSIZE[1] / 2; let q = (Math.abs(Math.round((n.p[0] * 131 + n.p[1] * 71 + n.p[2] * 37) * 100)) % 9973) + 1; const rr = () => { q = (q * 1664525 + 1013904223) >>> 0; return q / 4294967296; };
+    for (const sg of [-1, 1]) {
+      const a = sg * (-0.6 + rr() * 0.5), c = f.o.clone().addScaledVector(f.x, sg * (hw - 0.03)).addScaledVector(f.y, hh - 0.016), ax = f.x.clone().multiplyScalar(Math.cos(a)).addScaledVector(f.y, Math.sin(a)), ay = f.y.clone().multiplyScalar(Math.cos(a)).addScaledVector(f.x, -Math.sin(a)), b = tp.length / 3;
+      [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([u, v]) => { const p = c.clone().addScaledVector(ax, u * 0.055).addScaledVector(ay, v * 0.017); tp.push(p.x, p.y, p.z); tn.push(f.z.x, f.z.y, f.z.z); });
+      ti.push(b, b + 1, b + 2, b, b + 2, b + 3);
+    }
+  }
+  const tg = new T.BufferGeometry(); tg.setAttribute('position', new T.Float32BufferAttribute(tp, 3)); tg.setAttribute('normal', new T.Float32BufferAttribute(tn, 3)); tg.setIndex(ti);
+  if (!pTape) { pTape = new T.Mesh(tg, propMat({ tint: [0.86, 0.8, 0.58], rough: 0.25 })); pTape.frustumCulled = false; flat(pTape.material); group.add(pTape); }
+  else { pTape.geometry.dispose(); pTape.geometry = tg; }
 }
 // the print is in your hand: from here it goes up the same way a note does
 function holdProfile(o) {
@@ -392,7 +405,8 @@ function pasteups() {
     ['john', -2.35, 1.5, 3.493, Math.PI, 1], ['masami', 0.42, 1.78, 3.493, Math.PI, 0],                           // on the window, inside
     ['adena', 4.99, 1.6, 0.95, -E, 0], ['ally', 4.99, 2.2, -0.02, -E, 1], ['sisson', 4.99, 2.26, 1.73, -E, 0], ['jay', 4.99, 1.25, -0.05, -E, 1],   // all four on the dart board wall: two at eye level, two above
     ['cherie', -3.4, 1.4, 3.587, 0, 1], ['christine', 3.62, 1.62, 3.587, 0, 0],                                   // flyers on the outside of the window glass
-    ['claudine', 1.32, 1.5, 7.493, Math.PI, 1], ['clarke', 6.3, 1.55, 3.908, 0, 0]];                              // in the alley: by the exit door, and on our own wall
+    ['claudine', 1.32, 1.5, 7.493, Math.PI, 1], ['clarke', 6.3, 1.55, 3.908, 0, 0],
+    ['thomas', 2.05, 1.68, 7.493, Math.PI, 0], ['tyler', 6.75, 1.7, 7.493, Math.PI, 0]];                            // Eric's co-founders, either side of the photo backdrop                              // in the alley: by the exit door, and on our own wall
   for (const [name, x, y, z, face, torn] of sheets) {
     POSTED.push({ p: [x, y, z], n: [Math.round(Math.sin(face)), 0, Math.round(Math.cos(face))], w: W, h: H });
     // the print: off-white paper, the photo a bit washed out, then what time did to it

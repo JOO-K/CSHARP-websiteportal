@@ -993,9 +993,6 @@ async function buildProps() {
   };
   // floor lamp in the back corner (its light is baked)
   prop(cyl(0.16, 0.17, 0.025), M.steel, 3.85, 0.012, -2.87); prop(cyl(0.011, 0.011, 1.42, 10), M.steel, 3.85, 0.72, -2.87); prop(cyl(0.15, 0.19, 0.3, 32), M.shade, 3.85, 1.57, -2.87);
-  // side table by the lounge chair, with a mug
-  prop(cyl(0.23, 0.23, 0.03, 40), M.oak, 3.8, 0.455, 2.0); prop(cyl(0.018, 0.018, 0.43, 10), M.steel, 3.8, 0.225, 2.0); prop(cyl(0.15, 0.16, 0.02), M.steel, 3.8, 0.01, 2.0);
-  prop(cyl(0.04, 0.035, 0.09, 20), M.white, 3.72, 0.515, 1.93); prop(cyl(0.05, 0.05, 0.012, 20), M.blue, 3.9, 0.476, 2.08);
   // vines spilling off the top of the bookshelf, and a hanging planter by the window
   for (const [x, sd, ln] of [[2.4, 5, 1.3], [4.4, 6, 1.0]]) { prop(cyl(0.09, 0.07, 0.13, 20), M.terra, x, 2.355, -3.24); plant(Plants.trailing(sd, { vines: 7, len: ln, out: [0, 1] }), [0.09, 0.21, 0.04], 0.35, x, 2.41, -3.22); }
   prop(cyl(0.14, 0.09, 0.17, 24), M.white, -2.5, 2.62, 2.55); prop(cyl(0.003, 0.003, 0.55, 5), M.black, -2.5, 2.975, 2.55); plant(Plants.trailing(7, { vines: 10, len: 1.5, spread: 0.16 }), [0.08, 0.2, 0.04], 0.35, -2.5, 2.7, 2.55);

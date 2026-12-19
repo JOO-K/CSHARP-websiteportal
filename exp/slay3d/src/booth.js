@@ -39,16 +39,18 @@ function build(scene) {
     for (let j = 0; j < pr.length - 1; j++) for (let i = 0; i < NX; i++) { const a = j * (NX + 1) + i; ix.push(a, a + NX + 1, a + 1, a + 1, a + NX + 1, a + NX + 2); }
     const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geo.setIndex(ix); geo.computeVertexNormals();
     const m = new T.Mesh(geo, paper); m.material.side = T.DoubleSide; g.add(m);
-    // printed on the hanging part, above head height: her name, and LO$T IN TRAN$LATION under it. Set in DM Sans (there is no
-    // wordmark file of hers in the project; when Eric has one it is drawn here in place of the typed name).
+    // printed on the hanging part, above head height: HER wordmark (tex/slayyyter-wordmark.png = Eric's file 'Slayyyter_social_share_image',
+    // cropped to the lettering, its own cyan kept; drawn 'multiply' so its white ground vanishes into the paper), and LO$T IN TRAN$LATION under it.
     { const PX = 500, y0 = R + 0.04, y1 = top - 0.04, cv = document.createElement('canvas'); cv.width = Math.round(w * PX); cv.height = Math.round((y1 - y0) * PX);
       const tex = new T.CanvasTexture(cv); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 8;
+      const mark = new Image();
       const ink = () => { const c = cv.getContext('2d'), cx = cv.width / 2, at = y => (y1 - y) * PX;
         c.fillStyle = '#fff'; c.fillRect(0, 0, cv.width, cv.height); c.textAlign = 'center'; c.textBaseline = 'middle';
-        c.fillStyle = '#a3132b'; c.font = "600 168px 'DM Sans', system-ui, sans-serif"; try { c.letterSpacing = '6px'; } catch (e) {} c.fillText('SLAYYYTER', cx + 3, at(2.13), cv.width - 120);
-        c.fillStyle = '#17130f'; c.font = "500 46px 'DM Sans', system-ui, sans-serif"; try { c.letterSpacing = '15px'; } catch (e) {} c.fillText('LO$T IN TRAN$LATION', cx + 7, at(1.93), cv.width - 160);
+        if (mark.complete && mark.naturalWidth) { const mw = 1.84 * PX, mh = mw * mark.naturalHeight / mark.naturalWidth; c.globalCompositeOperation = 'multiply'; c.drawImage(mark, cx - mw / 2, at(2.12) - mh / 2, mw, mh); c.globalCompositeOperation = 'source-over'; }
+        c.fillStyle = '#17130f'; c.font = "500 46px 'DM Sans', system-ui, sans-serif"; try { c.letterSpacing = '15px'; } catch (e) {} c.fillText('LO$T IN TRAN$LATION', cx + 7, at(1.84), cv.width - 160);
         tex.needsUpdate = true; };
-      ink(); if (document.fonts && document.fonts.load) Promise.all([document.fonts.load("600 168px 'DM Sans'"), document.fonts.load("500 46px 'DM Sans'")]).then(ink).catch(() => {});
+      ink(); mark.onload = ink; mark.src = new URL('../tex/slayyyter-wordmark.png', import.meta.url).href;
+      if (document.fonts && document.fonts.load) document.fonts.load("500 46px 'DM Sans'").then(ink).catch(() => {});
       const pm = new T.Mesh(new T.PlaneGeometry(w - 0.02, y1 - y0), fresh(propMat({ tint: [0.86, 0.93, 0.91], rough: 0.95, map: tex })));
       pm.position.set(bx, (y0 + y1) / 2, bz - 0.05 - 0.004); pm.rotation.y = Math.PI; g.add(pm); }
     // gaffer tape holding the front edge down, and a cross where you stand

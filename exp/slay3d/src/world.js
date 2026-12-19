@@ -386,14 +386,12 @@ function scene() {
   box(2.35, 0, -0.75, 2.45, 0.07, -0.48, 'fabricDark');                      // slippers
   box(2.5, 0, -0.7, 2.6, 0.07, -0.43, 'fabricDark');
 
-  // ---- leather lounge chair + ottoman, by the window
+  // ---- leather lounge chair by the window (its ottoman and the side table went 12-18: they boxed in the walkway)
   box(2.75, 0, 0.75, 3.35, 0.14, 1.35, 'steel');
   box(2.65, 0.14, 0.65, 3.45, 0.4, 1.45, 'leather');
   box(3.33, 0.4, 0.65, 3.55, 0.98, 1.45, 'leather');
   box(2.65, 0.4, 0.57, 3.4, 0.58, 0.68, 'leather');
   box(2.65, 0.4, 1.42, 3.4, 0.58, 1.53, 'leather');
-  box(2.85, 0.06, 1.66, 3.35, 0.36, 2.16, 'leather');                        // ottoman: tucked beside the chair, window side (12-18: it sat in the walkway and kept blocking)
-  box(2.95, 0, 1.76, 3.25, 0.06, 2.06, 'steel');
 
   // ---- built-in concrete bench along the right wall, with seat pads
   box(4.3, 0, 0.0, 5, 0.42, 3.1, 'polished');
@@ -429,7 +427,6 @@ function scene() {
   // ---- small things
   box(4.99, 1.12, -1.4, 5.0, 1.22, -1.32, 'white');                         // light switch
   // Hidden stand-ins so round props (drawn by the viewer) block and bounce baked light.
-  box(3.58, 0.44, 1.78, 4.02, 0.47, 2.22, 'oak', { proxy: true });           // side table top
   box(-4.25, 0, 2.62, -3.75, 0.46, 3.08, 'polished', { proxy: true, tint: [1.2, 0.5, 0.3] });   // plant pot
   box(3.72, 1.42, -3.0, 3.98, 1.72, -2.74, 'lamp', { proxy: true });
   // ---- jukebox against the right wall, facing the room. Its neon is real baked light.

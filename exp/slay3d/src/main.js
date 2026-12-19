@@ -26,9 +26,11 @@ const GPU = (() => { try { const c = document.createElement('canvas').getContext
 const INTEGRATED = /Intel|Iris|UHD|HD Graphics|Radeon\(TM\) (Vega|R\d|Graphics)|Radeon Graphics|Vega \d|SwiftShader|llvmpipe|Basic Render/i.test(GPU) && !/Arc\(TM\)|Arc [AB]\d|RTX|GTX|Radeon RX|Radeon Pro/i.test(GPU);
 const MOBILE = Q.get('q') === 'low' || (Q.get('q') !== 'high' && (WEAK || INTEGRATED || matchMedia('(pointer:coarse)').matches || /Android|iPhone|iPad/i.test(navigator.userAgent)));
 const QUAL = MOBILE ? { maxPx: INTEGRATED && !matchMedia('(pointer:coarse)').matches ? 1.15e6 : 0.85e6, shaft: 18, ao: 6, shadow: 2048, tex: 512, mirror: false, dust: 0 } : { maxPx: 3.2e6, shaft: 30, ao: 12, shadow: 4096, tex: 1024, mirror: true, dust: 1 };
-let renderScale = 1;        // lowered automatically if frames get slow
+const LAPTOP_GPU = INTEGRATED && !matchMedia('(pointer:coarse)').matches && Q.get('q') !== 'high';      // built-in graphics with a mouse: Eric's laptop settings (12-18) = 90% resolution, no figure in the alley
+const SCALE0 = LAPTOP_GPU ? 0.9 : 1;
+let renderScale = SCALE0;   // lowered automatically if frames get slow
 let lite = 0, perfAt = 0, autoPerf = true, wallOn = true;   // and if that is not enough, effects go one at a time: 1 floor reflections, 2 the wall mirror, 3 light shafts, 4 contact shadows
-window.__q = () => ({ gpu: GPU, low: MOBILE, scale: renderScale, lite });
+window.__q = () => ({ gpu: GPU, low: MOBILE, laptop: LAPTOP_GPU, scale: renderScale, lite });
 
 // ------------------------------------------------------------------ renderer
 const canvas = $('view');
@@ -1424,7 +1426,7 @@ function watchLate() {
   for (const l of lateWorld) if (l.mesh.material !== l.mat && progsDone(l.mat)) { matState.set(l.mat, 1); l.mesh.material = l.mat; shaders.late--; shaderDone(l.mat); }
   if (shaders.late === 0) { captureProbes(); saveTimes(); fullCheck(); }      // the reflections were taken with the stand-in
 }
-let splatSettled = false;
+let splatSettled = false, splatAsked = false, loadSplat = () => {};
 function fullCheck() { if (shaders.late === 0 && splatSettled) window.__full = true; }      // everything that arrives late has arrived (tests wait for this)
 
 // ------------------------------------------------------------------ frame
@@ -1457,8 +1459,8 @@ function perfPanel() {
     ['Contact shadows', () => U.aoOn.value > 0.5, v => { U.aoOn.value = v ? 1 : 0; }, () => true],
     ['Smoothing', () => !!taaOn, v => { taaOn = v ? 1 : 0; }, () => true],
     ['Lens effects', () => finalMat.uniforms.lens.value > 0.5, v => { finalMat.uniforms.lens.value = v ? 1 : 0; }, () => true],
-    ['Figure in the alley', () => !splat || splat.mesh.visible, v => { if (splat) splat.mesh.visible = v; }, () => !!splat],
-  ], RES = [0.3, 0.4, 0.5, 0.65, 0.8, 1];
+    ['Figure in the alley', () => !!splat && splat.mesh.visible, v => { if (splat) splat.mesh.visible = v; else if (v) loadSplat(); }, () => true],
+  ], RES = [0.3, 0.4, 0.5, 0.65, 0.8, 0.9, 1];
   perfEl = document.createElement('div'); perfEl.id = 'perf';
   perfEl.innerHTML = `<div class="pf-box"><div class="pf-info"></div>
     <div class="pf-h">Resolution</div><div class="pf-row" data-k="res"><button data-v="auto">Auto</button>${RES.map(r => `<button data-v="${r}">${Math.round(r * 100)}%</button>`).join('')}</div>
@@ -1482,7 +1484,7 @@ function perfPanel() {
   perfEl.addEventListener('click', e => {
     const b = e.target.closest('.pf-row button'); if (!b) return;
     if (b.parentElement.dataset.k === 'tier') { const u = new URL(location.href); u.searchParams.set('q', b.dataset.v); location.href = u.href; return; }
-    if (b.dataset.v === 'auto') { autoPerf = true; renderScale = 1; emaMs = 16; resize(); } else { autoPerf = false; renderScale = +b.dataset.v; resize(); }
+    if (b.dataset.v === 'auto') { autoPerf = true; renderScale = SCALE0; emaMs = 16; resize(); } else { autoPerf = false; renderScale = +b.dataset.v; resize(); }
     perfSync();
   });
   perfEl.addEventListener('change', e => { const l = e.target.closest('label'); if (!l) return; T[+l.dataset.i][2](e.target.checked); perfSync(); });
@@ -1498,7 +1500,7 @@ function frame() {
     if (emaMs > 21) {
       if (renderScale > 0.5) { renderScale = Math.max(0.5, renderScale * (emaMs > 40 ? 0.7 : 0.86)); resize(); }
       else if (emaMs > 24 && lite < 4) { lite++; if (lite === 1) U.reflOn.value = 0; if (lite === 2) wallOn = false; if (lite === 3) taaMat.uniforms.shafts.value = 0; if (lite === 4) U.aoOn.value = 0; emaMs = 18; perfSync(); }
-    } else if (emaMs < 12.5 && renderScale < 1) { renderScale = Math.min(1, renderScale * 1.1); resize(); }
+    } else if (emaMs < 12.5 && renderScale < SCALE0) { renderScale = Math.min(SCALE0, renderScale * 1.1); resize(); }
   }
   const w = mainRT.width, h = mainRT.height;
   watchShaders(); watchLate();
@@ -1654,8 +1656,10 @@ async function load() {
   btn.addEventListener('click', enter);
   // a Gaussian splat of a person, standing out in the alley ("Dan Barash - synthetic Gaussian splat" by Dan Barash, CC BY 4.0,
   // superspl.at/scene/30122eb9; see splat/license.txt). It rides in the glass group: drawn after the room, skipped by the depth, shadow and probe passes.
-  Splat.load({ THREE, dir: './splat/', keep: MOBILE ? 0.45 : 1, res: U.res, height: 1.8, at: [Q.get('sx') ? +Q.get('sx') : 4.3, -0.03, Q.get('sz') ? +Q.get('sz') : 4.2], yaw: Q.get('syaw') ? +Q.get('syaw') : Math.PI, gain: Q.get('sgain') ? +Q.get('sgain') : 0.85 })
-    .then(s => { splat = s; glass.add(s.mesh); window.__splat = s; }).catch(e => console.warn('splat', e)).then(() => { splatSettled = true; fullCheck(); });
+  loadSplat = () => { if (splatAsked) return; splatAsked = true;
+    Splat.load({ THREE, dir: './splat/', keep: MOBILE ? 0.45 : 1, res: U.res, height: 1.8, at: [Q.get('sx') ? +Q.get('sx') : 4.3, -0.03, Q.get('sz') ? +Q.get('sz') : 4.2], yaw: Q.get('syaw') ? +Q.get('syaw') : Math.PI, gain: Q.get('sgain') ? +Q.get('sgain') : 0.85 })
+    .then(s => { splat = s; glass.add(s.mesh); window.__splat = s; }).catch(e => console.warn('splat', e)).then(() => { splatSettled = true; fullCheck(); perfSync(); }); };
+  if (LAPTOP_GPU) { splatSettled = true; fullCheck(); } else loadSplat();       // laptops leave him out (and skip his download) unless the panel asks for him
   Jukebox.init({ onAlbums: paintCovers, onPlay: drawJukeScreen, onShare: p => Play.sendJuke(p), me: () => (Play.people() || {}).me, onOpen: () => { document.exitPointerLock?.(); keys.clear(); } });
   if (SHOT) { enter(); window.__ready = true; }
   else if (EMBED) { active = true; $('gate').classList.add('gone'); hud(); window.__ready = true; }   // inside the site: no second button, the room just appears; a click on it takes the mouse

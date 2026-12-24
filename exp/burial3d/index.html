@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#080a0c">
+<title>Burial · the room</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  html, body { margin: 0; height: 100%; background: #080a0c; color: #c4ccd1; font-family: 'DM Sans', system-ui, sans-serif; overflow: hidden; }
+  #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: pointer; }
+  #veil { position: fixed; inset: 0; background: #080a0c; transition: opacity 1.8s; pointer-events: none; display: grid; place-items: center; font-size: 14px; }
+  #veil.gone { opacity: 0; }
+  #hint { position: fixed; left: 0; right: 0; bottom: 26px; text-align: center; font-size: 14px; font-weight: 500; text-shadow: 0 1px 8px #000; pointer-events: none; transition: opacity .6s; }
+  #cap { position: fixed; left: 24px; right: 24px; bottom: 26px; text-align: center; font-size: 16px; font-weight: 500; white-space: pre; text-shadow: 0 1px 8px #000; pointer-events: none; opacity: 0; transition: opacity .3s; }
+  #dot { position: fixed; left: 50%; top: 50%; width: 5px; height: 5px; margin: -2.5px; border-radius: 50%; background: #dfe6ea; pointer-events: none; opacity: 0; transition: opacity .2s; }
+</style>
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }</script>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="veil">Loading the jungle…</div>
+<div id="hint">Click to look around · W A S D to walk · Shift to run</div>
+<div id="cap" aria-live="polite"></div>
+<div id="dot"></div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

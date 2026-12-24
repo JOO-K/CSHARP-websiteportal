@@ -114,7 +114,6 @@
     const used = new Set();
     const artPic = x => x._artistPic || SD.artistImg(x.artist);
     const arA = pick(x => !!artPic(x)), alA = pick(() => true), soA = pick(() => true);
-    const trend = [pick(() => true), pick(() => true), pick(() => true), pick(() => true)].filter(Boolean);   // the Trending box's little cover row
     const art = (src, round) => src ? `<img class="dk-pic${round ? ' dk-pic--round' : ''}" src="${esc(src)}" alt="" loading="lazy">` : '';
     // 12-09: QUICK SIGN-UP (Eric: "the quick Google and other links that sign-up things have, so you can make an account
     // quickly") — Google · Apple · Spotify as round marks, Email as a pill; no accounts yet, so each toasts "coming soon"
@@ -138,12 +137,12 @@
           </g>
         </svg>
         ${SD.loggedIn && SD.loggedIn()
-          /* 12-09 (Eric: "replace Sign up after you log in with the Trending page in that box") */
-          ? `<a class="dk-box dk-signup dk-trend" data-k="signup" href="#/trending">
-          <img class="dk-bg" src="${esc(a.image)}" alt="">
-          <b class="dk-big">Trending</b>
-          <span class="dk-sub">What everyone is spinning this week</span>
-          <span class="dk-trc">${trend.map(x => `<img src="${esc(x.image)}" alt="" loading="lazy">`).join('')}<i>${ICO.arrow}</i></span>
+          /* 12-23 (Eric: the Trending box that was here → import, without the album fade) */
+          ? `<a class="dk-box dk-signup dk-imp" data-k="signup" href="#/import">
+          <b class="dk-big">Import</b>
+          <span class="dk-sub">Bring your ratings, reviews and albums from your other apps</span>
+          <span class="dk-go2">${ICO.arrow}</span>
+          <span class="dk-apps" aria-hidden="true">${SD.importer.marks(['spotify', 'apple', 'ytm', 'deezer', 'lastfm', 'rym', 'aoty', 'musicboard'])}</span>
         </a>`
           : `<div class="dk-box dk-signup" data-k="signup">
           <img class="dk-bg" src="${esc(a.image)}" alt="">

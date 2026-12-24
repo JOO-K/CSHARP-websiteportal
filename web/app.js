@@ -9,7 +9,9 @@
      #/trending         Browse rails            #/browse/<dec> a decade's grid
      #/reviews[/tab]    reading feed            #/profile      you
      #/about · #/contact
-   Nav (Eric 12-07): Spindeck (= home, the reviews) · Discover · logo · About · Contact.
+     #/import           bring your music from other apps (importer.js)
+     #/experiences      marketing catalogue · /<id> home in that theme · /<id>/enter its playable part
+   Nav (Eric 12-22): Spindeck (= home, the reviews) · Discover · logo · Trending · Download app. (#/experiences has no link: Eric took it back out.)
    ═══════════════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
@@ -19,7 +21,10 @@
   // 12-09: a reload starts at the TOP, not where the browser last was (it restores scroll by default)
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
   window.scrollTo(0, 0);
-  addEventListener('pageshow', () => window.scrollTo(0, 0));
+  // 12-22: pageshow waits for every image, so it could throw you back up mid-scroll; once you've touched the page it leaves you alone
+  let touched = false;
+  ['wheel', 'pointerdown', 'keydown', 'touchstart'].forEach(t => addEventListener(t, () => { touched = true; }, { once: true, passive: true, capture: true }));
+  addEventListener('pageshow', () => { if (!touched) window.scrollTo(0, 0); });
 
   /* ── router ────────────────────────────────────────────────────────────── */
   function route() {
@@ -42,6 +47,8 @@
     }
     if (page === 'browse') nav = 'trending';
     if (page === 'reviews') nav = 'home';          // the home page IS the reviews feed
+    SD.visit = page === 'experiences' ? SD.visitOf(arg) : null;   // trying one out = the home page in its theme (themes.js)
+    if (SD.visit) page = 'home';
     const fn = SD.pages[page];
     document.body.dataset.page = page;
     document.querySelectorAll('.tb-nav a').forEach(a => a.classList.toggle('on', a.dataset.nav === nav));
@@ -61,8 +68,7 @@
     else if (k === 'login') openLogin();
     else if (k === 'mode') { const L = document.documentElement.dataset.mode !== 'light'; SD.setMode(L ? 'light' : 'dark'); b.querySelector('.pm-sw').classList.toggle('on', !L); b.setAttribute('aria-checked', String(!L)); }
     else if (k === 'settings') { closePm(); SD.toast('Settings are coming soon'); }
-    else if (k === 'import') { closePm(); openImport(); }
-    else if (k === 'import-soon') SD.toast('Importing from ' + b.dataset.src + ' is coming soon');
+    else if (k === 'import') { closePm(); location.hash = '#/import'; }
     else if (k === 'logout') { SD.setLoggedIn(false); SD.toast('Logged out'); }
     else if (k === 'login-as') { if (b.dataset.auth === 'Eric') seedEric(); SD.setLoggedIn(true); closeLayer(); SD.toast(b.dataset.auth === 'Eric' ? 'Logged in as Eric (developer)' : 'Logged in with ' + b.dataset.auth + ' (mock)'); }
     else if (k === 'activity') { if (SD.openDms) SD.openDms(); else openActivity(); }   // 12-09: Recent activity lives inside Messages (dms.js)
@@ -94,6 +100,7 @@
     try { localStorage.setItem('sdweb:in', v ? '1' : '0'); } catch (e) {}
     if (!v) { SD.who = undefined; SD.save('who', null); }
     hideNeed(); closePm();
+    if (SD.importer) SD.importer.paint();   // its last button is See your profile / Log in
     document.querySelectorAll('[data-acct]').forEach(t => t.classList.toggle('on', !!v));
     if (!v && /^#\/profile/.test(location.hash)) location.hash = '#/';
     const dkh = document.querySelector('.dk-host'); if (dkh && SD.homeDeck) SD.homeDeck(dkh);   // Sign up ↔ Trending in the home deck
@@ -154,7 +161,7 @@
     const n = x => x.toLocaleString('en-US');
     const covers = list => list.slice(0, 3).map(a => `<img src="${esc(a.image)}" alt="">`).join('');
     const row = (href, ico, label, count, list) => `<a class="pm-row" href="${href}"><span class="pm-ri">${ico}</span><span class="pm-rl">${label}</span><span class="pm-rc">${covers(list)}</span><b class="pm-rn">${n(count)}</b></a>`;
-    const who = SD.who || 'you';
+    const who = SD.username();   // 12-23 (Eric): your username, not "you" (profile.js)
     const light = document.documentElement.dataset.mode === 'light';
     const PI = {
       imp: '<svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>',
@@ -199,23 +206,6 @@
     if (m === 'light') document.documentElement.dataset.mode = 'light'; else delete document.documentElement.dataset.mode;
     try { localStorage.setItem('sdweb:mode', m); } catch (e) {}
   };
-  // Import music — bring a library / ratings over from another app (mock: each source toasts "coming soon")
-  function openImport() {
-    const src = (n, ico, sub) => `<button type="button" class="li-au li-au--imp" data-act="import-soon" data-src="${n}">${ico || ''}<span>${n}</span><small>${sub}</small></button>`;
-    openLayer(`
-      <div class="dlg li" role="dialog" aria-label="Import music">
-        <button type="button" class="dlg-x" data-act="close" aria-label="Close">${ICO.x}</button>
-        <h2>Import your music</h2>
-        <p>Bring your library, likes and ratings over from another app.</p>
-        <div class="li-list">
-          ${src('Spotify', AUTH_ICO.Spotify, 'Liked songs, saved albums')}
-          ${src('Apple Music', AUTH_ICO.Apple, 'Library, loved songs')}
-          ${src('Last.fm', '', 'Your scrobbles')}
-          ${src('A CSV file', '', 'Ratings from RYM, Letterboxd-style exports')}
-        </div>
-      </div>`, 'layer--center');
-  }
-
   /* "Log in as Eric" (developer): if this browser has (almost) no marks yet, fill in a demo account —
      ~36 albums off the shelf: listened, rated, ~14 written reviews, favourites, a listen-later pile. */
   function seedEric() {
@@ -256,8 +246,11 @@
   /* ── search ────────────────────────────────────────────────────────────── */
   const input = document.getElementById('search');
   const box = document.getElementById('searchResults');
-  let sTimer = 0, sToken = 0, sItems = [], sSel = -1;
-  function closeSearch() { box.hidden = true; sSel = -1; }
+  let sTimer = 0, sFit = 0, sToken = 0, sItems = [], sSel = -1;
+  // 12-23 (Eric: "disjointed as well"): the field and its results are ONE panel (.sr sits behind the field and grows
+  // down from it by --qh), like the homepage search. While Deezer is still looking it may grow but not shrink
+  const sWrap = input.closest('.tb-search');
+  function closeSearch() { clearTimeout(sTimer); sToken++; sSel = -1; sWrap.classList.remove('is-open'); sWrap.style.setProperty('--qh', '0px'); }
   function localHits(q) {
     const n = SD.norm(q);
     if (!n) return { albums: [], artists: [] };
@@ -282,8 +275,13 @@
     if (songs.length) html += `<div class="sr-h">Songs</div>` + songs.map(s => row('#/play/' + encodeURIComponent(s.rec.key) + '?song=' + s.id, s.rec.image, s.title, s.rec.album + ' · ' + s.rec.artist, 'Song')).join('');
     if (!html) html = `<div class="sr-empty">${dz ? 'Nothing found.' : 'Searching…'}</div>`;
     else if (!dz) html += `<div class="sr-more">Searching Deezer…</div>`;
-    box.innerHTML = html;
-    box.hidden = false;
+    const was = sWrap.classList.contains('is-open') ? parseFloat(sWrap.style.getPropertyValue('--qh')) || 0 : 0;
+    box.innerHTML = `<div class="sr-sc"><div class="sr-in">${html}</div></div>`;
+    const h = Math.min(box.querySelector('.sr-in').offsetHeight, innerHeight * .7, 580);
+    sWrap.style.setProperty('--qh', (dz ? h : Math.max(was, h)) + 'px');
+    sWrap.classList.add('is-open');
+    clearTimeout(sFit);
+    if (!dz && was > h) sFit = setTimeout(() => { if (sWrap.classList.contains('is-open')) sWrap.style.setProperty('--qh', h + 'px'); }, 900);   // slow connection: don't sit on an empty panel
   }
   input.addEventListener('input', () => {
     const q = input.value.trim();
@@ -409,7 +407,6 @@
           <button type="button" class="lg-ref" data-ref="song">${LOG_ICO.note}<span>Reference a song</span></button>
         </div>
         <div class="lg-panel" hidden>
-          <div class="lg-p-hd"></div>
           <div class="lg-chips"></div>
           <div class="lg-lines"></div>
         </div>
@@ -446,8 +443,7 @@
       S.text = ta.value; paintHl();
     };
     const paintPanel = () => {
-      const hd = panel.querySelector('.lg-p-hd'), chips = panel.querySelector('.lg-chips'), lines = panel.querySelector('.lg-lines');
-      hd.innerHTML = mode === 'song' ? `<b>Pick a song</b><span>it goes in highlighted</span>` : `<b>Pick a song, then a line</b><span>Lyrics from LRCLIB</span>`;
+      const chips = panel.querySelector('.lg-chips'), lines = panel.querySelector('.lg-lines');
       if (!tracks) { chips.innerHTML = '<div class="lg-msg">Finding the tracklist…</div>'; lines.innerHTML = ''; return; }
       if (!tracks.length) { chips.innerHTML = '<div class="lg-msg">No tracklist found for this one.</div>'; lines.innerHTML = ''; return; }
       chips.innerHTML = tracks.map((t, i) => `<button type="button" class="lg-chip${mode === 'lyric' && i === pick ? ' on' : ''}" data-i="${i}">${esc(t.title)}</button>`).join('');
@@ -574,8 +570,9 @@
   }
 
   /* ── share: a link to the album (or the review) ────────────────────────── */
-  SD.share = function (a, r) {
-    const url = location.href.split('#')[0] + (r ? '#/review/' + encodeURIComponent(r.id) : SD.albumHref(a));
+  SD.share = (a, r) => SD.shareLink(r ? '#/review/' + encodeURIComponent(r.id) : SD.albumHref(a));
+  SD.shareLink = function (hash) {
+    const url = location.href.split('#')[0] + hash;
     const done = () => SD.toast('Link copied');
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, () => prompt('Copy this link', url));
     else prompt('Copy this link', url);

@@ -140,9 +140,11 @@
       .then(() => jsonp(url, 8000))
       .then(d => {
         if (d && !d.error) { DZ_CACHE.set(path, d); return d; }
-        if (retry) return d;
-        dzNext = Date.now() + 1200;
-        return dz(path, true);
+        // 12-22: rate-limited (code 4) or no answer → up to 3 tries, waiting longer each time; a real "no such thing" gets one
+        const n = +retry || 0, busy = !d || (d.error && d.error.code === 4);
+        if (n >= (busy ? 3 : 1)) return d;
+        dzNext = Math.max(dzNext, Date.now() + 1200 * (n + 1));
+        return dz(path, n + 1);
       });
   };
 
@@ -170,7 +172,9 @@
     if (a.deezerId) return Promise.resolve(a.deezerId);
     if (a._idp) return a._idp;
     const want = norm(a.album), artist = norm(a.artist);
+    let failed = false;
     const pick = r => {
+      if (!r || r.error) failed = true;
       const list = ((r && r.data) || []).filter(x => x.artist && norm(x.artist.name) === artist);
       return list.find(x => norm(x.title) === want) || list.find(x => norm(x.title).indexOf(want) === 0 || want.indexOf(norm(x.title)) === 0) || null;
     };
@@ -178,9 +182,10 @@
       .then(r => pick(r) || SD.dz('search/album?limit=25&q=' + encodeURIComponent(a.artist + ' ' + a.album)).then(pick))
       .then(hit => {
         if (hit) { a.deezerId = hit.id; a.artistId = hit.artist && hit.artist.id; a.coverXl = hit.cover_xl; }
+        if (!hit && failed) a._idp = null;   // Deezer didn't answer: ask again next time instead of remembering "not there"
         return hit ? hit.id : null;
       })
-      .catch(() => null);
+      .catch(() => { a._idp = null; return null; });
     return a._idp;
   };
 
@@ -201,7 +206,7 @@
         return list.length ? list : null;
       })
       .catch(() => null)
-      .then(list => { TRACKS.set(a.key, { at: Date.now(), list }); if (list) refStore('tl', a.key, list.map(t => ({ title: t.title, rank: t.rank, pos: t.pos }))); return list; });
+      .then(list => { TRACKS.set(a.key, { at: list ? Date.now() : Date.now() - 590000, list }); if (list) refStore('tl', a.key, list.map(t => ({ title: t.title, rank: t.rank, pos: t.pos }))); return list; });
     TRACKS.set(a.key, { at: Date.now(), list: null, p });
     return p;
   };

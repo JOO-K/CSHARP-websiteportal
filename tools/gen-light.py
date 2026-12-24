@@ -126,12 +126,12 @@ LIGHT img[src*="-white"] { filter: invert(1) brightness(.2) sepia(.4); }
 LIGHT .pb { background: rgba(238,232,221,.94); color: #1a1208; box-shadow: 0 14px 40px rgba(60,40,10,.18), 0 0 0 1px rgba(26,18,8,.08); }
 /* album page: the blurred-cover glow reads too heavy on cream */
 LIGHT .ap-bg { opacity: .22; }
+LIGHT .at-bg.is-in { opacity: .26; }
+LIGHT .im-recs b { color: #fff; }
+LIGHT .im-err { color: #b3261e; }
+LIGHT .td-tile { color: #fff; }
+LIGHT .td-tile::after { background: linear-gradient(transparent 35%, rgba(0,0,0,.72)); }
 LIGHT .ap::before, LIGHT .rp::before { opacity: .35; }
-LIGHT .ap-rate { background: rgba(26,18,8,.05); border-color: rgba(26,18,8,.16); color: #1a1208; }
-LIGHT .ap-rate.is-rated { border-color: #1e90ff; }
-LIGHT .ap-rate-arc stop:nth-child(1), LIGHT .ap-rate-arc stop:nth-child(3) { stop-color: rgba(26,18,8,.45); }
-LIGHT .ap-rate-arc stop:nth-child(2) { stop-color: #1e90ff; }
-LIGHT .ap-rate-did { color: rgba(26,18,8,.65); }
 LIGHT .hist i { background: color-mix(in srgb, #1e90ff 70%, transparent); }
 /* references keep their own colours, darkened for paper */
 LIGHT .sd-lyric { color: #b0700c; background: rgba(176,112,12,.12); }
@@ -144,7 +144,6 @@ LIGHT .lg-box { background: rgba(26,18,8,.05); }
 LIGHT .lg-box .lg-text { caret-color: #1a1208; }
 LIGHT .lg-box .lg-text::selection { background: rgba(30,144,255,.25); }
 /* the CD's play overlay + the deck stay as drawn (pictures), only their frames lighten */
-LIGHT .ap-cdw .cd { box-shadow: 0 14px 30px rgba(60,40,10,.25), 0 0 0 1px rgba(26,18,8,.1); }
 /* the vinyl scrollbar's empty disc */
 LIGHT .vs-thumb { filter: invert(.85) sepia(.3); }
 /* footer */

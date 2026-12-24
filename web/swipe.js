@@ -13,16 +13,18 @@
    Change album with the wheel / trackpad, ↑ ↓ (or J K), or the arrows.
    Space plays / pauses. A finished preview plays the next SONG; the end of
    the album moves on to the next ALBUM (sd:queue-end), as in the app.
-   THE FEED PICKER is the app's For You panel (12-04): the button top left
-   (For You / Everything / "Rock +2" / an artist) opens it — search artists and
-   albums (an artist deals their discography in release order, an album starts
-   there), For You · Everything, then the genre tree: click a main to pick it
-   and open its subgenres, click subs to toggle; nothing changes until Pick.
+   THE FEED PICKER (12-23, Trending's picker): the feed's name in big text top left
+   (Popular / a vibe / a genre / a decade / an artist). Press it: the score, the CD
+   and the title blur as far as the page's own background and the choices sit on
+   them (web/picks.js). A vibe or genre only opens its subs: the feed
+   changes when All, a sub, a decade or Popular is pressed, which also closes it. The
+   magnifier = artists and albums (an artist deals their discography in release
+   order, an album starts there). Click off it, or Esc, to close.
    ═══════════════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
   const SD = window.SD, esc = SD.esc, ICO = SD.ICO;
-  const SW = SD.swipe = { list: [], i: 0, mode: 'foryou', genres: [], disco: null, sort: 'popular', revSort: 'popular', revDate: 'all', armed: false, root: null };
+  const SW = SD.swipe = { list: [], i: 0, mode: 'foryou', genres: [], pick: null, disco: null, sort: 'popular', revSort: 'popular', revDate: 'all', armed: false, root: null };
 
   /* ── the feed ──────────────────────────────────────────────────────────── */
   function shuffle(arr, seed) {
@@ -61,7 +63,8 @@
   };
   SD.feedLabel = () => SW.mode === 'disco' && SW.disco ? SW.disco.name
     : SW.mode === 'genres' && SW.genres.length ? SW.genres[0] + (SW.genres.length > 1 ? ' +' + (SW.genres.length - 1) : '')
-    : SW.mode === 'all' ? 'Everything' : 'For You';
+    : SW.mode === 'pick' && SW.pick ? SW.pick.sub || SW.pick.w
+    : SW.mode === 'all' ? 'Everything' : 'Popular';
   function deal(mode) {
     SW.mode = mode;
     if (mode === 'disco') { SW.list = SW.disco ? SW.disco.list.slice() : []; return Promise.resolve(); }
@@ -89,6 +92,18 @@
         shuffle(GEN, 'fyg' + SESSION).reduce((acc, [g, id]) => acc.then(() => stale() ? null :
           dzAlbums('chart/' + id + '/albums?limit=8').then(l => { l.forEach(a => { if (!a.genre) a.genre = g; }); scatter(shuffle(l, 'fyg' + g + SESSION).slice(0, 4), stale, g); })),
           new Promise(r => setTimeout(r, 1500)));   // let the first album's own requests (tracks, lyrics) go first
+      });
+    }
+    // A VIBE, A SUBGENRE or A DECADE (12-23): its albums from picks.js, one per artist first, dealt in a fresh order
+    if (mode === 'pick') {
+      const p = SW.pick;
+      SW.list = [];
+      return SD.picks.albums(p.tab, p.w, p.sub).then(l => {
+        if (SW.mode !== 'pick' || SW.pick !== p) return;
+        const head = SW.list.slice(0, SW.i + 1);
+        if (p.tab === 'Genre') l.forEach(a => { if (!a.genre) a.genre = p.sub || p.w; });
+        SW.list = head.concat(shuffle(l, 'pk' + p.tab + p.w + p.sub + SESSION).filter(x => head.indexOf(x) < 0));
+        paintNav();
       });
     }
     // GENRES (12-09, Eric: "when I go to genres it goes back to my selections, not Deezer's catalogue"): Deezer
@@ -121,10 +136,10 @@
   /* ── markup ────────────────────────────────────────────────────────────── */
   // 12-09 LOADER: the Spindeck mark (shop.js SD.logoSvg's geometry: belt, record, motor) as a 3px outline drawing
   // itself round the CD while an album loads; its record ring is sized to the CD (desk.css .sw-loader).
-  const LOADER = `<svg class="sw-loader" viewBox="-20 -20 1140 1005" aria-hidden="true">
-      <path pathLength="1" d="M478.336 963.436L482.065 963.441C482.065 963.441 912.289 963.507 982.013 963.507C1051.74 963.507 1126.74 888.278 1088.6 776.094C1050.46 663.91 951.832 354.175 951.832 354.175C889.26 159.306 702.337 0.749782 480.668 0.749763C215.616 0.749801 0.750065 216.256 0.74992 482.097C0.749897 747.157 214.356 962.176 478.336 963.436Z"/>
-      <circle pathLength="1" cx="480.68" cy="479.79" r="409.75"/>
-      <circle pathLength="1" cx="969.17" cy="833.22" r="88"/>
+  const LOADER = `<svg class="sw-loader" viewBox="0 0 221 221" aria-hidden="true">
+      <path pathLength="1" d="M110.5 221A110.5 110.5 0 1 1 221 110.5V198.5A22.5 22.5 0 0 1 198.5 221Z"/>
+      <circle pathLength="1" cx="110.5" cy="110.5" r="93.6"/>
+      <circle pathLength="1" cx="194.67" cy="194.67" r="15.4"/>
     </svg>`;
   function shell() {
     return `
@@ -133,8 +148,8 @@
       <div class="sw-grid">
         <aside class="sw-col sw-left"><div class="sw-pane"></div></aside>
         <div class="sw-center">
-          <button type="button" class="sw-genbtn" data-pick aria-haspopup="dialog">Genres</button>
-          <div class="sw-pick" hidden role="dialog" aria-label="Genres"></div>
+          <button type="button" class="sw-genbtn" data-pick aria-haspopup="dialog" aria-expanded="false"></button>
+          <div class="sw-pick" hidden role="dialog" aria-label="Choose what to discover"></div>
           <div class="sw-hint"><kbd>↑</kbd><kbd>↓</kbd> or scroll to swipe · <kbd>space</kbd> to play</div>
           <div class="sw-score"></div>
           <div class="sw-cdwrap">
@@ -156,7 +171,7 @@
   function scoreHtml(a) {
     const m = SD.mark(a.key), mine = m.rating > 0;
     return `
-      <div class="sw-side${mine ? ' is-mine' : ''}">${mine ? `<b>Your rating</b><span>· avg ${SD.num(a.rating)}</span>` : `<b>${SD.fmtN(a.reviewCount || 0)}</b><span>ratings</span>`}</div>
+      ${mine ? `<div class="sw-side is-mine"><b>Your rating</b><span>· avg ${SD.num(a.rating)}</span></div>` : ''}
       <div class="sw-score-row${mine ? ' is-mine' : ''}">
         <div class="sw-big">${SD.num(mine ? m.rating : a.rating)}</div>
       </div>
@@ -205,7 +220,7 @@
   }
   function revDd(kind, label, opts, val) {
     const cur = opts.find(o => o[0] === val) || opts[0];
-    return `<div class="sw-dd" data-dd="${kind}"><button type="button" class="sw-dd-btn" aria-haspopup="true" aria-expanded="false">${label}: <b>${cur[4] || cur[1]}</b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+    return `<div class="sw-dd" data-dd="${kind}"><button type="button" class="sw-dd-btn" aria-haspopup="true" aria-expanded="false"><span class="sw-dd-l">${label}:</span> <b>${cur[4] || cur[1]}</b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
       <div class="sw-dd-menu" role="menu">${opts.map(o => `<button type="button" role="menuitemradio" aria-checked="${o[0] === val}" class="${o[0] === val ? 'on' : ''}" data-ddv="${o[0]}">${o[1]}</button>`).join('')}</div></div>`;
   }
   function revListHtml(a) {
@@ -238,6 +253,7 @@
   document.addEventListener('click', e => { if (!e.target.closest('.sw-dd')) closeDds(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.querySelector('.sw-dd.open')) { closeDds(); e.stopPropagation(); } }, true);
 
+  SD.songScore = (a, t) => Math.min(5, Math.round((2.8 + (SD.hash(a.key, t.id, 'sr') % 22) / 10) * 2) / 2);   // a song's score (MOCK, seeded)
   SD.trackRows = function (a, list, opts) {
     opts = opts || {};
     if (!list) return '<li class="tl-msg">No previews for this one on Deezer</li>';
@@ -245,12 +261,11 @@
     return ordered.map(t => {
       const fav = !!SD.songFavs[a.key + '::' + t.id];
       const on = SD.player.isCurrent(t);
-      const sr = Math.round((2.8 + (SD.hash(a.key, t.id, 'sr') % 22) / 10) * 2) / 2;   // a song's score (MOCK, seeded)
       return `
         <li class="tl-row${t.preview ? '' : ' none'}${on ? ' on' : ''}${on && SD.player.playing ? ' playing' : ''}" data-n="${t.n}">
           <span class="tl-n"><i>${t.pos}</i>${t.preview ? `<span class="tl-pp">${ICO.play}${ICO.pause}</span>` : ''}</span>
           <span class="tl-t">${esc(t.title)}</span>
-          ${opts.scores ? `<span class="tl-s">${SD.num(Math.min(5, sr))}</span>` : ''}
+          ${opts.scores ? `<span class="tl-s">${SD.num(SD.songScore(a, t))}</span>` : ''}
           <button type="button" class="tl-like${fav ? ' on' : ''}" data-like="${t.n}" aria-label="Like this song">${ICO.heart}<span>${SD.fmtN(Math.max(3, Math.round((t.rank || 0) / 240)) + (fav ? 1 : 0))}</span></button>
           <button type="button" class="tl-cmt" data-cmt="${t.n}" aria-expanded="false" aria-label="Comments on ${esc(t.title)}">${ICO.chat}<span>${SD.songCmtCount(a, t) || ''}</span></button>
           <span class="tl-d">${SD.fmtT(t.dur)}</span>
@@ -281,6 +296,7 @@
       SD.player.playOne(t, SD.queueFor(a, list), source);
     });
   };
+  SD.toggleThread = toggleThread;
   function toggleThread(ol, btn, a, t) {
     const row = btn.closest('.tl-row'), next = row.nextElementSibling;
     const was = next && next.classList.contains('tl-thread');
@@ -328,7 +344,7 @@
     center.classList.toggle('is-loading', gate); root.classList.toggle('is-loading', gate);
     center.classList.toggle('show-mark', gate);
     { const ld = root.querySelector('.sw-loader'), cdw = root.querySelector('.sw-cd').offsetWidth;   // 1.5 screen px in svg units
-      if (ld && cdw) ld.style.setProperty('--lsw', (1.5 * 409.75 / (cdw * 0.5)).toFixed(2)); }   // the centre waits for the cover, then score + CD + rail + title come in together
+      if (ld && cdw) ld.style.setProperty('--lsw', (1.5 * 93.6 / (cdw * 0.5)).toFixed(2)); }   // the centre waits for the cover, then score + CD + rail + title come in together
     if (!a) {
       root.querySelector('.sw-center').classList.add('is-empty');
       root.querySelector('.sw-title').innerHTML = '<div class="sw-album">Loading the feed…</div>';
@@ -399,7 +415,7 @@
   function paintNav() {
     const root = SW.root;
     if (!root || !root.isConnected) return;
-    const gb = root.querySelector('.sw-genbtn'); if (gb) { gb.classList.toggle('is-set', SW.mode !== 'foryou'); gb.title = 'Feed: ' + SD.feedLabel(); }
+    paintBtn();
   }
   function syncPlaying() {
     const root = SW.root;
@@ -432,7 +448,7 @@
       const t = e.target;
       if (t.closest('[data-ad]')) { e.preventDefault(); SD.toast('Ad placement mockup'); return; }
       if (t.closest('[data-pick]')) { togglePick(); return; }
-      if (t.closest('.sw-pick')) return;
+      if (t.closest('.sw-pick')) { if (!t.closest('button, input, label, .pk-res')) closePick(); return; }   // the blur itself
       if (t.closest('.sw-cd')) { toggleCd(); return; }
       const g = t.closest('[data-go]'); if (g) { go(+g.dataset.go); return; }
       const so = t.closest('[data-sort]');
@@ -515,76 +531,96 @@
     if (kind === 'review') SD.openWrite(a);
   }
 
-  /* ── the feed picker (the app's For You panel) ─────────────────────────── */
-  const PK = { picks: new Set(), open: new Set(), tok: 0 };
+  /* ── the feed picker (Trending's, over the blurred CD) ──────────────────── */
+  const PK = { tab: 'Popular', w: '', find: false, tok: 0 };
   const pickEl = () => SW.root && SW.root.querySelector('.sw-pick');
-  const pickOpen = () => { const p = pickEl(); return !!(p && !p.hidden); };
-  function togglePick() { pickOpen() ? closePick() : openPick(); }
+  const pickOpen = () => { const p = pickEl(); return !!(p && p.classList.contains('open')); };
+  // what's dealt now, in the picker's terms
+  const picked = () => SW.mode === 'pick' ? SW.pick : SW.mode === 'genres' && SW.genres.length === 1 ? { tab: 'Genre', w: SW.genres[0], sub: '' } : { tab: SW.mode === 'foryou' ? 'Popular' : '', w: '', sub: '' };
+  function paintBtn() {
+    const b = SW.root.querySelector('.sw-genbtn'), p = picked(), open = pickOpen();
+    b.classList.toggle('open', open); b.setAttribute('aria-expanded', open);
+    b.setAttribute('aria-label', open ? 'Close' : 'Discover: ' + SD.feedLabel() + '. Change');
+    b.innerHTML = open ? (ICO.x || '×') : `<b>${esc(SD.feedLabel())}</b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5l6 6 6-6"/></svg>${p.sub ? `<i>${esc(p.w)}</i>` : ''}`;
+  }
+  const togglePick = () => pickOpen() ? closePick() : openPick();
+  // the picker covers the column from its top down to the artist's name; the player stays clear under it
+  function fitPick() {
+    const p = pickEl(), t = SW.root && SW.root.querySelector('.sw-title');
+    if (p && t) p.style.height = Math.max(320, t.getBoundingClientRect().bottom - SW.root.querySelector('.sw-center').getBoundingClientRect().top + 8) + 'px';
+  }
+  const under = on => ['.sw-score', '.sw-cdwrap', '.sw-title'].forEach(s => { SW.root.querySelector(s).inert = on; });
   function openPick() {
     const p = pickEl(); if (!p) return;
-    PK.picks = new Set(SW.mode === 'genres' ? SW.genres : []); PK.open = new Set();
+    PK.tab = picked().tab || 'Popular'; PK.w = picked().w; PK.find = false;
     p.innerHTML = `
-      <div class="pk-hd"><b>Genres</b><button type="button" class="pk-x" data-pk="close" aria-label="Close">${ICO.x || '×'}</button></div>
-      <label class="pk-search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input type="search" placeholder="Search artists and albums" autocomplete="off" spellcheck="false"></label>
-      <div class="pk-res" hidden></div>
-      <div class="pk-list"></div>
-      <button type="button" class="pk-go" data-pk="go" hidden>Pick genres</button>`;
-    paintGenres();
-    p.hidden = false;
-    const gb = SW.root.querySelector('.sw-genbtn'); if (gb) gb.classList.add('open');
-    requestAnimationFrame(() => { p.classList.add('open'); p.querySelector('input').focus(); });
+      <div class="pk-in">
+        <div class="tf-tabs">${SD.picks.tabs.map(t => `<button type="button" class="tf-tab" data-tab="${t}">${t}</button>`).join('')}<button type="button" class="tf-tab pk-find" data-find aria-label="Search artists and albums"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></button></div>
+        <label class="pk-search" hidden><input type="search" placeholder="An artist or an album" autocomplete="off" spellcheck="false"></label>
+        <div class="pk-res" hidden></div>
+        <div class="pk-list"><div class="tf-fold" data-f="words"><div><div class="tf-words"></div></div></div><div class="tf-fold" data-f="subs"><div><div class="tf-subs"></div></div></div></div>
+      </div>`;
+    p.hidden = false; fitPick(); dealPick();
+    void p.offsetWidth;
+    p.classList.add('open'); SW.root.classList.add('is-picking'); under(true); paintBtn();
     const inp = p.querySelector('input');
     inp.addEventListener('input', () => { clearTimeout(PK.t); PK.t = setTimeout(() => search(inp.value), 260); });
-    p.addEventListener('click', pickClick);
-    setTimeout(() => document.addEventListener('pointerdown', outside), 0);
+    p.onclick = pickClick;
+    addEventListener('resize', fitPick);
+    document.addEventListener('pointerdown', outside);
   }
   function closePick() {
-    const p = pickEl(); if (!p || p.hidden) return;
-    p.classList.remove('open'); p.hidden = true;
-    p.removeEventListener('click', pickClick);
-    document.removeEventListener('pointerdown', outside);
-    const b = SW.root && SW.root.querySelector('.sw-genbtn'); if (b) b.classList.remove('open');
+    const p = pickEl();
+    document.removeEventListener('pointerdown', outside); removeEventListener('resize', fitPick);
+    if (!p || !pickOpen()) return;
+    p.classList.remove('open'); SW.root.classList.remove('is-picking'); under(false); paintBtn();
+    if (document.activeElement) document.activeElement.blur();   // so space is play / pause again
+    setTimeout(() => { if (!p.classList.contains('open')) p.hidden = true; }, 400);
   }
   function outside(e) { if (!e.target.closest('.sw-pick, [data-pick]')) closePick(); }
-  function paintGenres() {
-    const box = pickEl().querySelector('.pk-list'), T = SD.GENRE_TREE;
-    const bub = (g, cls, kind) => `<button type="button" class="pk-b${cls}" data-${kind}="${esc(g)}">${esc(g)}</button>`;
-    const none = !PK.picks.size;
-    box.innerHTML = `<button type="button" class="pk-b pk-b--fy${none && SW.mode === 'foryou' ? ' on' : ''}" data-pk="foryou">For You</button>`
-      + `<button type="button" class="pk-b pk-b--fy${none && SW.mode === 'all' ? ' on' : ''}" data-pk="all">Everything</button><span class="pk-break"></span>`
-      + Object.keys(T).map(m => {
-        const on = PK.picks.has(m), open = PK.open.has(m);
-        const lit = !on && T[m].some(g => PK.picks.has(g));
-        const subs = T[m].filter(x => x.toLowerCase() !== m.toLowerCase());
-        return bub(m, (on ? ' on' : lit ? ' lit' : '') + (open ? ' open' : ''), 'main') +
-          (open ? `<div class="pk-subs">${subs.map(x => bub(x, PK.picks.has(x) ? ' on' : '', 'sub')).join('')}</div>` : '');
-      }).join('');
-    const n = PK.picks.size, go = pickEl().querySelector('.pk-go');
-    go.hidden = !n; go.textContent = n > 1 ? `Pick ${n} genres` : 'Pick genres';
+  const pkBtns = (l, k) => l.map(w => `<button type="button" data-${k}="${esc(w)}">${esc(w)}</button>`).join('');
+  function dealPick() {
+    const p = pickEl(), at = picked(), words = PK.find ? [] : SD.picks.words(PK.tab), subs = PK.w && !PK.find ? SD.picks.subs(PK.tab, PK.w) : [], dealt = at.tab === PK.tab && at.w === PK.w;
+    const put = (f, sel, l, html) => { if (l.length) p.querySelector(sel).innerHTML = html(); p.querySelector(`[data-f="${f}"]`).classList.toggle('is-open', !!l.length); };
+    put('words', '.tf-words', words, () => pkBtns(words, 'w'));
+    put('subs', '.tf-subs', subs, () => '<button type="button" data-s="">All</button>' + pkBtns(subs, 's'));
+    const press = (b, on) => { b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); };
+    p.querySelectorAll('[data-tab]').forEach(b => press(b, !PK.find && b.dataset.tab === PK.tab));
+    press(p.querySelector('[data-find]'), PK.find);
+    p.querySelectorAll('[data-w]').forEach(b => press(b, b.dataset.w === PK.w));
+    p.querySelectorAll('[data-s]').forEach(b => press(b, dealt && b.dataset.s === at.sub));
+    p.querySelector('.pk-search').hidden = !PK.find;
+    if (!PK.find) p.querySelector('.pk-res').hidden = true;
   }
   function pickClick(e) {
-    const t = e.target, k = t.closest('[data-pk]');
-    if (k) {
-      const v = k.dataset.pk;
-      if (v === 'close') closePick();
-      else if (v === 'foryou' || v === 'all') { SW.genres = []; setFeed(v); }
-      else if (v === 'go') { SW.genres = [...PK.picks]; setFeed('genres'); }
-      return;
-    }
-    const m = t.closest('[data-main]');
-    if (m) { const g = m.dataset.main; if (PK.open.has(g)) { PK.open.delete(g); PK.picks.delete(g); } else { PK.open.add(g); PK.picks.add(g); } paintGenres(); return; }
-    const sb = t.closest('[data-sub]');
-    if (sb) { const g = sb.dataset.sub; PK.picks.has(g) ? PK.picks.delete(g) : PK.picks.add(g); paintGenres(); return; }
-    const row = t.closest('.pk-row');
-    if (row) pickResult(row);
-    if (t.closest('[data-pk-back]')) search(pickEl().querySelector('input').value);
+    const t = e.target, tab = t.closest('[data-tab]'), w = t.closest('[data-w]'), s = t.closest('[data-s]'), row = t.closest('.pk-row'), at = picked();
+    if (t.closest('[data-find]')) { PK.find = !PK.find; dealPick(); if (PK.find) { const i = pickEl().querySelector('input'); i.value = ''; i.focus(); } return; }
+    if (tab) {
+      PK.tab = tab.dataset.tab; PK.w = at.tab === PK.tab ? at.w : ''; PK.find = false;
+      if (PK.tab === 'Popular') { closePick(); if (SW.mode !== 'foryou') setFeed('foryou'); } else dealPick();
+    } else if (w) {
+      PK.w = w.dataset.w;
+      if (SD.picks.subs(PK.tab, PK.w).length) dealPick();   // nothing plays yet: All or a sub does that
+      else { closePick(); if (at.tab !== PK.tab || at.w !== PK.w) choose(PK.tab, PK.w, ''); }
+    } else if (s) { closePick(); if (at.tab !== PK.tab || at.w !== PK.w || at.sub !== s.dataset.s) choose(PK.tab, PK.w, s.dataset.s); }
+    else if (row) pickResult(row);
   }
+  function choose(tab, w, sub) {
+    if (tab === 'Genre' && !sub) { SW.genres = [w]; setFeed('genres'); }   // a whole genre = its Deezer charts
+    else { SW.pick = { tab, w, sub }; setFeed('pick'); }
+  }
+  let feedTurn = 0;
   function setFeed(mode) {
-    closePick();
+    const my = ++feedTurn;
     SW.i = 0;
     const p = deal(mode);
-    show(1);
-    if (!SW.list.length) p.then(() => { SW.i = 0; show(1); });
+    show(1); paintNav();
+    if (!SW.list.length) p.then(() => {
+      if (my !== feedTurn) return;
+      SW.i = 0;
+      if (!SW.list.length && mode === 'pick') { SD.toast('Couldn’t load that one. Back to Popular'); setFeed('foryou'); return; }
+      show(1);
+    });
   }
   // Search: the shelf at once, Deezer's artists + albums after a beat.
   let SRES = [];
@@ -592,9 +628,8 @@
     const box = pickEl() && pickEl().querySelector('.pk-res');
     if (!box) return;
     q = q.trim();
-    box.hidden = !q; pickEl().querySelector('.pk-list').hidden = !!q;
-    if (!q) { pickEl().querySelector('.pk-go').hidden = !PK.picks.size; return; }
-    pickEl().querySelector('.pk-go').hidden = true;
+    box.hidden = !q;
+    if (!q) return;
     const tok = ++PK.tok, n = SD.norm(q);
     const shelf = SD.archive.filter(a => SD.norm(a.album).indexOf(n) >= 0 || SD.norm(a.artist).indexOf(n) >= 0).slice(0, 6);
     const paint = (artists, albums) => {
@@ -643,13 +678,14 @@
     }
     if (!list.length) { row.classList.remove('is-wait'); SD.toast(`Couldn't find ${name} albums`); return; }
     SW.disco = { name, list };
+    closePick();
     setFeed('disco');
   }
 
   // Keyboard, only while Home is up and nobody is typing.
   document.addEventListener('keydown', e => {
     if (!SW.root || !SW.root.isConnected || document.getElementById('layer').hidden === false) return;
-    if (e.key === 'Escape' && pickOpen()) { closePick(); return; }
+    if (pickOpen()) { if (e.key === 'Escape') closePick(); return; }
     if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) return;
     if (e.key === 'ArrowDown' || e.key === 'j') { e.preventDefault(); go(1); }
     else if (e.key === 'ArrowUp' || e.key === 'k') { e.preventDefault(); go(-1); }
@@ -670,7 +706,7 @@
     view.innerHTML = shell();
     SW.root = view.querySelector('.sw');
     SW.root.querySelector('.sw-dock').appendChild(document.getElementById('player'));   // the one player, docked under the title
-    bind(SW.root);
+    bind(SW.root); paintBtn();
     // #/play/<key> — open the feed with that album first (the app's sdDoomOpenWith)
     const lead = arg && SD.album(arg);
     if (lead) {

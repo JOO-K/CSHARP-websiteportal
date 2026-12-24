@@ -300,6 +300,7 @@
           <span class="bu-mock">MOCKUP · FICTIONAL RELEASE</span>
         </section>
         <section class="mk-zone mk-zone--r bu-r" aria-label="Listen">
+          <button type="button" class="bu-enter" id="buEnter">Enter experience</button>
           <button type="button" class="bu-listen" aria-label="Listen"><span>LISTEN</span><i>…</i></button>
           <span class="bu-hint">rain + crackle, under his real preview</span>
         </section>`;
@@ -1460,7 +1461,7 @@ void main(){
       // no drops / no fog in OUR pass any more: a black water map and an all-clear mask
       wm = document.createElement('canvas'); wm.width = 4; wm.height = 4; wg = wm.getContext('2d'); wg.fillStyle = '#000'; wg.fillRect(0, 0, 4, 4); drops = [];
       mk = document.createElement('canvas'); mk.width = 4; mk.height = 4; mg = mk.getContext('2d'); mg.fillStyle = '#fff'; mg.fillRect(0, 0, 4, 4);
-      if (fx) { const g2 = host.querySelector('.bu-glass'); if (g2) { g2.width = innerWidth; g2.height = innerHeight; fx.resize(innerWidth, innerHeight); } }
+      if (fx && fx._up) { const g2 = host.querySelector('.bu-glass'); if (g2) { g2.width = innerWidth; g2.height = innerHeight; fx.resize(innerWidth, innerHeight); } }
     }
     function wipe(e) {
       if (!mg || !on) return;
@@ -1469,7 +1470,7 @@ void main(){
       g.addColorStop(0, 'rgba(255,255,255,.85)'); g.addColorStop(1, 'rgba(255,255,255,0)'); mg.fillStyle = g; mg.beginPath(); mg.arc(x, y, r, 0, Math.PI * 2); mg.fill();
     }
     function loop(now) {
-      raf = 0; if (!on) return;
+      raf = 0; if (!on || exp) return;   // the page's own rain rests while you are in the room
       const dt = Math.min(0.05, (now - (last || now)) / 1000); last = now;
       S += dt * (6 + Math.abs(sv) * 260);                               // a slow drift; the scroll smears it (V)
       V += (Math.abs(sv) - V) * 0.08;
@@ -1499,8 +1500,27 @@ void main(){
       gl.uniform2f(U.R, cv.width, cv.height); gl.uniform1f(U.T, T); gl.uniform1f(U.S, S); gl.uniform1f(U.D, Math.min(1, dawn)); gl.uniform1f(U.V, Math.min(1, V));
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       // hand the view to raindrop-fx as its background ~20×/s (each hand-off re-blurs it, so not every frame)
-      if (fx && !pushing && ++frameN % 3 === 0) { pushing = true; fx.setBackground(cv).then(() => { pushing = false; }, () => { pushing = false; }); }
+      if (fx && fx._up && !pushing && ++frameN % 3 === 0) { pushing = true; fx.setBackground(cv).then(() => { pushing = false; }, () => { pushing = false; }); }
       raf = requestAnimationFrame(loop);
+    }
+    // ENTER EXPERIENCE: the room in the jungle (exp/burial3d), full page in a frame, the nav floating over it
+    let exp = false;
+    function enter() {
+      if (exp || !document.querySelector('#view .dk-host')) return;
+      if (playing) listen();                                                  // the theme's own Listen stops: the room has its own sound
+      exp = true; scrollTo(0, 0); document.documentElement.classList.add('bu-exp');
+      if (fx) { const f = fx; f._load.then(() => { if (exp && fx === f) f.stop(); }); }
+      const box = document.createElement('div'); box.id = 'buExp'; box.className = 'bu-exp-box';
+      box.innerHTML = '<iframe title="Burial: the room" src="exp/burial3d/index.html" allow="autoplay; fullscreen"></iframe><button type="button" class="bu-leave">Leave experience</button>';
+      box.lastChild.addEventListener('click', leave); box.firstChild.addEventListener('load', () => { try { box.firstChild.contentWindow.focus(); } catch (e) {} });
+      document.body.appendChild(box); requestAnimationFrame(() => box.classList.add('in'));
+    }
+    function leave() {
+      if (!exp) return; exp = false; document.documentElement.classList.remove('bu-exp');
+      const box = document.getElementById('buExp'); if (box) box.remove();
+      if (!on) return;
+      if (fx) { const f = fx; f._load = f._load.then(() => { if (on && !exp && fx === f) return f.start(); }).catch(() => {}); }
+      if (gl && !raf) { last = 0; raf = requestAnimationFrame(loop); }
     }
     // LISTEN: the real preview + generated rain and crackle underneath
     function noise(ctx, secs, fill) { const b = ctx.createBuffer(1, ctx.sampleRate * secs, ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = fill(i); return b; }
@@ -1524,6 +1544,7 @@ void main(){
     return {
       start() {
         on = true; S = 0; dawn = 0; t0 = performance.now(); last = 0;
+        const en = host.querySelector('.bu-enter'); if (en) en.addEventListener('click', enter); addEventListener('hashchange', leave);
         if (reduceMotion() || !build()) return;
         const glass = host.querySelector('.bu-glass');
         const go = () => {
@@ -1537,7 +1558,8 @@ void main(){
               spawnSize: [26, 70], spawnInterval: [0.08, 0.22], spawnLimit: 900, dropletsPerSeconds: 380, dropletSize: [10, 26],
               gravity: 2400, slipRate: 0.5, evaporate: 14,
             });
-            fx.start();
+            // 12-22: it loads its pictures first; resizing or destroying it before that throws
+            const f = fx; f._load = Promise.resolve(f.start()).then(() => { f._up = true; if (on && fx === f && (glass.width !== innerWidth || glass.height !== innerHeight)) size(); }, () => {});
           } catch (er) { console.warn('raindrop-fx', er); fx = null; }
         };
         if (window.RaindropFX) go();
@@ -1550,7 +1572,7 @@ void main(){
           return SD.dz('artist/' + a.id + '/top?limit=10').then(tp => { const tr = ((tp && tp.data) || []).find(x => x.preview); if (tr) { track = { title: tr.title_short || tr.title, preview: tr.preview }; const l = host.querySelector('.bu-listen i'); if (l) l.textContent = tr.title_short || tr.title; } });
         });
       },
-      stop() { on = false; cancelAnimationFrame(raf); raf = 0; if (playing) listen(); audio = null; if (fx) { try { fx.destroy(); } catch (e) {} fx = null; } cv = gl = mk = mg = null; },
+      stop() { on = false; leave(); removeEventListener('hashchange', leave); cancelAnimationFrame(raf); raf = 0; if (playing) listen(); audio = null; if (fx) { const f = fx; fx = null; f._load.then(() => { try { f.destroy(); } catch (e) {} }); } cv = gl = mk = mg = null; },
       scroll(p, v) { sp = p; sv = v; },
       move: wipe,
       tap(e) { if (!on || !gl) return; const side = (innerWidth - mkcol()) / 2; if (e.clientX < side || e.clientX > innerWidth - side) ripple(e.clientX, e.clientY, 1.3); },
@@ -2128,6 +2150,7 @@ void main(){
       const im = cdImg(); if (im && cdWas !== null) im.src = cdWas; cdWas = null;
       const box = document.getElementById('syExp'); if (box) box.remove();   // removing the frame stops the room and its music
       if (on) build();
+      if (on && SD.visit && SD.visit.enter && SD.visit.id === 'slay') location.hash = '#/experiences';   // came in from the catalogue
     }
     function post(e) {
       e.preventDefault();
@@ -2168,7 +2191,8 @@ void main(){
       document.body.appendChild(box); requestAnimationFrame(() => box.classList.add('in'));
       const f = box.firstChild; f.addEventListener('load', () => { try { f.contentWindow.focus(); } catch (e) {} });
     }
-    function leave() { if (!exp) return; exp = false; document.documentElement.classList.remove('rr-exp'); const box = document.getElementById('rrExp'); if (box) box.remove(); }
+    function leave() { if (!exp) return; exp = false; document.documentElement.classList.remove('rr-exp'); const box = document.getElementById('rrExp'); if (box) box.remove();
+      if (on && SD.visit && SD.visit.enter && SD.visit.id === 'rari') location.hash = '#/experiences'; }
     const onMsg = e => { if (e.origin === location.origin && e.data && e.data.type === 'rari-exit') leave(); };
     return {
       start() {
@@ -2268,13 +2292,24 @@ void main(){
   // keep the side art above the footer: lift #mkt by how much of the footer is on screen
   function lift() { const ft = document.querySelector('.ft'); const v = ft ? Math.max(0, innerHeight - ft.getBoundingClientRect().top) : 0; host.style.setProperty('--ftlift', v.toFixed(1) + 'px'); }
   addEventListener('scroll', lift, { passive: true }); addEventListener('resize', lift); addEventListener('hashchange', () => setTimeout(lift, 50));
-  function sync() { apply(isHome() ? saved : ''); document.querySelectorAll('.mkb-opt').forEach(o => o.classList.toggle('on', o.dataset.theme === saved)); }
+  // SD.visit (12-22): trying one out from #/experiences — shown for that visit only, `saved` stays as it was
+  let entered = null, told = null;
+  function goIn(v, n) {   // the theme's own Enter button, once the theme has mounted
+    if (SD.visit !== v || entered === v) return;
+    const b = document.getElementById(v.id === 'slay' ? 'syEnter' : 'rrEnter');
+    if (b && document.querySelector('#view .dk-host')) b.click();
+    if (document.getElementById('syExp') || document.getElementById('rrExp')) { entered = v; return; }
+    if (n < 40) setTimeout(() => goIn(v, n + 1), 80);
+  }
+  function sync() { const v = SD.visit; apply(isHome() ? (v ? v.id : saved) : ''); if (v && v.enter) requestAnimationFrame(() => goIn(v, 0));
+    if (v && !v.enter && told !== v && innerWidth <= 1660) { told = v; SD.toast('Make the window wider to see the full takeover'); }   // the side art needs the room (desk.css)
+    document.querySelectorAll('.mkb-opt').forEach(o => o.classList.toggle('on', o.dataset.theme === saved)); }
   addEventListener('hashchange', () => setTimeout(sync, 0));   // after the router has set body[data-page]
   menu.addEventListener('click', e => {
     const o = e.target.closest('.mkb-opt'); if (!o) return;
     saved = o.dataset.theme; try { localStorage.setItem('sdweb:theme', saved); } catch (er) {}
     open(false);
-    if (!isHome() && saved) location.hash = '#/'; else sync();
+    if (SD.visit || (!isHome() && saved)) location.hash = '#/'; else sync();
   });
   document.addEventListener('click', e => { if (!wrap.contains(e.target)) open(false); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') open(false); });

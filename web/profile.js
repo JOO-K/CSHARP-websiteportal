@@ -2,14 +2,10 @@
    Spindeck desktop — THE PROFILE (12-15, ported from csharpdeveloper's
    profile round of 12-15: screens.js profileHtml / profileEditHtml, app.js
    PROF_THEMES / profThemeCss / pfedit*, fests.js).
-   #/profile          your profile: side column = picture, name, @handle, bio,
-                      location, festival tags, Edit profile, stats, the quick
-                      row (Reviews · Favorites · Listen later · Listened);
-                      main column = Favourite albums (5 discs), Favourite songs
-                      (top 5) + Favourite artists (5 bubbles), Pinned reviews.
-                      Empty slots are dashed copies of their shape with a + and
-                      open the picker right here (the app: "add them from the
-                      profile page if it's your profile").
+   #/profile          your profile, the phone's page opened up (12-22): head, stat bar,
+                      the album arc, songs beside artists, pinned reviews. Empty
+                      slots are dashed copies of their shape with a + and open
+                      the picker right here.
    #/profile/edit     Edit profile: fields, THEME (Midnight · Forest · Orange ·
                       Light blue · Creme — text colour follows the theme, never
                       set by hand), Festivals, the same favourites to swap; a
@@ -118,7 +114,9 @@
   const saveP = () => SD.save('profile', P);
   const clone = o => JSON.parse(JSON.stringify(o));
   const nameOf = S => S.name || SD.who || 'You';
-  const handleOf = S => S.handle || String(S.name || SD.who || 'you').toLowerCase().replace(/[^a-z0-9_.]/g, '');
+  // no username, name or login name yet (the mock logins don't give one) → 'eric', the demo profile's owner
+  const handleOf = S => S.handle || String(S.name || SD.who || '').toLowerCase().replace(/[^a-z0-9_.]/g, '') || 'eric';
+  SD.username = () => handleOf(P);   // the avatar menu's name (app.js)
 
   // what the person has done (marks), for stats, the quick row and the pickers
   function tallies() {
@@ -194,137 +192,188 @@
     });
   }
 
-  /* ── #/profile ───────────────────────────────────────────────────────────── */
+  /* ── #/profile (12-22: THE PHONE PROFILE OPENED UP — Eric: "desktop versions that look similar to our mobile
+     counterpart"; replaces the Discover-style three panes of 12-15). csharpdeveloper's order top to bottom:
+     head (picture · name · @ · bio · location · tags · Edit profile + Import music) → stats + quick row, one
+     hairline bar here → FAVOURITE ALBUMS, the arc, edge to edge → FAVOURITE SONGS beside FAVOURITE ARTISTS →
+     PINNED REVIEWS, three across. Every free slot shows its +. The page scrolls. ── */
   let VIEW = null, MODE = '', D = null, BASE = '';
+  const PTS_WRITE = 20, PTS_LIKE = 5;   // the app's review score (screens.js PROF_PTS_*): points per review posted, per like on one
+  const IMP = '<svg viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>';
+  const PIN = '<svg viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>';
+  const five = [0, 1, 2, 3, 4];
   function profileView(view) {
-    const T = tallies(), S = P;
+    const T = tallies(), S = P, mine = myReviews();
     const tags = S.tags.map(fest).filter(Boolean);
-    const pin = '<svg viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>';
     const followers = 180 + SD.hash(handleOf(S), 'followers') % 2400;
-    /* 12-15 round 4 (Eric: "favourite albums under the songs, the mobile CD system — the centre one big, the
-       side CDs fading out; here 3 and one fading on each side, so about five; artists under that as vertical
-       boxes about the size of the home deck's Artists / Albums / Songs boxes"). LEFT pane = songs · album
-       carousel · artist boxes; CENTRE = the picture alone (bigger) + the info; RIGHT = reviews. */
-    const rank = r => (S.pins.indexOf(r.album.key) >= 0 ? 2 : 0) + (r.text ? 1 : 0);   // pinned first, then written, then rated only
-    const revs = myReviews().sort((x, y) => rank(y) - rank(x));
-    const cds = [0, 1, 2, 3, 4].map(i => {
+    const score = mine.length * PTS_WRITE + mine.reduce((t, r) => t + (r.likes || 0), 0) * PTS_LIKE;
+    const stat = (n, l) => `<div class="pf6-st"><b>${n}</b><span>${l}</span></div>`;
+    const quick = (href, ico, n, l) => `<a class="pf6-st pf6-st--go" href="${href}"><b>${ico}${n}</b><span>${l}</span></a>`;
+
+    const cds = five.map(i => {
       const a = S.favs[i] && adopt(S.favs[i]);
-      if (!a) return `<button type="button" class="pf5-cd pf5-cd--empty" data-ci="${i}" data-pf="album" data-i="${i}" title="Add a favourite album">${plus}</button>`;
-      return `<a class="pf5-cd" data-ci="${i}" href="${SD.albumHref(a)}" data-t="${esc(a.album)}" data-a="${esc(a.artist)}${a.year ? ' · ' + a.year : ''}"><span class="pf5-cd-face" style="background-image:url('${esc(a.image)}')"></span><i></i></a>`;
+      return a
+        ? `<div class="pf6-cd" data-t="${esc(a.album)}" data-y="${a.year || ''}" data-a="${esc(a.artist)}" data-key="${esc(a.key)}">
+            <a class="pf6-cd-go" href="${SD.albumHref(a)}" draggable="false" tabindex="-1" aria-label="${esc(a.album)} by ${esc(a.artist)}"><span class="pf6-cd-art" style="background-image:url('${esc(a.coverXl || a.image)}')"></span></a>
+            <i class="pf6-cd-hole"></i>
+            <button type="button" class="pf6-cd-play" data-prevalbum="${esc(a.key)}" tabindex="-1" aria-label="Preview ${esc(a.album)}">${ICO.play}</button>
+          </div>`
+        : `<div class="pf6-cd pf6-cd--empty"><button type="button" class="pf6-cd-go" data-pf="album" data-i="${i}" tabindex="-1" aria-label="Add a favourite album">${plus}</button></div>`;
     }).join('');
-    const artBoxes = [0, 1, 2, 3, 4].map(i => {
+
+    const songs = five.map(i => {
+      const x = S.songs[i];
+      if (!x) return `
+        <li class="tl-row pf6-add" data-pf="song" data-i="${S.songs.length}"><span class="tl-n"><i>${i + 1}</i></span><span class="pf6-song-art">${plus}</span><span class="tl-t">Add a song</span></li>`;
+      const a = x.rec && adopt(x.rec), fav = Object.keys(SD.songFavs).some(k => { const f = SD.songFavs[k]; return f && f.title === x.title && f.album === x.album; });
+      const cm = a ? SD.songCmtBase(a, x) : 0, img = x.image || (a && a.image) || '';
+      return `
+        <li class="tl-row is-wait" data-si="${i}">
+          <span class="tl-n"><i>${i + 1}</i><span class="tl-pp">${ICO.play}${ICO.pause}</span></span>
+          <span class="pf6-song-art"${img ? ` style="background-image:url('${esc(img)}')"` : ''}></span>
+          <span class="tl-t">${esc(x.title)}<small>${esc(x.artist)}${x.album ? ' · ' + esc(x.album) : ''}</small></span>
+          <span class="tl-like${fav ? ' on' : ''}">${ICO.heart}<span>${SD.fmtN(likesOf(x) + (fav ? 1 : 0))}</span></span>
+          <span class="tl-cmt">${ICO.chat}<span>${cm || ''}</span></span>
+          <span class="tl-d"></span>
+        </li>`;
+    }).join('');
+
+    const arts = five.map(i => {
       const r = S.artists[i];
-      if (!r) return `<button type="button" class="pf5-art pf5-art--empty" data-pf="artist" data-i="${S.artists.length}">${plus}<b>Add artist</b></button>`;
+      if (!r) return `<button type="button" class="pf2-bub pf2-bub--empty" data-pf="artist" data-i="${S.artists.length}"><span class="pf2-bub-img">${plus}</span><span class="pf2-bub-n">Add</span></button>`;
       const img = r.image || SD.artistImg(r.name);
-      return `<a class="pf5-art" href="${SD.artistHref(r.name)}"><span class="pf5-art-img pf2-bub-img"${img ? ` style="background-image:url('${esc(img)}')"` : ` data-need="${esc(r.name)}"`}>${img ? '' : esc(r.name.charAt(0).toUpperCase())}</span><b>${esc(r.name)}</b></a>`;
+      return `<a class="pf2-bub" href="${SD.artistHref(r.name)}"><span class="pf2-bub-img"${img ? ` style="background-image:url('${esc(img)}')"` : ` data-need="${esc(r.name)}"`}>${img ? '' : esc(r.name.charAt(0).toUpperCase())}</span><span class="pf2-bub-n">${esc(r.name)}</span></a>`;
     }).join('');
-    const songRows = S.songs.slice(0, FAV_MAX).map((x, i) => `
-      <li class="tl-row is-wait" data-si="${i}">
-        <span class="tl-n"><i>${i + 1}</i><span class="tl-pp">${ICO.play}${ICO.pause}</span></span>
-        <span class="pf4-song-art"${x.image || (x.rec && x.rec.image) ? ` style="background-image:url('${esc(x.image || x.rec.image)}')"` : ''}></span>
-        <span class="tl-t">${esc(x.title)}<small>${esc(x.artist)}${x.album ? ' · ' + esc(x.album) : ''}</small></span>
-        <span class="tl-like on">${ICO.heart}<span>${SD.fmtN(likesOf(x))}</span></span>
-        <span class="tl-d"></span>
-      </li>`).join('') + [0, 1, 2, 3, 4].slice(Math.min(FAV_MAX, S.songs.length)).map(i => `
-      <li class="tl-row pf4-addsong" data-pf="song" data-i="${S.songs.length}">
-        <span class="tl-n"><i>${i + 1}</i></span><span class="pf4-addsong-b">${plus}</span>
-        <span class="tl-t">Add a song<small>Artist · Album</small></span>
-        <span class="tl-like">${ICO.heart}<span>—</span></span>
-        <span class="tl-d">–:––</span>
-      </li>`).join('');
+
+    const pins = S.pins.map(k => mine.find(x => x.album.key === k)).filter(Boolean);
+    const free = Array.from({ length: Math.max(0, PIN_MAX - pins.length) }, () => mine.length
+      ? `<button type="button" class="pf2-pin-add" data-pf="review" data-i="${S.pins.length}">${plus}<span>Pin a review</span></button>`
+      : `<button type="button" class="pf2-pin-add" data-act="write">${plus}<span>Write a review to pin</span></button>`).join('');
+
     view.innerHTML = `
-      <section class="pf3 pf4">
-        <div class="pf3-bg"><div class="pf3-bgimg" style="background-image:url('images/rp-07.jpg')"></div></div>
-        <div class="pf4-grid">
-          <aside class="pf3-col pf4-left"><div class="pf3-pane">
-            <div class="sw-h pf3-h">Favourite songs</div>
-            <ol class="tl pf4-songs">${songRows}</ol>
-            <div class="sw-h pf3-h pf5-h pf5-h--albums">Favourite albums</div>
-            <div class="pf5-wheel" tabindex="0" aria-label="Favourite albums — scroll or use the arrow keys">${cds}</div>
-            <div class="pf5-info"><b></b><span></span></div>
-            <div class="pf5-artblock">
-              <div class="sw-h pf3-h pf5-h">Favourite artists</div>
-              <div class="pf5-arts">${artBoxes}</div>
-            </div>
-          </div></aside>
-          <div class="pf4-center pf5-center">
-            <div class="pf5-pic"><a class="pf4-edit" href="#/profile/edit" title="Edit profile" aria-label="Edit profile">${ICO.pen}</a></div>
-            <div class="pf4-info">
-              <h1 class="pf2-name">${esc(nameOf(S))}</h1>
-              <div class="pf2-at">@${esc(handleOf(S))}${S.location ? ` · ${pin}${esc(S.location)}` : ''}</div>
-              ${S.bio ? `<p class="pf2-bio">${esc(S.bio)}</p>` : ''}
-              ${tags.length ? `<div class="pf2-tags">${tags.map(t => chip(t)).join('')}</div>` : ''}
-              <div class="pf2-stats">
-                <div><b>${SD.FRIENDS.length}</b><span>Following</span></div>
-                <div><b>${SD.fmtN(followers)}</b><span>Followers</span></div>
-                <div><b>${T.avg ? SD.num(T.avg) : '—'}</b><span>Review score</span></div>
-              </div>
-              <nav class="pf2-quick">
-                <a class="pf2-q-rev" href="#/reviews/yours"><b>Reviews</b><span>${T.reviewed.length}</span></a>
-                <a href="#/profile/favorites" title="Favorites">${ICO.heart}<span>${T.favs}</span></a>
-                <a href="#/profile/later" title="Listen later">${ICO.clock}<span>${T.later}</span></a>
-                <a href="#/profile/listened" title="Listened">${ICO.ear}<span>${T.listened}</span></a>
-              </nav>
-            </div>
+      <div class="pf2 pf6">
+        <header class="pf6-head">
+          <div class="pf2-pic pf6-pic" style="background-image:url('images/rp-07.jpg')"></div>
+          <h1 class="pf6-name">${esc(nameOf(S))}</h1>
+          <div class="pf6-at">@${esc(handleOf(S))}</div>
+          ${S.bio ? `<p class="pf6-bio">${esc(S.bio)}</p>` : ''}
+          ${S.location || tags.length ? `<div class="pf6-meta">${S.location ? `<span class="pf6-loc">${PIN}${esc(S.location)}</span>` : ''}${tags.map(t => chip(t)).join('')}</div>` : ''}
+          <div class="pf6-acts">
+            <a class="pf6-act" href="#/profile/edit">${ICO.pen}Edit profile</a>
+            <button type="button" class="pf6-act" data-act="import">${IMP}Import music</button>
           </div>
-          <aside class="pf3-col pf3-right"><div class="pf3-pane">
-            <div class="sw-h pf3-h">Reviews <span>${revs.length}</span></div>
-            <div class="pf3-revs">${revs.length ? revs.map(r => SD.bigReview(r).replace('<article class="bv', `<article class="bv${S.pins.indexOf(r.album.key) >= 0 ? ' bv--pinned' : ''}`)).join('')
-              : `<div class="pf3-none"><p>Your reviews show up here.</p><button type="button" class="btn btn-play" data-act="write">${ICO.pen}<span>Write a review</span></button></div>`}</div>
-          </div></aside>
+        </header>
+        <nav class="pf6-bar" aria-label="Profile stats and lists">
+          ${stat(SD.FRIENDS.length, 'Following')}${stat(SD.fmtN(followers), 'Followers')}${stat(SD.fmtN(score), 'Review score')}
+          ${quick('#/reviews/yours', '', T.reviewed.length, 'Reviews')}${quick('#/profile/favorites', ICO.heart, T.favs, 'Favorites')}${quick('#/profile/later', ICO.clock, T.later, 'Listen later')}${quick('#/profile/listened', ICO.ear, T.listened, 'Listened')}
+        </nav>
+        <section class="pf6-albums">
+          ${head('Favourite albums')}
+          <div class="pf6-arc" tabindex="0" role="group" aria-label="Favourite albums, drag or use the arrow keys">${cds}</div>
+          <div class="pf6-info" aria-live="polite"><div><b></b><i></i></div><span></span></div>
+        </section>
+        <div class="pf6-pair">
+          <section>${head('Favourite songs')}<ol class="tl pf6-songs">${songs}</ol></section>
+          <section>${head('Favourite artists')}<div class="pf6-arts">${arts}</div></section>
         </div>
-      </section>`;
-    bindSongs(view.querySelector('.pf4-songs'), S);
-    bindWheel(view.querySelector('.pf5-wheel'), view.querySelector('.pf5-info'));
+        <section class="pf6-pins">${head('Pinned reviews')}<div class="pf6-pingrid">${pins.map(r => SD.reviewCard(r, { record: true, clamp: 6 })).join('')}${free}</div></section>
+      </div>`;
+    bindSongs(view.querySelector('.pf6-songs'), S);
+    bindArc(view.querySelector('.pf6-arc'), view.querySelector('.pf6-info'));
     hydrateArtists(view, S);
   }
 
-  /* ── the album wheel (the app's favourites rail on the desktop): five discs round one in the middle —
-     the centre big, ±1 smaller, ±2 smaller still and fading out; it loops. Wheel / drag / ← → / click a side
-     disc to turn it; the centre one opens its album. Its title + artist · year show under it. ── */
-  let WHEEL_I = 0;
-  const SLOT = [{ x: 0, s: 1, o: 1, y: 0 }, { x: 1.0, s: .72, o: .85, y: .06 }, { x: 1.76, s: .5, o: .3, y: .15 }];
-  function bindWheel(el, info) {
-    if (!el) return;
-    const cds = [...el.querySelectorAll('.pf5-cd')], n = cds.length;
-    const paint = (instant) => {
+  /* ── the arc (the app's profFavArc: discs riding a big hub, turning, shrinking and dimming as they swing out).
+     Five discs, one float position, so a drag moves the rim itself and lets go into the nearest disc. It loops:
+     a disc changes sides at ±2.5 slots, where it is fully faded. Draws only while it moves. ── */
+  let ARC_I = 0;
+  function bindArc(el, info) {
+    const cds = [...el.querySelectorAll('.pf6-cd')], n = cds.length;
+    let pos = ARC_I, to = ARC_I, raf = 0, last = 0, cd = 0, step = 0, mid = -1;
+    const lerp = (a, u) => { const i = Math.min(a.length - 2, Math.floor(u)); return a[i] + (a[i + 1] - a[i]) * (u - i); };
+    const SCALE = [1, .8, .62, .5], DIM = [1, .75, .4, -.4], TURN = 10.5 * Math.PI / 180;
+    function draw() {
+      const R = step / Math.sin(TURN);
       cds.forEach((c, i) => {
-        let off = ((i - WHEEL_I) % n + n) % n; if (off > n / 2) off -= n;
-        const k = SLOT[Math.abs(off)], sg = Math.sign(off);
-        const was = +c.dataset.off; c.dataset.off = off;
-        c.style.transition = instant || (was === 2 && off === -2) || (was === -2 && off === 2) ? 'none' : '';
-        c.style.transform = `translate(calc(-50% + ${sg * k.x} * var(--cd)), calc(-50% + ${k.y} * var(--cd))) scale(${k.s})`;
-        c.style.opacity = k.o; c.style.zIndex = 10 - Math.abs(off);
-        c.classList.toggle('is-mid', off === 0);
+        let u = ((i - pos) % n + n) % n; if (u > n / 2) u -= n;
+        const v = Math.abs(u), th = u * TURN;
+        c.style.transform = `translate3d(${(R * Math.sin(th)).toFixed(1)}px,${(R * (1 - Math.cos(th))).toFixed(1)}px,0) rotate(${th.toFixed(4)}rad) scale(${lerp(SCALE, v).toFixed(4)})`;
+        c.style.opacity = Math.max(0, lerp(DIM, v)).toFixed(3);
+        c.style.zIndex = 10 - Math.round(v * 2);
+        c._u = Math.round(u);
       });
-      const m = cds[((WHEEL_I % n) + n) % n];
-      info.querySelector('b').textContent = m.dataset.t || 'Add a favourite album';
-      info.querySelector('span').textContent = m.dataset.a || '';
+      const m = ((Math.round(pos) % n) + n) % n;
+      if (m === mid) return;
+      mid = ARC_I = m;
+      cds.forEach((c, i) => c.classList.toggle('is-mid', i === m));
+      const d = cds[m].dataset;
+      info.querySelector('b').textContent = d.t || 'Empty slot';
+      info.querySelector('i').textContent = d.y || '';
+      info.querySelector('span').textContent = d.a || 'Click to add a favourite';
+    }
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    function tick(t) {
+      const dt = Math.min(50, t - last); last = t;
+      pos += (to - pos) * (1 - Math.exp(-dt / 95));
+      if (calm || Math.abs(to - pos) < .0008) { pos = to; raf = 0; } else raf = requestAnimationFrame(tick);
+      draw();
+    }
+    const go = v => { to = v; if (!raf) { last = performance.now(); raf = requestAnimationFrame(tick); } };
+    const turn = d => go(Math.round(to) + d);
+    const size = () => {
+      const k = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--k')) || 1, w = el.clientWidth;
+      if (!w) return;
+      cd = Math.round(Math.min(w * .215, 480 * k, Math.max(260, innerHeight * .42))); if (w < 700) cd = Math.round(w * .5);
+      step = Math.min(cd * 1.02, w * .215); if (w < 700) step = w * .48;
+      el.style.setProperty('--cd', cd + 'px');
+      draw();
     };
-    const turn = d => { WHEEL_I = ((WHEEL_I + d) % n + n) % n; paint(); };
-    // the centre disc's size in px from the column's width (five discs ≈ 3.5 of them across, the outer two fade off the edges)
-    const size = () => { const k = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--k')) || 1;
-      const cd = Math.round(Math.min(el.clientWidth / 3.8, 200 * k)); el.style.setProperty('--cd', cd + 'px'); el.style.height = Math.round(cd * 1.2) + 'px'; };
     size();
-    const ro = new ResizeObserver(size); ro.observe(el);
-    paint(true);
+    new ResizeObserver(size).observe(el);
+
+    // drag: the rim follows the hand 1:1; a flick carries on by its speed; a press that moved is not a click
+    let g = null, moved = false;
+    el.addEventListener('pointerdown', e => { if (e.button) return; moved = false; g = { x: e.clientX, p: pos, lx: e.clientX, lt: e.timeStamp, v: 0, id: e.pointerId }; });
+    el.addEventListener('pointermove', e => {
+      if (!g) return;
+      const dx = e.clientX - g.x;
+      if (!moved && Math.abs(dx) > 6) { moved = true; el.setPointerCapture(g.id); el.classList.add('is-drag'); }
+      if (!moved) return;
+      const dt = Math.max(1, e.timeStamp - g.lt); g.v = .6 * g.v + .4 * (e.clientX - g.lx) / dt; g.lx = e.clientX; g.lt = e.timeStamp;
+      cancelAnimationFrame(raf); raf = 0; pos = to = g.p - dx / step; draw();
+    });
+    const drop = e => {
+      if (!g) return;
+      if (moved) { el.classList.remove('is-drag'); const v = e.timeStamp - g.lt > 80 ? 0 : g.v; go(Math.round(pos - v * 160 / step)); }
+      g = null;
+    };
+    el.addEventListener('pointerup', drop); el.addEventListener('pointercancel', drop);
+    el.addEventListener('dragstart', e => e.preventDefault());
     el.addEventListener('click', e => {
-      const c = e.target.closest('.pf5-cd'); if (!c) return;
-      const off = +c.dataset.off;
-      if (off) { e.preventDefault(); e.stopPropagation(); turn(off); }
+      const c = e.target.closest('.pf6-cd');
+      if (moved) { moved = false; e.preventDefault(); e.stopPropagation(); return; }
+      if (c && c._u) { e.preventDefault(); e.stopPropagation(); turn(c._u); }
     }, true);
-    let acc = 0, last = 0;
-    el.addEventListener('wheel', e => {   // sideways swipes (trackpad) or shift + wheel turn it; plain up/down still scrolls the column
-      const d = e.shiftKey ? e.deltaY || e.deltaX : e.deltaX;
-      if (!d || (!e.shiftKey && Math.abs(e.deltaX) < Math.abs(e.deltaY))) return;
-      e.preventDefault(); acc += d;
-      if (Math.abs(acc) > 50 && Date.now() - last > 260) { turn(Math.sign(acc)); acc = 0; last = Date.now(); }
+    let acc = 0, hold = 0;   // sideways trackpad swipes turn it; up / down still scrolls the page
+    el.addEventListener('wheel', e => {
+      if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
+      e.preventDefault(); if (e.timeStamp < hold) return;
+      acc += e.deltaX; if (Math.abs(acc) > 40) { turn(Math.sign(acc)); acc = 0; hold = e.timeStamp + 260; }
     }, { passive: false });
-    el.addEventListener('keydown', e => { if (e.key === 'ArrowLeft') turn(-1); else if (e.key === 'ArrowRight') turn(1); });
-    let sx = null;
-    el.addEventListener('pointerdown', e => { sx = e.clientX; });
-    el.addEventListener('pointerup', e => { if (sx == null) return; const dx = e.clientX - sx; sx = null; if (Math.abs(dx) > 40) { turn(dx < 0 ? 1 : -1); el.dataset.dragged = '1'; setTimeout(() => delete el.dataset.dragged, 0); } });
-    el.addEventListener('click', e => { if (el.dataset.dragged) { e.preventDefault(); e.stopPropagation(); } }, true);
+    el.addEventListener('keydown', e => {
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); turn(e.key === 'ArrowLeft' ? -1 : 1); }
+      else if (e.key === 'Enter' && e.target === el) cds[mid].querySelector('.pf6-cd-go').click();
+    });
+    paintArc();
+  }
+  // the disc whose album is previewing spins
+  function paintArc() {
+    if (!VIEW) return;
+    const c = SD.player.current();
+    VIEW.querySelectorAll('.pf6-cd[data-key]').forEach(d => {
+      const on = !!(c && c.key === d.dataset.key);
+      d.classList.toggle('is-on', on); d.classList.toggle('is-playing', on && !!SD.player.playing);
+    });
   }
 
   /* ── favourite songs: find each one's Deezer preview, play them as one queue (12-15) ── */
@@ -361,7 +410,7 @@
       row.classList.remove('is-wait');
       if (!t) { row.classList.add('none'); row.title = 'No preview on Deezer'; return; }
       row.querySelector('.tl-d').textContent = SD.fmtT(t.dur);
-      const art = row.querySelector('.pf4-song-art'); if (art && !art.style.backgroundImage && t.image) art.style.backgroundImage = `url('${t.image}')`;
+      const art = row.querySelector('.pf6-song-art'); if (art && !art.style.backgroundImage && t.image) art.style.backgroundImage = `url('${t.image}')`;
       paintSongs(ol);
     }));
     ol.addEventListener('click', e => {
@@ -371,7 +420,7 @@
       SD.player.playOne(t, SONGQ.filter(Boolean), 'profile');
     });
   }
-  document.addEventListener('sd:player', () => paintSongs(VIEW && VIEW.querySelector('.pf4-songs')));
+  document.addEventListener('sd:player', () => { paintSongs(VIEW && VIEW.querySelector('.pf6-songs')); paintArc(); });
 
   /* ── #/profile/edit ──────────────────────────────────────────────────────── */
   const sig = o => JSON.stringify(o);
@@ -538,10 +587,9 @@
 
   /* ── the route ───────────────────────────────────────────────────────────── */
   SD.pages.profile = function (view, tab) {
-    document.body.classList.toggle('pf-full', !tab);   // the Discover-style page fills the window, no page scroll
     if (tab && tab !== 'edit') { wearTheme(''); return listPage(view, tab); }
     VIEW = view;
-    view._cleanup = () => { wearTheme(''); document.body.classList.remove('pf-full'); VIEW = null; };
+    view._cleanup = () => { wearTheme(''); VIEW = null; };
     if (tab === 'edit') { MODE = 'edit'; D = clone(P); BASE = sig(D); wearTheme(D.theme); editView(view); }
     else { MODE = ''; P = load(); wearTheme(P.theme); profileView(view); }
   };

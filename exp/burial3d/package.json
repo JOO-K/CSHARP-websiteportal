@@ -1,0 +1,1 @@
+{ "name": "burial3d", "private": true, "type": "module", "scripts": { "bake": "node tools/bake.mjs 256" } }

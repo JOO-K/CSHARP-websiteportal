@@ -29,16 +29,15 @@
     return t;
   })();
   const DROP_NAME = 'The first Spindeck drop';
-  const CX = 480.68, CY = 479.79, HAND = 300;                   // record centre, hand length (svg units)
+  const CX = 110.5, CY = 110.5, HAND = 68;   // record centre, hand length (svg units)
 
+  /* 12-23: Eric's new mark (Downloads "Logo Regular Fixed straight.svg"): a round body squared off at the motor corner.
+     The record and the motor are real HOLES (evenodd), not dark circles, so the page shows through on any background. */
   SD.logoSvg = function (cls) {
-    return `<svg class="lg ${cls || ''}" viewBox="-20 -20 1140 1005" aria-hidden="true">
-      <path d="M478.336 963.436L482.065 963.441C482.065 963.441 912.289 963.507 982.013 963.507C1051.74 963.507 1126.74 888.278 1088.6 776.094C1050.46 663.91 951.832 354.175 951.832 354.175C889.26 159.306 702.337 0.749782 480.668 0.749763C215.616 0.749801 0.750065 216.256 0.74992 482.097C0.749897 747.157 214.356 962.176 478.336 963.436Z"/>
-      <path class="lg-fill" fill-rule="evenodd" d="M478.336 963.436L482.065 963.441C482.065 963.441 912.289 963.507 982.013 963.507C1051.74 963.507 1126.74 888.278 1088.6 776.094C1050.46 663.91 951.832 354.175 951.832 354.175C889.26 159.306 702.337 0.749782 480.668 0.749763C215.616 0.749801 0.750065 216.256 0.74992 482.097C0.749897 747.157 214.356 962.176 478.336 963.436Z M70.93 479.79a409.75 409.75 0 1 0 819.5 0a409.75 409.75 0 1 0 -819.5 0Z M881.17 833.22a88 88 0 1 0 176 0a88 88 0 1 0 -176 0Z"/>
-      <circle cx="${CX}" cy="${CY}" r="409.75"/>
+    return `<svg class="lg ${cls || ''}" viewBox="0 0 221 221" aria-hidden="true">
+      <path class="lg-fill" fill-rule="evenodd" d="M110.5 221A110.5 110.5 0 1 1 221 110.5V198.5A22.5 22.5 0 0 1 198.5 221ZM16.9 110.5a93.6 93.6 0 1 0 187.2 0a93.6 93.6 0 1 0 -187.2 0ZM179.27 194.67a15.4 15.4 0 1 0 30.8 0a15.4 15.4 0 1 0 -30.8 0Z"/>
       <g class="lg-hand"><line x1="${CX}" y1="${CY}" x2="${CX}" y2="${CY}"/></g>
-      <circle class="lg-dot" cx="${CX}" cy="${CY}" r="58"/>
-      <circle cx="969.17" cy="833.22" r="88"/>
+      <circle class="lg-dot" cx="${CX}" cy="${CY}" r="13.8"/>
     </svg>`;
   };
 
